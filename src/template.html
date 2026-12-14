@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maqueta 3D · Skids de Dilución Ácido y Soda (Offline)</title>
+<style>
+/*__STYLES__*/
+</style>
+</head>
+<body>
+<div id="view"></div>
+
+<header>
+  <button type="button" id="saveChip" hidden title="Este navegador no garantiza guardar los cambios: tocá para bajar el estado de obra en JSON"></button>
+  <div class="brand">
+    <h1>Skids de dilución · Ácido y Soda <span class="pill-offline">100% OFFLINE</span></h1>
+    <div class="sub">Planta de Agua · AES San Nicolás · Maqueta 3D · estado de obra según fotos del 10/12/2026 (sobre la versión unificada)</div>
+  </div>
+  <div class="view-picker">
+    <label for="viewSelect">Vista</label>
+    <select id="viewSelect" aria-label="Seleccionar vista de cámara">
+      <option value="iso" selected>Isométrica</option>
+      <option value="top">Planta</option>
+      <option value="acid">Skid Ácido</option>
+      <option value="soda">Skid Soda</option>
+      <option value="step">Desnivel entre bateas (280 mm)</option>
+      <option value="tank">Tanque</option>
+      <option value="funnel">Bombas / Embudo</option>
+      <option value="canal">Canal / Sumidero</option>
+      <option value="custom" hidden>Vista libre</option>
+    </select>
+  </div>
+  <div class="sep"></div>
+  <div class="toolbar-group">
+    <button id="btnMeasure" title="Medidor 3D punto a punto (M)">Medir</button>
+    <button id="btnOrtho" title="Cambiar Perspectiva / Ortográfica (O)">Persp</button>
+    <button id="btnPng" title="Descargar captura PNG en alta resolución">PNG</button>
+    <button id="btnTheme" class="icon-btn" title="Tema claro / oscuro">☾</button>
+  </div>
+</header>
+
+<div id="measHud">
+  <span class="m-badge">MEDIDOR 3D</span>
+  <span id="measText" class="m-vals">Click en Punto 1</span>
+  <button id="btnMeasClear" class="sm">Limpiar</button>
+  <button id="btnMeasExit" class="sm">Salir (Esc)</button>
+</div>
+
+<details id="side" open>
+  <summary>Control de Obra · Capas, MTO y Pendientes</summary>
+  <div class="in">
+    <div id="ctlTabs" role="tablist">
+      <button type="button" data-tab="capas" class="on" role="tab">Capas</button>
+      <button type="button" data-tab="mto" role="tab">MTO</button>
+      <button type="button" data-tab="pend" role="tab">Pend.</button>
+      <button type="button" data-tab="prb" role="tab">Pruebas</button>
+    </div>
+    <div id="ctlMsg" role="status"></div>
+    <div class="tabp" id="tab-capas">
+    <div class="sec-h">Buscador Tags P&amp;ID / BOM</div>
+    <div class="search-wrap">
+      <input id="tagSearch" type="text" placeholder="Ej: P-1007A, FV-1040, TD, TK-01, EMB..." autocomplete="off">
+      <button id="searchClear" title="Limpiar búsqueda">✕</button>
+    </div>
+    <div id="searchResults"></div>
+
+    <div class="sec-h">Capas 3D</div>
+    <div id="layers"></div>
+    <div id="ergBox" class="erg-box">
+      <div class="ok">✓ 0 colisiones geométricas internas en skids/bases</div>
+      <div class="warn">⚠ Volantes línea superior en +2067 mm (&gt;1,80 m)</div>
+    </div>
+
+    <div class="sec-h">Visualización</div>
+    <label class="chk" hidden><input type="checkbox" id="obraCol" checked> Colores como en obra (fotos 10/12)</label>
+    <label class="chk"><input type="checkbox" id="pbrOn" checked> Materiales realistas (reflejos)</label>
+    <label class="chk"><input type="checkbox" id="ghost"> Tanques translúcidos (ver internos)</label>
+
+    <div class="sec-h">Semáforo de avance</div>
+    <div class="chips" id="colMode">
+      <button type="button" data-m="obra" class="on">En obra</button>
+      <button type="button" data-m="pid">P&amp;ID</button>
+      <button type="button" data-m="av">Avance</button>
+      <button type="button" data-m="tp" title="Colores por circuito de prueba hidráulica">Pruebas</button>
+      <button type="button" data-m="ab" title="Confirmado / PCF (verde) vs Estimado / a confirmar (ámbar)">As-Built</button>
+    </div>
+    <div id="avBox">
+      <div class="av-top"><div id="avBar"></div><b id="avPct">0 %</b></div>
+      <div id="avLeg"></div>
+      <div id="avNote"></div>
+      <div id="ctlSaved" class="mto-n"></div>
+      <details class="av-det">
+        <summary>Estado por elemento (<span id="avCount">0</span>)</summary>
+        <div id="avList"></div>
+        <div class="row-btn"><button type="button" id="avExport" class="sm" title="Un solo archivo con el avance y los pendientes">Exportar estado de obra</button><button type="button" id="avImport" class="sm" title="Lee el archivo nuevo y también los JSON viejos de avance o de pendientes">Importar JSON</button><button type="button" id="avReset" class="sm">Volver a lo cargado</button></div>
+      </details>
+    </div>
+
+    <details class="av-det" id="pcfPrevBox">
+      <summary>Previsualizar spool .pcf en 3D</summary>
+      <div id="pcfDrop" style="border:1.5px dashed var(--line);border-radius:6px;padding:8px;text-align:center;font-size:11.5px;color:var(--mute);cursor:pointer;margin:6px 0">
+        Arrastrá un archivo <b>.pcf</b> acá o hacé clic para cargar
+      </div>
+      <div id="pcfPrevStatus" class="mto-n"></div>
+      <div id="pcfPrevCtrls" hidden>
+        <div class="mto-mg" style="margin-top:4px">Posición (mm):
+          <label>X <input type="number" id="pcfOx" step="50" value="1400" style="width:58px"></label>
+          <label>Y <input type="number" id="pcfOy" step="50" value="1000" style="width:58px"></label>
+          <label>Z <input type="number" id="pcfOz" step="50" value="4000" style="width:58px"></label>
+        </div>
+        <div class="row-btn">
+          <button type="button" id="pcfRotY" class="sm">Rotar 90° Y</button>
+          <button type="button" id="pcfFit" class="sm">Enfocar</button>
+          <button type="button" id="pcfClear" class="sm">Quitar</button>
+        </div>
+      </div>
+    </details>
+
+    <div class="sec-h">Flujos animados P&amp;ID</div>
+    <div class="chips" id="flowChips">
+      <button data-flow="off" class="on">Off</button>
+      <button data-flow="all">Todos</button>
+      <button data-flow="dil">Dilución</button>
+      <button data-flow="ret">Retorno</button>
+      <button data-flow="vac">Vaciado</button>
+      <button data-flow="air">Aire ½"</button>
+    </div>
+
+    <div class="sec-h">Plano de corte <span id="secVal" class="mono-val">—</span></div>
+    <select id="secMode">
+      <option value="none">Sin corte</option>
+      <option value="x_acid">Longitudinal · eje Skid Ácido (1,40 m)</option>
+      <option value="x_soda">Longitudinal · eje Skid Soda (5,40 m)</option>
+      <option value="z">Transversal (Corte C-C)</option>
+      <option value="y">Horizontal (Planta)</option>
+    </select>
+    <div class="row">
+      <input type="range" id="secPos" min="0" max="1000" value="500" aria-label="Posición del corte" disabled>
+      <button id="btnSecFlip" class="sm" style="flex:0 0 auto" disabled>Invertir</button>
+    </div>
+
+    <div class="sec-h">Servicios</div>
+    <div class="leg" id="legend"></div>
+
+    <div class="sec-h">Criterios y correcciones aplicadas</div>
+    <details class="notes">
+      <summary>Ver memoria técnica del modelo</summary>
+      <ul>
+        <li><b>Detalle mecánico (pedido del usuario, 13/12):</b> materiales realistas con reflejos de ambiente (se apagan con «Materiales realistas»); todas las uniones bridadas con espárragos y tuercas hexagonales según ASME B16.5 Cl.150 (círculo de pernos, cantidad y diámetro por DN); válvulas esféricas de tres piezas con palanca; válvulas actuadas con actuador rack &amp; pinion, caja de finales, solenoide NAMUR y FRL con manómetro; diafragmas manuales con bonete abulonado y volante de rayos; diafragmas actuadas con actuador lineal neumático, solenoide y FRL; bombas con motor TEFC aleteado; manómetros con carátula y transmisores con pantalla. Las marcas y modelos de actuadores, solenoides y FRL son representativos, no relevados. No cambia ninguna cota.</li>
+        <li><b>Fase 4 y salida de soda 14/12 (pedido del usuario):</b> pestaña Pruebas con circuitos de prueba hidráulica (asignación inicial propuesta por fluido, a confirmar; presión y fluido de prueba vacíos para completar), torqueo por unión bridada (J-01…) y prueba de lazos de instrumentos y bombas; todo va al archivo de estado de obra. Al abrir se prueba si el navegador deja guardar y se avisa si no. La bajada de la salida diluida de soda se reemplazó por el PCF del usuario «Soda_diluida-CS150-2in», conectado a la brida de 3" del colector.</li>
+        <li><b>Revisión técnica 14/12 (fases 1 y 2):</b> los skids se arman una sola vez (estructura y bombas por un lado, cañería desde los PCF), sin borrar y rehacer; la escena quedó idéntica pieza por pieza. Medidas de obra sueltas juntas al principio del código. La pantalla se redibuja solo cuando algo cambia. En el recuadro de información: estado de avance y «+ Crear pendiente aquí». MTO con filtro por estado y desperdicio para el CSV. PNG con rótulos y cajetín. Avance y pendientes en un solo archivo estado-obra-skids-AAAA-MM-DD.json (lee también los JSON viejos).</li>
+        <li><b>Avance de obra al 14/12 (archivo del usuario):</b> el semáforo abre con los estados que exportó el usuario: 63 montados, 4 presentados o con desvío, 5 pendientes, 2 de terceros y 2 sin relevar (los sensores de nivel muy bajo de la boquilla K).</li>
+        <li><b>Vaina de dilución (dato del usuario, 14/12):</b> en los dos skids, lo que el PCF llamaba celda de concentración sobre la derivación de 3" del caño de 4" es la vaina de dilución bridada AISI 316 (TD_1041 en ácido, TD_1087 en soda) con brida ciega 3" con orificio central. La vaina que estaba en la rama de la te de dilución se sacó y la L11 se alargó lo que medía (28 mm) para quedar brida con brida contra la rama de la te.</li>
+        <li><b>Capas por defecto (pedido del usuario, 14/12):</b> al abrir quedan tildadas bateas y plateas, bases, tanques, estructura, cañerías, válvulas y bombas, y Obra 10/12; arrancan ocultas aislación y tracing, rótulos principales, bandejas eléctricas y rótulos de obra (además de entorno, cotas, ergonomía y boquillas, que ya venían ocultas).</li>
+        <li><b>Capa «Bandejas eléctricas» y volante de las mariposas 3" (pedido del usuario, 14/12):</b> las dos bandejas portacables del skid de ácido pasan a una capa propia que se puede ocultar. El volante rojo de las mariposas CV-1038 y CV-1096 queda del mismo lado que los volantes de las diafragmas y la carátula de los manómetros.</li>
+        <li><b>Celda de concentración E+H CLS50D pos.37 según foto (14/12):</b> en los dos skids, brida ciega 3" de acero crudo con canto amarillo, sensor de cuerpo inox cilíndrico con adaptador hexagonal al centro y cable negro. Sin cabezal ni display. Mismas cotas del PCF; recorrido del cable estimado.</li>
+        <li><b>Sensor de nivel muy bajo en la boquilla K (dato del usuario y fotos, 14/12):</b> en los dos tanques, roscado en la media cupla 1" de K (90°, +200 mm) con niple plástico blanco y cabezal de conexión de aluminio con tapa y cadenita. Ya se está montando. Largo del niple y tamaño del cabezal estimados.</li>
+        <li><b>Apariencia según 16 fotos de obra (pedido del usuario, 14/12):</b> solo cambian colores y detalles de terminación, ninguna cota ni posición. Válvulas diafragma Valam negras con volante macizo negro y precinto azul; actuadas con actuador negro doble acción y chapa. Bombas Grundfos negras con cabezal plástico blanco, tapa negra de 6 tornillos y caja ARIS al costado. Reguladora Samson con cuerpo y yugo inox y actuador y posicionador beige con dos manómetros. Vortex E+H con cuerpo inox y cabezal azul con tapas gris claro. Mariposa con cuerpo wafer gris y reductor con volante rojo. Manómetro con sello negro e inox. Radar VEGA amarillo sobre base gris.</li>
+        <li><b>Te de succión de las bombas girada 90° (pedido del usuario, 13/12):</b> en los dos skids la derivación de la te de L07 y L08 ya no pasa por debajo de la bomba: sale paralela a L05 hasta el eje de la bajada de drenaje L09, cruza el skid con un codo y baja con otro codo a la válvula de drenaje, que no se movió.</li>
+        <li><b>Embudo abierto conectado a la descarga L10 (dato del usuario, 13/12):</b> en los dos skids el embudo abierto se dibuja con la geometría del PCF (boca 6" + reducciones) sobre el eje de la bajada L10, que sigue con su válvula hasta el colector de vaciado. Las dos descargas de las bombas caen dentro de la boca. Se sacó el embudo duplicado de la maqueta anterior y la abrazadera que quedaba sin viga.</li>
+        <li><b>Control de Obra (pedido del usuario, 13/12):</b> pestañas Capas / MTO / Pend. Semáforo de avance con modos En obra, P&amp;ID y Avance (Montado verde, Presentado o desvío ámbar, Pendiente cian translúcido, Terceros gris azulado, Sin relevar gris claro) y barra de %; solo vienen cargados los estados que dio el usuario (tanques, bases y skids montados; salida 3" de ácido, aislación y tracing de soda pendientes; bajada de soda y descarga de soda al canal presentadas; bandejas de terceros); el resto queda sin relevar hasta su lista y se carga en el panel o por JSON. MTO calculado en vivo desde los PCF de los skids, los spools PCF de interconexión, lo relevado en obra (estimado del modelo) y la bulonería ASME B16.5 de cada unión bridada, con CSV. Pendientes P-01 a P-07 con pines en 3D; lo resuelto se guarda en el navegador.</li>
+        <li><b>Correcciones de la revisión (13/12):</b> las válvulas toman el largo cara a cara de los PCF (mariposa y clapeta tipo wafer entre las bridas del caño); suplemento de teflón de tanques y skids de 3 mm plano, apoyado en el punto alto de la platea (queda una luz de ~2 mm del lado bajo); patas UPN 120 de tanques cortadas para que la boquilla D quede a 400 mm sin enterrar las placas (L = 241 y 222 mm, confirmado en obra por el usuario el 13/12); flujos animados, cajas de extracción de bombas, alertas de altura y cotas del skid recalculados sobre la geometría actual.</li>
+        <li><b>Skids rehechos desde los PCF de Plant 3D (11/12/2026):</b> toda la cañería, válvulas e instrumentos de los dos skids salen de los PCF validados SKA-L01..L14 y SKS-L01..L14 (carpeta «Skid Claude»). Marco del PCF llevado al skid con +218 mm a lo largo (verificado con bombas y drenajes, ±20 mm). Bombas, embudo y estructura quedan de la maqueta anterior. Cada pieza muestra su descripción y posición del PCF.</li>
+        <li><b>Agua demi del skid (dato del usuario 11/12):</b> se eliminaron las válvulas ON/OFF CV-1039 (ácido) y CV-1097 (soda); en su lugar se colocó la válvula esférica manual que estaba en el extremo del skid. La brida del extremo del carretel queda como conexión de entrada.</li>
+        <li><b>Límites de batería (pedido del usuario, 12/12):</b> se sacaron del modelo los límites de batería (tie-ins), con sus rótulos, puntos de medición y la capa; no son información relevante para la obra.</li>
+        <li><b>Rebalse de los tanques (spool del usuario, 12/12):</b> se reemplazó el rebalse estimado por el spool que dibujó el usuario en su app (PCF): brida SO 1½" 150 RF en la boquilla C, sello en U con codos 90° SW 3000, caño ASTM A53 sin costura y bajada de 500 mm con descarga libre. Igual en los dos tanques.</li>
+        <li><b>Vaciado de los tanques al skid (spool del usuario, 12/12):</b> igual en ácido y soda. Brida SO 1½" abulonada directo a la brida del extremo del colector de vaciado del skid (se quitó la válvula de diafragma del extremo), 100 mm en 1½", reducción concéntrica 1½"×1" y tramo en 1" con codos 90° SW 3000, sin válvulas. En el tanque se cortó la brida de la boquilla D y el spool se une directo al caño de descarga. La boquilla D queda en la posición del plano del tanque (210°, +35; corrección del usuario 13/12), sin brida, y la punta del spool llega a D. El centro de D está a 400 mm del piso de la batea en los dos tanques (medido por el usuario 12/12); los tanques bajaron 17 mm. Para que la punta caiga en D se mantuvieron todos los accesorios y direcciones del PCF y se ajustaron los cortes del tramo de 1" hacia el costado (305 → 465 mm), del tramo hacia el tanque (228 → 438 mm) y del montante (183 → 144 mm en ácido y 224 mm en soda), confirmado en obra por el usuario el 13/12.</li>
+        <li><b>Sensor de temperatura en la boquilla J (dato del usuario 12/12):</b> brida ciega 2" perforada al centro con media cupla 1/2" NPT soldada; en la cupla, adaptador NPT 1/2" × tubing 3/8", y en el adaptador el sensor de 3/8" tubing. Igual en ácido y soda. Largo de inserción y cabezal estimados.</li>
+        <li><b>Visor de nivel (dato y fotos del usuario 12/12):</b> en las dos boquillas G1 y G2 de 3/4" de cada tanque se montó un spool corto: brida slip on 3/4" 150#, niple de 100 mm y válvula esférica. Igual en ácido y soda.</li>
+        <li><b>Retorno skid → tanque (spools del usuario, 12/12):</b> uno distinto por tanque (PCF "Retorno-CS150-2""). Brida SO 1½" en la válvula de salida de retorno del skid, reducción 2"×1½", sube en 2" con codos SW 3000, cruza sobre el techo y baja con brida SO 2" a la boquilla del techo. Se ubicó desde la válvula del skid. En obra giraron la tapa del tanque para que la boquilla E (2", a 350 mm del centro) quede en línea recta con la salida de retorno del skid (dato y foto del usuario 12/12): en la maqueta E pasó al lado del skid. Ácido: E va donde baja el spool del usuario (a 506 mm del centro), con cuello de 100 mm. Soda: el retorno también baja cerca del borde de la tapa (dato del usuario 12/12); como su PCF de soda llega casi al centro, en la maqueta se acortó 449 mm el tramo recto de 1½" del spool (590 → 141 mm) y E va donde baja, a 506 mm del centro. El cuello de E mide 100 mm en los dos tanques (dato del usuario 12/12); con los PCF tal cual la brida del spool quedaba 85 mm (ácido) y 215 mm (soda) más alta, así que en la maqueta se acortó esa diferencia el tramo vertical de 2" de cada spool. Largos reales de esos tramos a confirmar. El radar de nivel va en su cupla de 1½" nueva, a unos 120° de E y pasando el venteo F (a la izquierda mirando hacia el skid, fotos del usuario 12/12); ángulo y distancia al centro estimados.</li>
+        <li><b>Posición de los skids en la batea (dato del usuario, 12/12):</b> los skids no están centrados: están alineados con la salida de alimentación del tanque (boquilla B). De la cara de la brida B a la cara de la válvula de entrada del skid hay 615 mm (medido por el usuario); la válvula mide 160 mm. Con esa posición, la punta del spool de vaciado queda a unos 15 cm de la envolvente del tanque, que coincide con la boquilla D cortada. Los dos skids están montados igual. La succión sale recta de B y baja con un codo a la válvula de entrada.</li>
+        <li><b>Batea y tanques (medidas del usuario en la batea de soda, 12/12):</b> largo interno 8050 mm; el tanque está a 200 mm del tapial de atrás y a 770 mm del tapial lateral. Se aplicó igual en ácido. Las válvulas de 3" de la salida diluida no están montadas en los skids (se salían de la batea): el colector termina en la brida, y su nueva posición la define Luciano Stroppiana. Con eso la brida queda cerca de los 350 mm del tapial que midió el usuario. En soda, la bajada blanca al piso está suelta, sin conectar a esa brida (dato del usuario 12/12).</li>
+        <li><b>Suplementos de teflón (dato del usuario, 12/12):</b> 3 mm de espesor, bajo los tanques y bajo los skids.</li>
+        <li><b>Estado de obra 10/12/2026 (13 fotos):</b> los planos de ruteo de Asesoría GLH ya no rigen; en obra se modificó según criterio de AES (L. Stroppiana). Mandan las fotos.</li>
+        <li><b>Confirmado con fotos:</b> skid Ácido en CPVC gris junto al tanque de franjas violeta/rojo; skid Soda en acero al carbono pintado de blanco (colector de vaciado 1½") junto al tanque violeta/amarillo; estructura de skids pintada de negro; línea superior (agua demi / dilución) y línea de retorno/impulsión en caño metálico con bridas, válvula reguladora con posicionador y caudalímetro arriba; aire de instrumentos en caño azul; entre las dos bombas hay un cuerpo de ~4" con reducción abajo que recibe las purgas (coincide con el <b>embudo abierto</b>, no con una columna de calibración de 6").</li>
+        <li><b>Corregido:</b> franjas del tanque de ácido = <b>violeta / rojo / violeta</b> (cartel de colores de la planta: ácido sulfúrico 98 %; el diluido es violeta/naranja/violeta). Soda 48 % sigue violeta / amarillo / violeta.</li>
+        <li><b>Agregado (capa «Obra 10/12», recorridos aproximados):</b> succión tanque → skid (spool recto, sin válvula en el tanque, desde la brida B 1¼" hasta la válvula bridada 1½" de entrada del skid, con cupla reducción 1½"×1¼"; en obra la entrada del skid quedó a la altura de la brida del tanque, más alta que en el plano, y baja dentro del skid a la admisión), retorno skid → tanque (sale del skid en 1½", va en línea recta y entra por el techo en la boquilla E de 2", que era la de medición de nivel; igual en ácido y soda) y dos bandejas portacables galvanizadas sobre el skid de Ácido, a +2,14 y +2,34 m, instaladas por la empresa eléctrica.</li>
+        <li><b>Nivel (dato del usuario 10/12):</b> el radar de nivel va en una cupla roscada de 1½" nueva soldada en cada tapa, al ras de la tapa. Las boquillas H de 1" ya no se usan y llevan brida ciega.</li>
+        <li><b>Salida de ácido diluido 3" (pendiente):</b> esperan materiales (CPVC SCH 80 de 3"); después se divide en tres ramas de 3" a la línea de producción de agua desmineralizada. No se dibuja la traza hasta tenerla.</li>
+        <li><b>Alimentación del tanque de ácido (dato del usuario + foto 10/12):</b> se cortó la cañería existente de ácido que corre en la canaleta junto al muro de cabecera y se conectó al tanque desde el codo; entra por la brida de llenado (boquilla A).</li>
+        <li><b>Alimentación del tanque de soda (dato del usuario + foto 10/12):</b> entra por la brida de llenado del tanque (boquilla A), igual que el ácido; se cortó la cañería existente de soda y se arrancó desde la cupla. Recorrido hasta la cañería existente estimado.</li>
+        <li><b>Vaciado del tanque de ácido (decisión de L. Stroppiana + foto 10/12):</b> sale del vaciado de fondo (boquilla D), baja junto a la base, corre por el piso y se conecta con brida a la cañería CPVC baja del skid. Línea del skid a la que llega, a confirmar.</li>
+        <li><b>Vaciado del tanque de soda (foto 10/12):</b> igual que el ácido, el vaciado de fondo se conecta por el piso a la cañería baja del skid.</li>
+        <li><b>Rebalse de los dos tanques (dato del usuario + foto 10/12):</b> desde la boquilla de rebalse C sale con codo, hace un sello en S con codos junto al tanque, sigue horizontal y baja con descarga libre a la batea, con el caño cortado a bisel cerca del piso.</li>
+        <li><b>Descarga del ácido (dato del usuario + foto 10/12):</b> la línea de piso del skid de ácido descarga al canal embebido de la batea (tapado con tablones) por una tee, válvula diafragma, bridas y codo hacia abajo. La ubicación a lo largo del skid es estimada.</li>
+        <li><b>Descarga de la soda (dato del usuario + foto 10/12):</b> también va al canal embebido de la batea. Ya está la tee de acero con niple bridado sobre la línea de piso; el spool hasta el canal está presentado pero <b>falta conectarlo</b> (se ve en ámbar translúcido).</li>
+        <li><b>Colector de vaciado del skid de Soda (foto 13 con cinta):</b> acero al carbono 1½" pintado de blanco. Medido desde el codo del extremo: primer ramal a ~0,73 m (maqueta 0,83 m) y segundo a ~1,1 m (maqueta 1,14 m); se dejó como en el plano hasta confirmar.</li>
+        <li><b>Supuestos marcados en ámbar:</b> posición y fondo de la canaleta existente; diámetros de las interconexiones (1½").</li>
+        <li><b>Aislación y tracing de la soda (dato del usuario 10/12):</b> la línea lleva aislación con tracing, pero todavía no se colocó. Se muestra con la capa de proyecto y un rótulo ámbar de pendiente.</li>
+        <li><b>Alcance eléctrico (dato del usuario 10/12):</b> la instalación eléctrica la hace otra empresa. Las dos bandejas portacables (+2,14 y +2,34 m), cables, motores y la alimentación eléctrica del tracing de la soda son de terceros. El tracing sobre el skid de soda lo proveemos e instalamos nosotros (pendiente de colocar).</li>
+        <li><b>Sin confirmar con fotos:</b> boquilla G1 a +1390.</li>
+        <li><b>Bateas (WA0001 + AE-72-PP-000918):</b> interior 2,84 × 8,04 m, muros 0,15 m (corona +400), pasillo 0,86 m (+200). <b>Cotas de obra (dato del usuario 10/12/2026):</b> fondo Ácido 400 mm y fondo Soda 120 mm bajo la corona del tapial, o sea Ácido ±0 y Soda +280 (<b>280 mm más alta</b>). Los planos decían -300 / +200. Platea 12→8 cm (i = 1,4 %), canal 20 cm y sumidero a 5,40 m.</li>
+        <li><b>Bases tanques (AE-72-000984):</b> UPN 120 real, patas sin voladizo, <b>placas PTFE +50 mm acuñadas a la pendiente 1,4 %</b> y 16 anclajes FBN II 12/50 empotrados en hormigón.</li>
+        <li><b>Tanques TK-01 / TK-02:</b> gemelos (Ø1300 × 1700 mm, 1,3 m³), cotas coherentes (G1=+1390, Pos.2=+750, Pos.4 en Ø1428 con pernos, junta PTFE anular, Pos.3 con alas, Pos.5 puesta a tierra).</li>
+        <li><b>Implantación (layout AE-72-PP-000918):</b> tanque y skid sobre el mismo eje, a 1,40 m del muro de la guía alta. Centro del tanque a 0,945 m del muro de cabecera; el skid arranca 0,30 m después de la base. Marco de base a +430 sobre platea (PTFE 50 + chapa 3/8" + pata 250 + UPN 120).</li>
+        <li><b>Orientación de boquillas:</b> 0° hacia la guía alta, 90° hacia la cabecera, 180° hacia el canal (apoyo de desecador) y 270° hacia el skid.</li>
+        <li><b>Skids (000866/867/879/881/882/885):</b> posición en X=1,40 / Z=1,945 m sobre suplementos PTFE niveladores; Soda con cota corregida B=1205 mm; aire instrumentos ½" con FRL en placa 84e y tapones; <b>embudo abierto central</b> 6"→1½" (reemplaza probeta); incluye válvula de salida en colector vaciado; solo límites de batería (Tie-Ins) acotados.</li>
+        <li><b>Lados del skid (000885):</b> columna UPN 100 central y ménsulas a ±200 mm. Lado de operación (hacia la guía alta): agua demi, dilución, admisión e impulsión. Lado opuesto: aire de instrumentos y colector de vaciado. Bombas y embudo sobre el eje.</li>
+        <li><b>Precisión:</b> ubicaciones de componentes medidas a escala sobre las elevaciones AE-63-PP-000867 / 000881 (±30 mm). Las interconexiones tanque–skid no figuran en los planos: solo se modelan los límites de batería (Tie-Ins).</li>
+        <li><b>Origen:</b> unifica la maqueta de revisión (que cargaba Three.js de internet) con la versión offline; esta última manda en todo lo que se corrigió.</li>
+      </ul>
+    </details>
+    </div>
+    <div class="tabp" id="tab-mto" hidden>
+      <div class="sec-h">MTO automático (en vivo desde el modelo)</div>
+      <div class="mto-f">
+        <label>Área <select id="mtoArea"><option value="all">Todas</option><option value="Ácido">Ácido</option><option value="Soda">Soda</option><option value="Común">Común</option></select></label>
+        <label>Origen <select id="mtoOrigen"><option value="all">Todos</option><option value="Skid PCF">Skid PCF</option><option value="Interconexión obra">Interconexión obra</option></select></label>
+        <label>Estado <select id="mtoEstado"><option value="all">Todos</option><option value="pen" title="Pendiente, presentado o sin relevar">Solo pendientes</option><option value="mon">Solo montados</option></select></label>
+      </div>
+      <div class="mto-mg" title="Solo se agrega al CSV; la tabla muestra la cantidad del modelo">Desperdicio para el CSV:
+        <label>Caño <input type="number" id="mgCan" min="0" max="50" step="1" value="0">%</label>
+        <label>Accesorios <input type="number" id="mgAcc" min="0" max="50" step="1" value="0">%</label>
+        <label>Bulonería <input type="number" id="mgBul" min="0" max="50" step="1" value="0">%</label>
+      </div>
+      <div class="row-btn"><button type="button" id="mtoCsv" class="sm">Descargar CSV</button><button type="button" id="mtoCopy" class="sm">Copiar CSV</button></div>
+      <div id="mtoSum"></div>
+      <div id="mtoTable"></div>
+      <div class="mto-n">Skids: componentes de tus PCF tal como quedaron en obra (sin las válvulas eliminadas). Interconexión: tus spools PCF; lo relevado sin PCF figura como «estimado del modelo». Bulonería: espárragos A193 B7 y tuercas 2H por unión bridada, según ASME B16.5 Cl.150. Sin margen de pérdida ni corte.</div>
+    </div>
+    <div class="tabp" id="tab-pend" hidden>
+      <div class="sec-h">Pendientes de obra <span id="pnCount"></span></div>
+      <label class="chk"><input type="checkbox" id="pinKeep"> Mostrar pines en todas las pestañas</label>
+      <div id="pnList"></div>
+      <div class="row-btn"><button type="button" id="pnExport" class="sm" title="Un solo archivo con el avance y los pendientes">Exportar estado de obra</button><button type="button" id="pnImport" class="sm" title="Lee el archivo nuevo y también los JSON viejos de avance o de pendientes">Importar JSON</button></div>
+      <div class="mto-n">Para agregar un pendiente, tocá el elemento en 3D y usá «+ Crear pendiente aquí» en el recuadro de información.</div>
+      <div class="mto-n">Lo marcado como resuelto se guarda en este navegador. Para pasarlo a otro equipo, exportá el JSON y abrilo allá con Importar.</div>
+    </div>
+    <div class="tabp" id="tab-prb" hidden>
+      <div class="chips" id="prbSub">
+        <button type="button" data-s="tp" class="on">Circuitos</button>
+        <button type="button" data-s="tq">Torqueo</button>
+        <button type="button" data-s="lz">Lazos</button>
+      </div>
+      <div class="ctl-store mto-n"></div>
+      <div id="prb-tp">
+        <div class="sec-h">Circuitos de prueba hidráulica</div>
+        <div id="tpNote" class="mto-n"></div>
+        <div id="tpList"></div>
+        <div class="row-btn"><button type="button" id="tpAdd" class="sm">+ Agregar circuito</button><button type="button" id="tpConfirm" class="sm">Confirmar asignación</button><button type="button" id="tpReset" class="sm">Volver a la propuesta</button></div>
+        <div class="row-btn"><button type="button" id="tpCsv" class="sm">CSV Circuitos</button><button type="button" id="prbPrint" class="sm" title="Abre una ficha imprimible / PDF con circuitos, torqueo y lazos">Ficha imprimible (PDF)</button></div>
+        <div class="mto-n">Presión y fluido de prueba los cargás vos; no hay valores inventados. En 3D, cada circuito con su color (modo «Pruebas»); lo gris claro no está en ningún circuito.</div>
+      </div>
+      <div id="prb-tq" hidden>
+        <div class="sec-h">Torqueo de uniones bridadas</div>
+        <div class="mto-f">
+          <label>Área <select id="tqArea"><option value="all">Todas</option><option value="Ácido">Ácido</option><option value="Soda">Soda</option><option value="Común">Común</option></select></label>
+          <label>Estado <select id="tqEstado"><option value="all">Todos</option><option value="no">Sin verificar</option><option value="sin">Sin presentar</option><option value="pre">Presentada</option><option value="tq">Torqueada</option><option value="ver">Verificada</option></select></label>
+        </div>
+        <label class="chk"><input type="checkbox" id="tqKeep"> Mostrar anillos de uniones en todas las pestañas</label>
+        <div id="tqSum"></div>
+        <div class="row-btn"><button type="button" id="tqCsv" class="sm">Descargar CSV Torqueo</button></div>
+        <div id="tqList"></div>
+        <div class="mto-n">Un ID por unión bridada (J-01…), numerado por área y línea. Tocá un anillo en 3D para cambiarle el estado.</div>
+      </div>
+      <div id="prb-lz" hidden>
+        <div class="sec-h">Prueba de lazos (loop check)</div>
+        <div class="mto-f">
+          <label>Tipo <select id="lzTipo"></select></label>
+          <label class="chk"><input type="checkbox" id="lzPend"> Solo pendientes</label>
+        </div>
+        <div id="lzSum" class="mto-n"></div>
+        <div class="row-btn"><button type="button" id="lzCsv" class="sm">Descargar CSV Lazos</button></div>
+        <div id="lzList"></div>
+        <div class="mto-n">El cableado lo hace la empresa eléctrica: acá solo se registra si está hecho.</div>
+      </div>
+      <div class="row-btn"><button type="button" id="prbExport" class="sm" title="Avance, pendientes, circuitos, torqueo y lazos en un solo archivo">Exportar estado de obra</button><button type="button" id="prbImport" class="sm">Importar JSON</button></div>
+    </div>
+  </div>
+</details>
+
+<div id="info">
+  <b>Tocá un elemento o buscá un Tag P&amp;ID</b>
+  <p>Arrastrá para rotar · rueda/pellizco para zoom · 2 dedos o clic derecho para desplazar. Atajos: <b>M</b> medir · <b>O</b> ortográfica · <b>Esc</b> salir.</p>
+</div>
+
+
+<script>
+/*__THREE_BUNDLE__*/
+</script>
+<script>
+/*__MAQUETA_DATA__*/
+</script>
+<script>
+/*__SCENE_JS__*/
+</script>
+<script>
+/*__UI_JS__*/
+</script>
+</body>
+</html>

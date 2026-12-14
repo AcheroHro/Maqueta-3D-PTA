@@ -1,0 +1,19 @@
+{
+  "bateaLargo": 8.05,
+  "fondoBateaAcido": 0.0,
+  "fondoBateaSoda": 0.28,
+  "ptfeTanque": 0.003,
+  "ptfeSkid": 0.003,
+  "tanqueX": 1.4,
+  "tanqueZ": 0.85,
+  "bocaDSobrePiso": 0.4,
+  "skidCorrX": 0.2,
+  "skidSepB": 0.308,
+  "skidTapialCorr": 0.095,
+  "succionBaja": true,
+  "vaciadoConSpool": true,
+  "bandejasY": [
+    2.14,
+    2.34
+  ]
+}
