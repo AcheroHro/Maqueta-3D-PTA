@@ -2882,7 +2882,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       { const xL = wS(5558, 2067, 200).sub(tiO).normalize(), zUp = new V(0, 1, 0), pX = new V().crossVectors(xL, zUp).normalize();
         const O = tiO.clone().addScaledVector(xL, 0.118364).addScaledVector(zUp, -2.6143);
         const sp = placeSpool(obraG, 'salida_soda', O, pX, zUp, mOut, outInfo, 'obra');
-        const end = O.clone().addScaledVector(xL, -4.420764).addScaledVector(pX, -1.4112).addScaledVector(zUp, 0.529911);
+        const end = O.clone().addScaledVector(xL, -4.420764).addScaledVector(pX, -1.3262).addScaledVector(zUp, 0.529911);
         S.__salPcf = { O, xL, pX, end, lo: sp.lo };
         // Flujos animados en la salida diluida de soda (bajada 3"→2", colector de piso y 3 ramas 2")
         {
@@ -2890,13 +2890,13 @@ window.initMaquetaScene = function initMaquetaScene(container) {
           const pS = (a, b, c) => O.clone().addScaledVector(pX, a / 1000).addScaledVector(uyS, b / 1000).addScaledVector(zUp, c / 1000);
           pendingFlows.push({
             group: scene, direct: true, r: OD[50] / 2, mode: 'dil', chem: 'soda', color: SVC.sdil.c,
-            pts: [pS(0, -118.364, 2614.3), pS(0, 0, 2614.3), pS(0, 0, 529.911), pS(-1411.2, 0, 529.911), pS(-1411.2, -4420.764, 529.911)],
+            pts: [pS(0, -118.364, 2614.3), pS(0, 0, 2614.3), pS(0, 0, 529.911), pS(-1326.2, 0, 529.911), pS(-1326.2, -4420.764, 529.911)],
             speed: 1.15
           });
           [-3426.2, -3827.4, -4228.6].forEach(yBr => {
             pendingFlows.push({
               group: scene, direct: true, r: OD[50] / 2, mode: 'dil', chem: 'soda', color: SVC.sdil.c,
-              pts: [pS(-1411.2, yBr, 529.911), pS(-1411.2, yBr, 3379.024), pS(700, yBr, 3379.024), pS(700, yBr, 3671.188)],
+              pts: [pS(-1326.2, yBr, 529.911), pS(-1326.2, yBr, 3379.024), pS(785, yBr, 3379.024), pS(785, yBr, 3671.188)],
               speed: 1.05
             });
           });
