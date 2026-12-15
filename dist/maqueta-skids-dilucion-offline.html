@@ -5382,20 +5382,49 @@ window.initMaquetaScene = function initMaquetaScene(container) {
   if (OBRA_SPOOLS.alimentacion_aire) {
     const uxAir = new V(1, 0, 0), uzAir = new V(0, 1, 0), uyAir = new V(0, 0, -1);
     const wA = SETS[0].sg.localToWorld(mm(26, 1200, -100));   // entrada válvula ½" L13 Skid Ácido
+    const wS = SETS[1].sg.localToWorld(mm(27, 1200, -100));   // entrada válvula ½" L13 Skid Soda
     const OAir = wA.clone()
       .addScaledVector(uxAir, 3.827244)
       .addScaledVector(uyAir, -1.515748)
       .addScaledVector(uzAir, -1.929656);
     const pAir = (x, y, z) => OAir.clone().addScaledVector(uxAir, x / 1000).addScaledVector(uyAir, y / 1000).addScaledVector(uzAir, z / 1000);
+
+    // Ajuste del ramal Soda para cerrar exacto sobre la unión doble de L13 del Skid Soda (pedido del usuario 15/12):
+    // se conservan todos los accesorios del PCF y se ajustan los cortes de 3 tramos rectos (puente +7 mm, avance −201 mm y bajada −59 mm).
+    const sp0 = OBRA_SPOOLS.alimentacion_aire;
+    const tipS0 = pAir(165.748, 1715.748, 2150.656);
+    const dW = wS.clone().sub(tipS0);
+    const dxS = dW.dot(uxAir) * 1000, dyS = dW.dot(uyAir) * 1000, dzS = dW.dot(uzAir) * 1000;
+    const adjKey = 'alimentacion_aire_aj';
+    if (!OBRA_SPOOLS[adjKey]) {
+      const C = JSON.parse(JSON.stringify(sp0.comps));
+      const shPt = (pt, dx, dy, dz) => { if (!pt) return; pt[0] += dx; pt[1] += dy; pt[2] += dz; };
+      const shComp = (idx, dx, dy, dz) => {
+        const c = C[idx]; if (!c) return;
+        c.e.forEach(p => shPt(p, dx, dy, dz));
+        shPt(c.c, dx, dy, dz); shPt(c.b, dx, dy, dz);
+      };
+      // 1) Puente hacia Soda [11]: alargar extremo lado Soda (+dxS) y correr todo el ramal Soda en X
+      shPt(C[11].e[0], dxS, 0, 0);
+      [5, 6, 9, 10, 26, 27, 28, 29, 30, 31, 32].forEach(i => shComp(i, dxS, 0, 0));
+      // 2) Avance horizontal Soda [28]: ajustar largo en Y (+dyS) y correr bajada y punta en Y
+      shPt(C[28].e[1], 0, dyS, 0);
+      [29, 30, 31, 32].forEach(i => shComp(i, 0, dyS, 0));
+      // 3) Bajada vertical Soda [30]: ajustar largo en Z (+dzS) y correr codo inferior y punta en Z
+      shPt(C[30].e[1], 0, 0, dzS);
+      [31, 32].forEach(i => shComp(i, 0, 0, dzS));
+      OBRA_SPOOLS[adjKey] = Object.assign({}, sp0, { comps: C });
+    }
+
     const mAirObra = obraMat(M(SVC.air.c), SVC.air.c, 0x2a6fb8, 0.45, 0.42);
     const airInfo = OBRA_INFO('Alimentación aire de instrumentos a skids (PCF 15/12)',
-      'Spool del usuario (PCF "Alimentacion-Aire-CS150-1/2\""): nace en la válvula esférica ¾" existente, reduce a ½" ASTM A53 con codos y tees SW 3000, cruza en puente aéreo sobre ambas bateas y se conecta a la unión doble antes de la válvula esférica ½" (L13) de cada skid.',
+      'Spool del usuario (PCF "Alimentacion-Aire-CS150-1/2\""): nace en la válvula esférica ¾" existente, reduce a ½" ASTM A53 con codos y tees SW 3000, cruza en puente aéreo sobre ambas bateas y se conecta a la unión doble antes de la válvula esférica ½" (L13) de cada skid (ramal Soda ajustado para cerrar exacto sobre su unión doble).',
       'Común (Ácido + Soda)', { tag: 'OBRA-AIRE-COM', svc: SVC.air.n, dn: '¾" → ½"', mat: 'ASTM A53 sin costura · accesorios SW 3000 (AES-CS150-A53)' });
-    placeSpool(obraG, 'alimentacion_aire', OAir, uxAir, uzAir, mAirObra, airInfo, 'obra');
+    placeSpool(obraG, adjKey, OAir, uxAir, uzAir, mAirObra, airInfo, 'obra');
 
-    // Uniones dobles ½" antes de la válvula esférica ½" de cada skid
+    // Uniones dobles ½" antes de la válvula esférica ½" de cada skid (cerrando exacto sobre L13 en ambos skids)
     const mUnion = M(0x9aa2a8, { metalness: 0.78, roughness: 0.30 });
-    [[pAir(-3827.244, 1515.748, 1929.656), 'Ácido'], [pAir(165.748, 1715.748, 2150.656), 'Soda']].forEach(([pt, nm]) => {
+    [[wA, 'Ácido'], [wS, 'Soda']].forEach(([pt, nm]) => {
       const ug = new THREE.Group();
       ug.position.copy(pt);
       const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.024, 6), mUnion);
@@ -5421,16 +5450,16 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         pAir(-2275.748, 150, 3949.144), pTee,
         pAir(-3827.244, 150, 3597.648), pAir(-3827.244, 150, 2621.152),
         pAir(-3827.244, 1631.496, 2621.152), pAir(-3827.244, 1631.496, 1929.656),
-        pAir(-3827.244, 1515.748, 1929.656)
+        wA.clone()
       ], speed: 1.30
     });
     pendingFlows.push({
       group: scene, direct: true, r: OD[15] / 2, mode: 'air', chem: 'soda', color: SVC.air.c,
       pts: [
         pTee,
-        pAir(165.748, 150, 3597.648), pAir(165.748, 150, 2624.152),
-        pAir(165.748, 1831.496, 2624.152), pAir(165.748, 1831.496, 2150.656),
-        pAir(165.748, 1715.748, 2150.656)
+        pAir(165.748 + dxS, 150, 3597.648), pAir(165.748 + dxS, 150, 2624.152),
+        pAir(165.748 + dxS, 1831.496 + dyS, 2624.152), pAir(165.748 + dxS, 1831.496 + dyS, 2150.656 + dzS),
+        wS.clone()
       ], speed: 1.30
     });
   }
