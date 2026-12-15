@@ -3195,7 +3195,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       put(obraG, ug, OBRA_INFO(`Unión doble ½" entrada aire (${nm})`, `Unión doble ½" antes de la válvula esférica de ½" del skid de ${nm} (dato del usuario 15/12/2026).`, nm === 'Soda' ? 'Batea 2 · Soda' : 'Batea 1 · Ácido', { tag: `OBRA-UD-AI-${nm[0]}`, svc: SVC.air.n, dn: '½"' }), 'obra');
     });
 
-    const pValv = pAir(-2275.748, 18.502, 4182);
+    const pValv = pAir(-2275.748, 281.498, 4182);
     const pTee = pAir(-2275.748, 150, 3597.648);
     label(obraG, 'Válvula esférica ¾" existente (origen aire skids)', pValv.clone().add(new V(0, 0.24, 0)), 'lbl obra', 'obra');
     label(obraG, 'Alimentación aire ½" a skids (PCF 15/12)', pTee.clone().add(new V(0, 0.22, 0)), 'lbl obra', 'obra');
@@ -3205,7 +3205,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     pendingFlows.push({
       group: scene, direct: true, r: OD[15] / 2, mode: 'air', chem: 'acid', color: SVC.air.c,
       pts: [
-        pAir(-2275.748, 18.502, 4264.881), pAir(-2275.748, 18.502, 3949.146),
+        pAir(-2275.748, 281.498, 4264.881), pAir(-2275.748, 281.498, 3949.146),
         pAir(-2275.748, 150, 3949.144), pTee,
         pAir(-3827.244, 150, 3597.648), pAir(-3827.244, 150, 2621.152),
         pAir(-3827.244, 1631.496, 2621.152), pAir(-3827.244, 1631.496, 1929.656),
