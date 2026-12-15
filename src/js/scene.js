@@ -691,26 +691,58 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     }
   };
 
-  /* --- Válvula de retención: cuerpo, tapa abulonada y flecha de flujo --- */
+  /* --- Válvula de retención VALAM (fotos reales 15/12/2026): cuerpo negro bipartido con brida central abulonada, cono de salida y precinto azul --- */
   B.check = function (c, dn, o = {}) {
-    if (o.len && o.len < 0.1) {                                                          // retención wafer entre bridas
-      c.add(cylX(FL[dn] * 0.34, o.len, BODY));
-      c.add(at(box(0.05, 0.004, 0.006, WHITE), 0, 0, FL[dn] * 0.35));
-      const tw = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.014, 3), WHITE);
-      tw.rotation.z = -Math.PI / 2; c.add(at(tw, 0.031, 0, FL[dn] * 0.35));
+    const f = FL[dn], od = OD[dn];
+    const rC = f * 0.56;                                                                 // brida central bipartida (> brida de línea, sin interferir con B165)
+    if (o.len && o.len < 0.1) {                                                          // versión compacta entre bridas (ej. L=80 mm en PCF)
+      const tC = o.len * 0.20, tG = 0.006, xM = -o.len * 0.08;
+      c.add(at(cylX(od * 0.70, o.len * 0.96, BODY), 0, 0, 0));
+      c.add(at(cylX(rC, tC, BODY), xM - (tC + tG) / 2, 0, 0));
+      c.add(at(cylX(rC * 1.01, tG, GASK), xM, 0, 0));
+      c.add(at(cylX(rC, tC, BODY), xM + (tC + tG) / 2, 0, 0));
+      const nB = dn >= 80 ? 6 : 4, rb = rC * 0.80, bR = dn >= 80 ? 0.008 : 0.006;
+      for (let i = 0; i < nB; i++) {
+        const a = (i + 0.5) * Math.PI * 2 / nB;
+        c.add(at(cylX(bR, 2 * tC + tG + 0.022, BLK), xM, Math.sin(a) * rb, Math.cos(a) * rb));
+      }
+      const lCone = Math.max(0.02, o.len / 2 - (xM + tC + tG / 2));
+      c.add(at(cylX(f * 0.42, lCone, BODY, od * 0.72), xM + tC + tG / 2 + lCone / 2, 0, 0));
+      blueTag(c, xM, -rC - 0.02, 0);
       return;
     }
-    const hf = o.len ? o.len / 2 - 0.01 : 0.058;
-    c.add(cylX(FL[dn] * 0.42, Math.max(0.06, 2 * hf - 0.02), BODY));
-    B.flg(c, dn, -hf); B.flg(c, dn, hf);
-    c.add(at(cylY(FL[dn] * 0.24, FL[dn] * 0.12, BODY), 0, FL[dn] * 0.46, 0));
-    for (let i = 0; i < 4; i++) {
-      const a = i * Math.PI / 2 + Math.PI / 4;
-      c.add(at(hexY(0.01, 0.006, ZINC), Math.cos(a) * FL[dn] * 0.18, FL[dn] * 0.53, Math.sin(a) * FL[dn] * 0.18));
+    const L = o.len || 0.178;
+    const hf = L / 2 - 0.01;
+    // Bridas extremas negras (mismo OD B16.5 para que boltPass() coloque los espárragos automáticamente)
+    [-hf, hf].forEach(x => {
+      const fl = at(cylX(f / 2, 0.02, BODY), x, 0, 0);
+      fl.userData.vflg = 1;
+      c.add(fl);
+    });
+    // Brida central bipartida con goma del diafragma y bulonería perimetral negra
+    const xM = -L * 0.08, tC = dn >= 80 ? 0.022 : 0.016, tG = 0.007;
+    const xIn0 = -hf + 0.01, xMidL = xM - tC - tG / 2, xMidR = xM + tC + tG / 2, xOut1 = hf - 0.01;
+    const lIn = Math.max(0.015, xMidL - xIn0);
+    c.add(at(cylX(od * 0.74, lIn, BODY), xIn0 + lIn / 2, 0, 0));
+    c.add(at(cylX(rC, tC, BODY), xM - (tC + tG) / 2, 0, 0));
+    c.add(at(cylX(rC * 1.01, tG, GASK), xM, 0, 0));
+    c.add(at(cylX(rC, tC, BODY), xM + (tC + tG) / 2, 0, 0));
+    const nB = dn >= 80 ? 6 : 4, rb = rC * 0.80, bR = dn >= 80 ? 0.0085 : 0.0065, bL = 2 * tC + tG + 0.030;
+    for (let i = 0; i < nB; i++) {
+      const a = (i + 0.5) * Math.PI * 2 / nB;
+      const py = Math.sin(a) * rb, pz = Math.cos(a) * rb;
+      c.add(at(cylX(bR, bL, BLK), xM, py, pz));
+      [-1, 1].forEach(sg2 => {
+        const nut = new THREE.Mesh(new THREE.CylinderGeometry(bR * 1.65, bR * 1.65, bR * 1.4, 6), BLK);
+        nut.rotation.z = -Math.PI / 2;
+        c.add(at(nut, xM + sg2 * (tC + tG / 2 + bR * 0.7), py, pz));
+      });
     }
-    c.add(at(box(0.05, 0.004, 0.006, WHITE), 0, 0, FL[dn] * 0.43));                      // flecha de flujo
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.014, 3), WHITE);
-    tip.rotation.z = -Math.PI / 2; c.add(at(tip, 0.031, 0, FL[dn] * 0.43));
+    // Cuerpo cónico de salida (de la brida central hacia la brida de salida)
+    const lCone = Math.max(0.02, xOut1 - xMidR);
+    c.add(at(cylX(f * 0.43, lCone, BODY, od * 0.74), xMidR + lCone / 2, 0, 0));
+    // Precinto azul VALAM colgando debajo de la brida central
+    blueTag(c, xM, -rC - 0.02, 0);
   };
 
   /* --- Válvula reguladora (Samson 3241 + actuador 3277 + posicionador 3730 con pantalla) --- */
