@@ -200,6 +200,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     if (L < 1e-4) return null;
     const r = (typeof dn === 'number' && dn < 1 ? dn : OD[dn]) / 2;
     const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 20), mat);
+    m.userData.pipeLen = L;
     m.position.copy(a).addScaledVector(d, 0.5);
     m.quaternion.setFromUnitVectors(UP, d.normalize());
     return put(g, m, info, layer);
@@ -2742,18 +2743,8 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         'Falta la traza: esperan materiales, CPVC SCH 80 de 3". Después se divide en tres ramas de 3" que van a la línea de producción de agua desmineralizada (dato del usuario 10/12/2026). No se dibuja el recorrido hasta tenerlo.',
         area, { tag: 'PEND-SAL-A', svc: SVC[v.kdil].n, dn: '3" CPVC SCH 80' }), 'obra');
       label(obraG, 'Salida diluida 3": falta traza (CPVC SCH 80, 3 ramas a agua desmi)', o1.clone().add(new V(0, 0.25, 0)), 'lbl sup', 'obra');
-      const xC = 2.74;
-      const p1 = new V(xC, o2.y, o2.z);
-      const p2 = new V(xC, S.baseY + 0.05, o2.z);
-      run(obraG, [o2, p1, p2], 50, mOut, OBRA_INFO('Descarga de ácido al canal de la batea (obra)',
-        'Desde la línea de piso del skid (punto de arranque estimado) sale con tee, válvula diafragma y bridas, y baja con codo al canal embebido de la batea, que está tapado con tablones (dato del usuario y foto 10/12/2026). Posición a lo largo del skid y diámetro estimados.',
-        area, { tag: 'OBRA-DESC-A', svc: SVC[v.kdil].n, dn: '2" (a verificar)' }), 'obra');
-      comp(obraG, 'diaph', o2.clone().lerp(p1, 0.45), new V(1, 0, 0), 50,
-        OBRA_INFO('Válvula de descarga al canal (A)', 'Válvula diafragma en la descarga al canal de la batea (foto 10/12/2026).', area, { tag: 'OBRA-HV-DESC-A', dn: '2" (a verificar)' }),
-        { layer: 'obra', stem: new V(0, 1, 0) });
-      label(obraG, 'Descarga de ácido al canal de la batea (obra)', p1.clone().add(new V(0, 0.30, 0)), 'lbl obra', 'obra');
-      label(obraG, 'Ubicación a lo largo del skid estimada', p2.clone().add(new V(0, 0.15, 0.25)), 'lbl sup', 'obra');
-      addSnap(obraG, p2, 'Descarga ácido en canal');
+      // 15/12 (pedido del usuario): se eliminó todo el spool OBRA-DESC-A (y válvula OBRA-HV-DESC-A) de descarga
+      // al canal de la batea por ser un error; se reemplazará con el PCF real de salida de ácido diluido.
     }
 
     // --- Alimentación del tanque de ácido (foto 10/12 18:27): se cortó la cañería existente que corre

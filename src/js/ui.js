@@ -257,7 +257,7 @@
     selTop = null;
   }
 
-  function formatInfo(inf, worldPt) {
+  function formatInfo(inf, worldPt, topObj) {
     if (!inf) {
       infoBox.innerHTML = '<b>Tocá un elemento</b><p>No hay información registrada en ese punto.</p>';
       return;
@@ -266,6 +266,11 @@
     if (inf.area) rows.push(['Sector / Batea', inf.area]);
     if (inf.svc)  rows.push(['Servicio', inf.svc]);
     if (inf.dn)   rows.push(['Diámetro / Dim.', inf.dn]);
+    const pipeLen = (topObj && topObj.userData && typeof topObj.userData.pipeLen === 'number') ? topObj.userData.pipeLen : null;
+    if (pipeLen !== null) {
+      const lMm = Math.round(pipeLen * 1000);
+      rows.push(['Largo caño', lMm >= 1000 ? `${lMm} mm (${pipeLen.toFixed(2).replace('.', ',')} m)` : `${lMm} mm`]);
+    }
     if (inf.mat)  rows.push(['Material', inf.mat]);
     if (inf.pq)   rows.push(['P / Q diseño', inf.pq]);
     if (inf.bom)  rows.push(['Pos. BOM', inf.bom]);
@@ -303,7 +308,7 @@
         m.material = cl;
       }
     });
-    formatInfo(inf, worldPt);
+    formatInfo(inf, worldPt, topObj);
     selTop = { obj: topObj, inf, pt: worldPt ? worldPt.clone() : null };
     if (onSelectHook) onSelectHook(topObj, inf, worldPt);
   }
@@ -2023,10 +2028,11 @@
       const P = a => new V((a[0] - p0[0]) / 1000, (a[2] - p0[2]) / 1000, -(a[1] - p0[1]) / 1000);
       const grp = new THREE.Group();
       grp.name = 'pcfPreview';
-      const addCyl = (a, b, r1, r2, desc) => {
+      const addCyl = (a, b, r1, r2, desc, isPipe = false) => {
         const d = new V().subVectors(b, a), L = d.length();
         if (L < 1e-4) return;
         const m = new THREE.Mesh(new THREE.CylinderGeometry(r2, r1, L, 18), PCF_MAT);
+        if (isPipe) m.userData.pipeLen = L;
         m.position.copy(a).addScaledVector(d, 0.5);
         m.quaternion.setFromUnitVectors(PCF_UP, d.normalize());
         m.userData.info = { t: `Preview PCF · ${name}`, d: desc || 'Componente PCF en previsualización' };
@@ -2052,7 +2058,7 @@
         } else if (c.t === 'VALVE') {
           addCyl(a, b, od * 0.9, od * 0.9, c.desc || 'Válvula PCF');
         } else if (c.e.length >= 2) {
-          addCyl(a, b, od / 2, od / 2, c.desc || 'Caño PCF');
+          addCyl(a, b, od / 2, od / 2, c.desc || 'Caño PCF', true);
         }
       });
       pcfPrevGroup = grp;
