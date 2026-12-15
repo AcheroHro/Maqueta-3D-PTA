@@ -1710,36 +1710,63 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       // Bomba Grundfos DMX 460-6B: base apoyada FLUSH sobre chapa 84j en Y = PB (+737 mm!)
       const p = new THREE.Group();
       p.position.set(x / 1000, PB / 1000, 0);
-      registerTag(p, T(`Bomba dosificadora ${tag}`, `Grundfos DMX 460-6B (BOM) · P&ID: ${v.qp} @ 10 kg/cm² · apoyada flush en +737 mm`, {
-        tag, svc: n98, dn: '1¼" conex.', bom: v.soda ? 'Pos. 79' : 'Pos. 51', pq: `${v.qp} @ 10 bar (BOM 6 bar)`
+      registerTag(p, T(`Bomba dosificadora ${tag}`, v.soda
+        ? `Grundfos DMX 460-6B (BOM) · P&ID: ${v.qp} @ 10 kg/cm² · apoyada flush en +737 mm · admisión inferior bridada 1¼" y emisión superior ¾" roscada a cupla red. ¾"×1½" SW (fotos reales 15/12/2026)`
+        : `Grundfos DMX 460-6B (BOM) · P&ID: ${v.qp} @ 10 kg/cm² · apoyada flush en +737 mm`, {
+        tag, svc: n98, dn: v.soda ? 'Adm. 1¼" brida · Emis. ¾" rosca→1½" SW' : '1¼" conex.', bom: v.soda ? 'Pos. 79' : 'Pos. 51', pq: `${v.qp} @ 10 bar (BOM 6 bar)`
       }), 'val');
 
-      // 14/12 (fotos 0900–0905): Grundfos DMX con motor, caja de engranajes y adaptador negros; cabezal plástico blanco
+      // 14/12–15/12 (fotos reales): Grundfos DMX con motor, caja de engranajes y adaptador negros; cabezal PVDF blanco
       const pBlue = M(0x1a1c1f, { metalness: 0.15, roughness: 0.4 });
       const pGreen = M(0x1d1f22, { metalness: 0.15, roughness: 0.42 });
-      const pHead = M(0xeeeeea, { metalness: 0.0, roughness: 0.5 });
+      const pHead = M(0xf0f0ec, { metalness: 0.0, roughness: 0.42 });
+      const pFlGry = M(0x50565e, { metalness: 0.12, roughness: 0.50 });
+      const zHead = v.soda ? 0.200 : PHEAD / 1000;   // en Soda, cabezal coaxial con la línea L07/L08 (Z=+200 mm)
       // Base y caja de engranajes apoyada directamente en Y=0 (= +737 mm)
       p.add(at(box(0.165, 0.014, 0.175, BODY), 0, 0.007, 0));
       p.add(at(box(0.155, 0.170, 0.185, pBlue), 0, 0.098, -0.005));
-      // Cuello adaptador hacia cabezal hidráulico frontal (Z = +165 mm)
-      p.add(at(cylZ(0.052, 0.075, BODY), 0, 0.120, 0.105));
-      // Cabezal hidráulico frontal en Z = +165 mm (coaxial con succión/descarga!)
-      p.add(at(cylZ(0.074, 0.068, pHead), 0, 0.120, PHEAD / 1000));
-      // Bridas/válvulas bola inferior y superior del cabezal (en Y = +38..+205 mm sobre PB = +775..+942 mm)
-      p.add(at(cylY(0.028, 0.168, pHead), 0, 0.120, PHEAD / 1000));
-      // 4 tornillos frontales del cabezal
-      // tapa frontal negra con 6 tornillos inox (fotos 0904/0905)
-      p.add(at(cylZ(0.066, 0.012, pBlue), 0, 0.120, PHEAD / 1000 + 0.039));
+      if (v.soda) {
+        // Tapón amarillo de llenado de aceite sobre la caja de engranajes (foto 15/12)
+        p.add(at(cylY(0.014, 0.014, M(0xe8be1a, { roughness: 0.38 })), -0.042, 0.188, 0.045));
+      }
+      // Cuello adaptador hidráulico negro hacia cabezal frontal
+      const neckLen = v.soda ? 0.115 : 0.075;
+      const neckZ = v.soda ? 0.120 : 0.105;
+      p.add(at(cylZ(0.046, neckLen, BODY), 0, 0.120, neckZ));
+      // Cabezal hidráulico PVDF blanco (anillo trasero negro + tambor blanco + tapa frontal negra + 6 bulones allen inox)
+      p.add(at(cylZ(0.078, 0.012, pBlue), 0, 0.120, zHead - 0.036));
+      p.add(at(cylZ(0.076, 0.068, pHead), 0, 0.120, zHead));
+      // Puertos inferior (admisión 1¼") y superior (emisión ¾" roscada con tuerca blanca en Soda)
+      if (v.soda) {
+        p.add(at(cylY(0.026, 0.094, pHead), 0, 0.009, zHead));                      // cuello PVDF blanco inferior hacia brida 1¼" (hasta z=699 mm)
+        p.add(at(cylY(0.025, 0.030, pHead), 0, 0.214, zHead));                      // tuerca unión blanca ¾" en tope del cabezal (hasta z=966 mm)
+      } else {
+        p.add(at(cylY(0.028, 0.168, pHead), 0, 0.120, zHead));
+      }
+      // Tapa frontal negra con 6 tornillos allen inox
+      p.add(at(cylZ(0.070, 0.012, pBlue), 0, 0.120, zHead + 0.039));
       for (let i = 0; i < 6; i++) {
         const a = i * Math.PI / 3 + Math.PI / 6;
-        p.add(at(cylZ(0.0065, 0.006, INOX), Math.cos(a) * 0.05, 0.120 + Math.sin(a) * 0.05, PHEAD / 1000 + 0.048));
+        p.add(at(cylZ(0.0075, 0.008, INOX), Math.cos(a) * 0.054, 0.120 + Math.sin(a) * 0.054, zHead + 0.049));
       }
-      // cilindro negro vertical sobre el adaptador (fotos 0902/0903)
-      p.add(at(cylY(0.016, 0.07, pBlue), 0, 0.207, 0.105));
-      // Dial de regulación de carrera lateral
-      // 14/12: actuador de carrera ARIS (caja negra con etiqueta) al costado de la caja de engranajes (fotos 0900–0902)
-      p.add(at(box(0.05, 0.09, 0.105, pBlue), 0.103, 0.11, 0.01));
-      p.add(at(box(0.002, 0.06, 0.07, M(0xe6e7e4, { roughness: 0.4 })), 0.129, 0.115, 0.01));
+      // Torreta cilíndrica negra de purga/alivio sobre el adaptador hidráulico (fotos 15/12)
+      p.add(at(box(0.044, 0.010, 0.044, pBlue), 0, 0.168, neckZ + 0.005));
+      p.add(at(cylY(0.018, 0.074, pBlue), 0, 0.208, neckZ + 0.005));
+      // Actuador eléctrico de carrera ARIS inclinado al costado de la caja (con soporte abierto, etiqueta blanca y botón rojo)
+      if (v.soda) {
+        const aris = new THREE.Group();
+        aris.position.set(0.118, 0.115, 0.015);
+        aris.rotation.z = -0.38;
+        aris.add(at(box(0.036, 0.010, 0.068, pBlue), -0.036, 0.028, 0));            // soporte abierto superior
+        aris.add(at(box(0.036, 0.010, 0.068, pBlue), -0.036, -0.028, 0));           // soporte abierto inferior
+        aris.add(at(box(0.068, 0.112, 0.105, pBlue), 0.010, 0, 0));                 // cuerpo caja ARIS
+        aris.add(at(box(0.003, 0.076, 0.058, M(0xededeb, { roughness: 0.4 })), 0.0455, 0.004, 0));  // etiqueta blanca
+        aris.add(at(cylX(0.0045, 0.005, M(0xd9302a, { roughness: 0.35 })), 0.0465, -0.018, 0.036)); // botón rojo
+        p.add(aris);
+      } else {
+        p.add(at(box(0.05, 0.09, 0.105, pBlue), 0.103, 0.11, 0.01));
+        p.add(at(box(0.002, 0.06, 0.07, M(0xe6e7e4, { roughness: 0.4 })), 0.129, 0.115, 0.01));
+      }
       // Motor eléctrico vertical superior (Y = 0.18..0.41 sobre PB)
       // Motor TEFC (totalmente cerrado, ventilación exterior): brida C, carcasa aleteada, escudo, cubreventilador
       // con rejilla, caja de bornes con tapa y prensacable, placa de características y cáncamo (detalle 13/12)
@@ -2168,8 +2195,10 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       const pinfo = info(isAir ? `Aire de instrumentos ${PCF_IN[dn]}` : `Cañería ${PCF_IN[dn]} ${pre}-${c.l}`);
       const t = c.t;
       if (t === 'PIPE') {
-        pipe(sg, E[0], E[1], dn, mat, pinfo);
-        if (S.isSoda && /^(L04|L05|L07|L08|L11)$/.test(c.l)) ins.push([E[0], E[1]]);
+        const isPvdf = S.isSoda && /roscado PVDF/i.test(c.d);
+        const pMat = isPvdf ? M(0xf0f0ec, { metalness: 0.0, roughness: 0.42 }) : mat;
+        pipe(sg, E[0], E[1], dn, pMat, pinfo);
+        if (S.isSoda && /^(L04|L05|L07|L08|L11)$/.test(c.l) && !isPvdf) ins.push([E[0], E[1]]);
       } else if (t === 'ELBOW' && dn <= 50 && c.c) {
         // 13/12 (pedido del usuario): codos ≤ 2" como accesorio real socket weld, igual que en el spool de rebalse.
         // CENTRE-POINT del PCF = vértice; centro del arco = E1 + E2 − vértice.
@@ -2233,10 +2262,18 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         const embD = `${c.d} · línea ${pre}-${c.l} (${lineDesc}). Embudo abierto conectado a la cañería de descarga L10 (dato del usuario 13/12/2026): las descargas de las bombas caen dentro de la boca abierta y por abajo sigue la bajada L10 con su válvula hasta el colector de vaciado. Geometría del PCF validado.`;
         put(sg, fg, Object.assign({}, base, { t: 'Embudo abierto central de purga/alivio', d: embD, tag: `EMB-${key}`, dn: '6" → ' + PCF_IN[pdn(c.b2)] }), 'val');
       } else if (t.startsWith('REDUCER')) {
-        reducer(sg, E[0], E[1], pdn(c.b), pdn(c.b2), mat, info(`Reducción ${PCF_IN[pdn(c.b)]} × ${PCF_IN[pdn(c.b2)]} ${pre}-${c.l}`, { dn: `${PCF_IN[pdn(c.b)]} × ${PCF_IN[pdn(c.b2)]}` }));
+        const isSwCoupl = S.isSoda && /CUPLA REDUCCION 1-1\/2" SW x 3\/4" ROSCADA/i.test(c.d);
+        const rMat = isSwCoupl ? M(0x7d848b, { metalness: 0.55, roughness: 0.42 }) : mat;
+        reducer(sg, E[0], E[1], pdn(c.b), pdn(c.b2), rMat, info(
+          isSwCoupl ? `Cupla reducción ¾" roscada × 1½" SW ${pre}-${c.l}` : `Reducción ${PCF_IN[pdn(c.b)]} × ${PCF_IN[pdn(c.b2)]} ${pre}-${c.l}`,
+          { dn: `${PCF_IN[pdn(c.b)]} × ${PCF_IN[pdn(c.b2)]}` }
+        ));
       } else if (t === 'FLANGE' || t === 'FLANGE-BLIND') {
         const d = new V().subVectors(E[1], E[0]); const L = Math.min(Math.max(d.length(), 0.018), 0.06);
-        const m = new THREE.Mesh(new THREE.CylinderGeometry(FL[dn] / 2, FL[dn] / 2, L, 24), STEEL);
+        const flMat = S.isSoda && /lado bomba, entrada/i.test(c.d)
+          ? M(0x50565e, { metalness: 0.12, roughness: 0.50 })
+          : (S.isSoda && /\(entrada bomba\)/i.test(c.d) ? BODY : STEEL);
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(FL[dn] / 2, FL[dn] / 2, L, 24), flMat);
         m.position.copy(E[0]).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(UP, d.normalize());
         put(sg, m, info(`${t === 'FLANGE' ? 'Brida' : 'Brida ciega'} ${PCF_IN[dn]} ${pre}-${c.l}`), 'pip');
       } else if (t === 'CAP') {
