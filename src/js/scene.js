@@ -2384,19 +2384,96 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         br.position.copy(C).lerp(Bp, 0.5); br.quaternion.setFromUnitVectors(UP, Bp.clone().sub(C).normalize());
         put(g, br, null, layer);
       } else if (c.t === 'VALVE' && c.e.length >= 2) {
-        // 14/12: válvula esclusa bridada (PCF del usuario): cuerpo, bonete y volante
         const d = b.clone().sub(a), L = d.length(); d.normalize();
         // vástago horizontal en válvulas verticales; 14/12 (pedido del usuario): las de 2" y la de 3" giradas 180°
         const st = Math.abs(d.dot(uz)) > 0.9 ? ux.clone() : uz.clone().projectOnPlane(d).normalize();
-        const vm = M(0x3d4247, { metalness: 0.5, roughness: 0.5 }), ii = inf(c);
-        const bd = new THREE.Mesh(new THREE.CylinderGeometry(od * 0.95, od * 0.95, L * 0.55, 20), vm);
-        bd.position.copy(a).addScaledVector(d, L / 2); bd.quaternion.setFromUnitVectors(UP, d); put(g, bd, ii, layer);
-        [a, b].forEach((p, k) => { const f = new THREE.Mesh(new THREE.CylinderGeometry((SP_FL[dn] || od * 2.6) / 2, (SP_FL[dn] || od * 2.6) / 2, 0.02, 24), vm);
-          f.position.copy(p).addScaledVector(d, k ? -0.01 : 0.01); f.quaternion.setFromUnitVectors(UP, d); put(g, f, null, layer); });
-        const hL = L * 1.1, bn = new THREE.Mesh(new THREE.CylinderGeometry(od * 0.35, od * 0.5, hL, 14), vm);
-        bn.position.copy(bd.position).addScaledVector(st, hL / 2); bn.quaternion.setFromUnitVectors(UP, st); put(g, bn, null, layer);
-        const hw = new THREE.Mesh(new THREE.TorusGeometry(od * 1.3, od * 0.12, 8, 24), M(0xd2302a, { roughness: 0.42 }));
-        hw.position.copy(bd.position).addScaledVector(st, hL); hw.quaternion.setFromUnitVectors(new V(0, 0, 1), st); put(g, hw, null, layer);
+        const mid = a.clone().addScaledVector(d, L / 2);
+        const ii = inf(c);
+        if (key === 'salida_soda' && Math.abs(dn - 2) < 0.05) {
+          // 15/12 (foto real del usuario): válvulas 2" de la salida de soda diluida — cuerpo y actuador neumático
+          // a diafragma pintados de blanco, bonete cuadrado abulonado, cilindro superior con indicador lateral,
+          // vástago roscado de acero y volante superior gris fundición de 3 rayos. Mismas cotas del PCF (L = 7").
+          ii.d = (ii.d || '') + ' · Apariencia según foto real de obra 15/12/2026 (cuerpo y actuador blanco con volante manual superior).';
+          const vw = M(0xf2f4f6, { metalness: 0.08, roughness: 0.34 });       // pintura epoxi blanca
+          const vWheel = M(0x4e5964, { metalness: 0.45, roughness: 0.50 });   // volante fundición gris
+          const vStem = M(0x5b5853, { metalness: 0.78, roughness: 0.42 });    // vástago roscado acero
+          const side = new V().crossVectors(d, st).normalize();
+          const vg = new THREE.Group();
+          vg.position.copy(mid);
+          // Ejes locales de vg: X = d (eje caño), Y = st (eje bonete/actuador/volante), Z = side
+          vg.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(d, st, side));
+
+          // 1) Bridas extremas 2" Cl.150 (152 mm OD, 20 mm esp.) y cuerpo inferior tipo diafragma
+          const flR = (SP_FL[dn] || od * 2.6) / 2;
+          [-1, 1].forEach(sg2 => {
+            const f = new THREE.Mesh(new THREE.CylinderGeometry(flR, flR, 0.02, 24), vw);
+            f.rotation.z = Math.PI / 2;
+            f.position.set(sg2 * (L / 2 - 0.01), 0, 0);
+            vg.add(f);
+          });
+          const bodyCyl = new THREE.Mesh(new THREE.CylinderGeometry(od * 0.58, od * 0.58, L - 0.036, 20), vw);
+          bodyCyl.rotation.z = Math.PI / 2;
+          vg.add(bodyCyl);
+          // Cuello / puente central y placa cuadrada del bonete con 4 bulones
+          vg.add(at(box(0.086, 0.048, 0.086, vw), 0, 0.032, 0));
+          vg.add(at(box(0.104, 0.018, 0.104, vw), 0, 0.060, 0));
+          [[-0.038, -0.038], [-0.038, 0.038], [0.038, -0.038], [0.038, 0.038]].forEach(([bx, bz]) => {
+            vg.add(at(cylY(0.006, 0.022, vw), bx, 0.075, bz));
+          });
+          // Columna inferior con nervaduras + base escalonada del actuador
+          vg.add(at(cylY(0.040, 0.082, vw), 0, 0.108, 0));
+          vg.add(at(box(0.022, 0.078, 0.088, vw), 0, 0.108, 0));
+          vg.add(at(cylY(0.056, 0.032, vw), 0, 0.160, 0));
+
+          // 2) Actuador neumático a diafragma (carcasa ancha blanca con brida abulonada y toma lateral)
+          vg.add(at(cylY(0.064, 0.024, vw, 0.084), 0, 0.186, 0));
+          vg.add(at(cylY(0.102, 0.020, vw), 0, 0.208, 0));
+          for (let k = 0; k < 10; k++) {
+            const ang = (k / 10) * Math.PI * 2;
+            vg.add(at(cylY(0.0045, 0.030, vw), Math.cos(ang) * 0.092, 0.208, Math.sin(ang) * 0.092));
+          }
+          vg.add(at(cylY(0.084, 0.026, vw, 0.064), 0, 0.230, 0));
+          // Toma lateral en la carcasa del diafragma
+          vg.add(at(cylX(0.018, 0.032, vw), -0.088, 0.208, 0));
+
+          // 3) Collar intermedio y cilindro superior (resorte / override) + indicador lateral metálico
+          vg.add(at(cylY(0.056, 0.044, vw), 0, 0.264, 0));
+          vg.add(at(cylY(0.038, 0.118, vw), 0, 0.344, 0));
+          // Varilla y escuadra del indicador de posición lateral
+          vg.add(at(cylY(0.004, 0.092, INOX), 0.048, 0.332, 0));
+          vg.add(at(box(0.032, 0.008, 0.012, INOX), 0.054, 0.378, 0));
+          vg.add(at(cylY(0.0045, 0.016, INOX), 0.066, 0.382, 0));
+
+          // 4) Vástago roscado de acero, tuerca hexagonal y volante superior gris de 3 rayos
+          vg.add(at(cylY(0.011, 0.095, vStem), 0, 0.448, 0));
+          const hexNut = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.018, 6), vStem);
+          vg.add(at(hexNut, 0, 0.422, 0));
+          const yW = 0.495, rW = 0.098;
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(rW, 0.013, 10, 28), vWheel);
+          rim.rotation.x = Math.PI / 2;
+          vg.add(at(rim, 0, yW, 0));
+          vg.add(at(cylY(0.022, 0.026, vWheel), 0, yW, 0));
+          for (let k = 0; k < 3; k++) {
+            const ang = (k / 3) * Math.PI * 2;
+            const spk = box(rW * 0.92, 0.012, 0.016, vWheel);
+            spk.position.set(Math.cos(ang) * rW * 0.48, yW, Math.sin(ang) * rW * 0.48);
+            spk.rotation.y = -ang;
+            vg.add(spk);
+          }
+          vg.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.layer = layer; } });
+          put(g, vg, ii, layer);
+        } else {
+          // 14/12: válvula esclusa bridada (PCF del usuario): cuerpo, bonete y volante
+          const vm = M(0x3d4247, { metalness: 0.5, roughness: 0.5 });
+          const bd = new THREE.Mesh(new THREE.CylinderGeometry(od * 0.95, od * 0.95, L * 0.55, 20), vm);
+          bd.position.copy(mid); bd.quaternion.setFromUnitVectors(UP, d); put(g, bd, ii, layer);
+          [a, b].forEach((p, k) => { const f = new THREE.Mesh(new THREE.CylinderGeometry((SP_FL[dn] || od * 2.6) / 2, (SP_FL[dn] || od * 2.6) / 2, 0.02, 24), vm);
+            f.position.copy(p).addScaledVector(d, k ? -0.01 : 0.01); f.quaternion.setFromUnitVectors(UP, d); put(g, f, null, layer); });
+          const hL = L * 1.1, bn = new THREE.Mesh(new THREE.CylinderGeometry(od * 0.35, od * 0.5, hL, 14), vm);
+          bn.position.copy(mid).addScaledVector(st, hL / 2); bn.quaternion.setFromUnitVectors(UP, st); put(g, bn, null, layer);
+          const hw = new THREE.Mesh(new THREE.TorusGeometry(od * 1.3, od * 0.12, 8, 24), M(0xd2302a, { roughness: 0.42 }));
+          hw.position.copy(mid).addScaledVector(st, hL); hw.quaternion.setFromUnitVectors(new V(0, 0, 1), st); put(g, hw, null, layer);
+        }
       } else if (c.e.length >= 2) { pipe(g, a, b, od, mat, inf(c), layer); }
     });
     return pts;
