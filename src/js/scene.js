@@ -2526,6 +2526,22 @@ window.initMaquetaScene = function initMaquetaScene(container) {
 
           vg.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.layer = layer; } });
           put(g, vg, ii, layer);
+        } else if (c.skey === 'VTSC' || key === 'alimentacion_aire') {
+          // 15/12 (dato del usuario): válvula esférica roscada ¾" existente de donde nace la alimentación de aire
+          ii.d = (ii.d || '') + ' · Válvula esférica ¾" existente (origen alimentación de aire a los skids, dato del usuario 15/12/2026).';
+          const vm = M(0x9aa2a8, { metalness: 0.72, roughness: 0.34 });
+          const side = new V().crossVectors(d, st).normalize();
+          const vg = new THREE.Group();
+          vg.position.copy(mid);
+          vg.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(d, st, side));
+          const bCyl = new THREE.Mesh(new THREE.CylinderGeometry(od * 0.72, od * 0.72, L, 16), vm);
+          bCyl.rotation.z = Math.PI / 2;
+          vg.add(bCyl);
+          vg.add(new THREE.Mesh(new THREE.SphereGeometry(od * 0.92, 16, 12), vm));
+          vg.add(at(cylY(0.006, 0.032, INOX), 0, od * 0.95, 0));
+          vg.add(at(box(0.115, 0.009, 0.016, M(0xd2302a, { roughness: 0.42 })), 0.048, od * 1.32, 0));
+          vg.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.layer = layer; } });
+          put(g, vg, ii, layer);
         } else {
           // 14/12: válvula esclusa bridada (PCF del usuario): cuerpo, bonete y volante
           const vm = M(0x3d4247, { metalness: 0.5, roughness: 0.5 });
@@ -2538,6 +2554,18 @@ window.initMaquetaScene = function initMaquetaScene(container) {
           const hw = new THREE.Mesh(new THREE.TorusGeometry(od * 1.3, od * 0.12, 8, 24), M(0xd2302a, { roughness: 0.42 }));
           hw.position.copy(mid).addScaledVector(st, hL); hw.quaternion.setFromUnitVectors(new V(0, 0, 1), st); put(g, hw, null, layer);
         }
+      } else if (c.t === 'CAP' && c.e.length >= 2) {
+        const d = b.clone().sub(a), L = Math.max(d.length(), 0.022);
+        const dir = d.length() > 1e-4 ? d.normalize() : uz.clone();
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(od * 0.72, od * 0.72, L, 16), mat);
+        m.position.copy(a).addScaledVector(dir, L / 2); m.quaternion.setFromUnitVectors(UP, dir);
+        put(g, m, inf(c), layer);
+      } else if (c.t === 'COUPLING') {
+        const d = b.clone().sub(a), L = Math.max(d.length(), 0.032);
+        const dir = d.length() > 1e-4 ? d.normalize() : uy.clone();
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(od * 0.74, od * 0.74, L, 16), mat);
+        m.position.copy(a); m.quaternion.setFromUnitVectors(UP, dir);
+        put(g, m, inf(c), layer);
       } else if (c.e.length >= 2) { pipe(g, a, b, od, mat, inf(c), layer); }
     });
     return pts;
@@ -3106,6 +3134,65 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       label(sg, 'Bandejas portacables +2,14 y +2,34 m · empresa eléctrica', mm(2600, 2320, 0), 'lbl obra', 'bpc');
     }
   });
+
+  // --- Alimentación de aire de instrumentos a ambos skids (PCF del usuario 15/12/2026) ---
+  // Nace en válvula esférica ¾" existente sobre el pasillo central, baja en ½" con puente aéreo sobre ambas bateas
+  // y se conecta a la unión doble antes de la válvula esférica ½" (L13) de cada skid.
+  if (OBRA_SPOOLS.alimentacion_aire) {
+    const uxAir = new V(1, 0, 0), uzAir = new V(0, 1, 0), uyAir = new V(0, 0, -1);
+    const wA = SETS[0].sg.localToWorld(mm(26, 1200, -100));   // entrada válvula ½" L13 Skid Ácido
+    const OAir = wA.clone()
+      .addScaledVector(uxAir, 3.827244)
+      .addScaledVector(uyAir, -1.515748)
+      .addScaledVector(uzAir, -1.929656);
+    const pAir = (x, y, z) => OAir.clone().addScaledVector(uxAir, x / 1000).addScaledVector(uyAir, y / 1000).addScaledVector(uzAir, z / 1000);
+    const mAirObra = obraMat(M(SVC.air.c), SVC.air.c, 0x2a6fb8, 0.45, 0.42);
+    const airInfo = OBRA_INFO('Alimentación aire de instrumentos a skids (PCF 15/12)',
+      'Spool del usuario (PCF "Alimentacion-Aire-CS150-1/2\""): nace en la válvula esférica ¾" existente, reduce a ½" ASTM A53 con codos y tees SW 3000, cruza en puente aéreo sobre ambas bateas y se conecta a la unión doble antes de la válvula esférica ½" (L13) de cada skid.',
+      'Común (Ácido + Soda)', { tag: 'OBRA-AIRE-COM', svc: SVC.air.n, dn: '¾" → ½"', mat: 'ASTM A53 sin costura · accesorios SW 3000 (AES-CS150-A53)' });
+    placeSpool(obraG, 'alimentacion_aire', OAir, uxAir, uzAir, mAirObra, airInfo, 'obra');
+
+    // Uniones dobles ½" antes de la válvula esférica ½" de cada skid
+    const mUnion = M(0x9aa2a8, { metalness: 0.78, roughness: 0.30 });
+    [[pAir(-3827.244, 1515.748, 1929.656), 'Ácido'], [pAir(165.748, 1715.748, 2150.656), 'Soda']].forEach(([pt, nm]) => {
+      const ug = new THREE.Group();
+      ug.position.copy(pt);
+      const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.024, 6), mUnion);
+      nut.rotation.x = Math.PI / 2;
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.044, 16), mUnion);
+      col.rotation.x = Math.PI / 2;
+      ug.add(col, nut);
+      ug.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.layer = 'obra'; } });
+      put(obraG, ug, OBRA_INFO(`Unión doble ½" entrada aire (${nm})`, `Unión doble ½" antes de la válvula esférica de ½" del skid de ${nm} (dato del usuario 15/12/2026).`, nm === 'Soda' ? 'Batea 2 · Soda' : 'Batea 1 · Ácido', { tag: `OBRA-UD-AI-${nm[0]}`, svc: SVC.air.n, dn: '½"' }), 'obra');
+    });
+
+    const pValv = pAir(-2275.748, 18.502, 4182);
+    const pTee = pAir(-2275.748, 150, 3597.648);
+    label(obraG, 'Válvula esférica ¾" existente (origen aire skids)', pValv.clone().add(new V(0, 0.24, 0)), 'lbl obra', 'obra');
+    label(obraG, 'Alimentación aire ½" a skids (PCF 15/12)', pTee.clone().add(new V(0, 0.22, 0)), 'lbl obra', 'obra');
+    addSnap(obraG, pValv, 'Origen aire ¾" existente');
+
+    // Flujos animados de aire ½" desde la válvula ¾" existente hacia ambos skids
+    pendingFlows.push({
+      group: scene, direct: true, r: OD[15] / 2, mode: 'air', chem: 'acid', color: SVC.air.c,
+      pts: [
+        pAir(-2275.748, 18.502, 4264.881), pAir(-2275.748, 18.502, 3949.146),
+        pAir(-2275.748, 150, 3949.144), pTee,
+        pAir(-3827.244, 150, 3597.648), pAir(-3827.244, 150, 2621.152),
+        pAir(-3827.244, 1631.496, 2621.152), pAir(-3827.244, 1631.496, 1929.656),
+        pAir(-3827.244, 1515.748, 1929.656)
+      ], speed: 1.30
+    });
+    pendingFlows.push({
+      group: scene, direct: true, r: OD[15] / 2, mode: 'air', chem: 'soda', color: SVC.air.c,
+      pts: [
+        pTee,
+        pAir(165.748, 150, 3597.648), pAir(165.748, 150, 2624.152),
+        pAir(165.748, 1831.496, 2624.152), pAir(165.748, 1831.496, 2150.656),
+        pAir(165.748, 1715.748, 2150.656)
+      ], speed: 1.30
+    });
+  }
 
   setObraColors(true);
 
