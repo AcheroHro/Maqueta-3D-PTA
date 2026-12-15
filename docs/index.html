@@ -365,7 +365,7 @@ label.chk.sm{font-size:11px;margin:0}
   <div class="sep"></div>
   <div class="toolbar-group">
     <button id="btnMeasure" title="Medidor 3D punto a punto (M)">Medir</button>
-    <button id="btnOrtho" title="Cambiar Perspectiva / Ortográfica (O)">Persp</button>
+    <button id="btnHtml" title="Descargar maqueta en un solo archivo HTML 100% offline">HTML</button>
     <button id="btnPng" title="Descargar captura PNG en alta resolución">PNG</button>
     <button id="btnTheme" class="icon-btn" title="Tema claro / oscuro">☾</button>
   </div>
@@ -603,7 +603,7 @@ label.chk.sm{font-size:11px;margin:0}
 
 <div id="info">
   <b>Tocá un elemento o buscá un Tag P&amp;ID</b>
-  <p>Arrastrá para rotar · rueda/pellizco para zoom · 2 dedos o clic derecho para desplazar. Atajos: <b>M</b> medir · <b>O</b> ortográfica · <b>Esc</b> salir.</p>
+  <p>Arrastrá para rotar · rueda/pellizco para zoom · 2 dedos o clic derecho para desplazar. Atajos: <b>M</b> medir · <b>Esc</b> salir.</p>
 </div>
 
 
@@ -2303,13 +2303,10 @@ window.initMaquetaScene = function initMaquetaScene(container) {
 
   const scene = new THREE.Scene();
 
-  /* ---------- Cámaras (Perspectiva + Ortográfica) ---------- */
+  /* ---------- Cámara (Perspectiva) ---------- */
   const perspCam = new THREE.PerspectiveCamera(42, 1, 0.02, 220);
-  const orthoCam = new THREE.OrthographicCamera(-6, 6, 4, -4, -50, 220);
-  let activeCam = perspCam;
-  let isOrtho = false;
 
-  const controls = new OrbitControls(activeCam, renderer.domElement);
+  const controls = new OrbitControls(perspCam, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.11;
   controls.maxPolarAngle = Math.PI * 0.495; // evita pasar bajo tierra
@@ -5635,10 +5632,8 @@ window.initMaquetaScene = function initMaquetaScene(container) {
   window.__ctl = { PCF_USED, PCF_ATTR, OBRA_SPOOLS, SPOOL_USE, SP_OD };
   return {
     THREE, renderer, labelRenderer, scene,
-    perspCam, orthoCam,
-    getActiveCam: () => activeCam,
-    setActiveCam: (cam, ortho) => { activeCam = cam; isOrtho = ortho; controls.object = cam; },
-    isOrtho: () => isOrtho,
+    perspCam,
+    getActiveCam: () => perspCam,
     controls,
     SVC, TAG_INDEX, SNAP_POINTS, ghostMats, allLabels,
     setFlowMode, updateFlows, setObraColors,
@@ -5649,13 +5644,13 @@ window.initMaquetaScene = function initMaquetaScene(container) {
 
 </script>
 <script>
-// ui.js — Interacción CAD, buscador P&ID, medidor 3D, cortes, ortográfica, flujos, PNG y tema
+// ui.js — Interacción CAD, buscador P&ID, medidor 3D, cortes, flujos, HTML offline, PNG y tema
 (function () {
   const container = document.getElementById('view');
   const app = window.initMaquetaScene(container);
   const {
     THREE, renderer, labelRenderer, scene,
-    perspCam, orthoCam, getActiveCam, setActiveCam, isOrtho,
+    perspCam, getActiveCam,
     controls, SVC, TAG_INDEX, SNAP_POINTS, ghostMats, allLabels,
     setFlowMode, updateFlows, dims, setObraColors
   } = app;
@@ -5845,39 +5840,31 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     if (viewSelect && viewSelect.value !== 'custom') viewSelect.value = 'custom';
   });
 
-  const btnOrtho = document.getElementById('btnOrtho');
-  function syncOrthoFrustum() {
-    const w = container.clientWidth || 1, h = container.clientHeight || 1;
-    const aspect = w / h;
-    const dist = getActiveCam().position.distanceTo(controls.target);
-    const halfH = Math.tan(THREE.MathUtils.degToRad(perspCam.fov / 2)) * dist;
-    orthoCam.left = -halfH * aspect;
-    orthoCam.right = halfH * aspect;
-    orthoCam.top = halfH;
-    orthoCam.bottom = -halfH;
-    orthoCam.zoom = 1;
-    orthoCam.updateProjectionMatrix();
+  const btnHtml = document.getElementById('btnHtml');
+  if (btnHtml) {
+    btnHtml.addEventListener('click', async () => {
+      const fname = `maqueta-skids-dilucion-offline-${new Date().toISOString().slice(0, 10)}.html`;
+      const saveText = txt => {
+        const blob = new Blob([txt], { type: 'text/html;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = fname;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+      };
+      try {
+        if (/^https?:$/.test(location.protocol)) {
+          const res = await fetch(location.href, { cache: 'no-cache' });
+          if (res.ok) { saveText(await res.text()); return; }
+        }
+      } catch (e) { /* fallback offline */ }
+      const clone = document.documentElement.cloneNode(true);
+      ['view', 'layers', 'legend', 'searchResults', 'avBar', 'avLeg', 'avList', 'mtoTable', 'pnList', 'tpList', 'tqList', 'lzList']
+        .forEach(id => { const el = clone.querySelector('#' + id); if (el) el.innerHTML = ''; });
+      saveText('<!DOCTYPE html>\n' + clone.outerHTML);
+    });
   }
-  function toggleOrtho() {
-    const prev = getActiveCam();
-    const toOrtho = !isOrtho();
-    if (toOrtho) {
-      orthoCam.position.copy(prev.position);
-      orthoCam.quaternion.copy(prev.quaternion);
-      syncOrthoFrustum();
-      setActiveCam(orthoCam, true);
-    } else {
-      const dist = orthoCam.position.distanceTo(controls.target);
-      const effDist = dist / Math.max(0.15, orthoCam.zoom);
-      const dir = orthoCam.position.clone().sub(controls.target).normalize();
-      perspCam.position.copy(controls.target).addScaledVector(dir, effDist);
-      setActiveCam(perspCam, false);
-    }
-    controls.update();
-    btnOrtho.classList.toggle('on', toOrtho);
-    btnOrtho.textContent = toOrtho ? 'Orto' : 'Persp';
-  }
-  btnOrtho.addEventListener('click', toggleOrtho);
 
   goView('iso', true);
 
@@ -6324,7 +6311,6 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
     const k = e.key.toLowerCase();
     if (k === 'm') setMeasureMode(!measuring);
-    else if (k === 'o') toggleOrtho();
     else if (k === 'escape') {
       if (measuring) setMeasureMode(false);
       else { clearSelection(); searchResults.classList.remove('show'); }
@@ -6339,7 +6325,6 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     labelRenderer.setSize(w, h);
     perspCam.aspect = w / h;
     perspCam.updateProjectionMatrix();
-    if (isOrtho()) syncOrthoFrustum();
   }
   new ResizeObserver(resize).observe(container);
   resize();
@@ -6371,7 +6356,6 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       const cam = getActiveCam();
       cam.position.lerpVectors(flyAnim.p0, flyAnim.p1, ease);
       controls.target.lerpVectors(flyAnim.c0, flyAnim.c1, ease);
-      if (isOrtho()) syncOrthoFrustum();
       if (u >= 1) flyAnim = null;
     }
 

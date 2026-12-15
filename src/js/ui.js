@@ -1,10 +1,10 @@
-// ui.js — Interacción CAD, buscador P&ID, medidor 3D, cortes, ortográfica, flujos, PNG y tema
+// ui.js — Interacción CAD, buscador P&ID, medidor 3D, cortes, flujos, HTML offline, PNG y tema
 (function () {
   const container = document.getElementById('view');
   const app = window.initMaquetaScene(container);
   const {
     THREE, renderer, labelRenderer, scene,
-    perspCam, orthoCam, getActiveCam, setActiveCam, isOrtho,
+    perspCam, getActiveCam,
     controls, SVC, TAG_INDEX, SNAP_POINTS, ghostMats, allLabels,
     setFlowMode, updateFlows, dims, setObraColors
   } = app;
@@ -194,39 +194,31 @@
     if (viewSelect && viewSelect.value !== 'custom') viewSelect.value = 'custom';
   });
 
-  const btnOrtho = document.getElementById('btnOrtho');
-  function syncOrthoFrustum() {
-    const w = container.clientWidth || 1, h = container.clientHeight || 1;
-    const aspect = w / h;
-    const dist = getActiveCam().position.distanceTo(controls.target);
-    const halfH = Math.tan(THREE.MathUtils.degToRad(perspCam.fov / 2)) * dist;
-    orthoCam.left = -halfH * aspect;
-    orthoCam.right = halfH * aspect;
-    orthoCam.top = halfH;
-    orthoCam.bottom = -halfH;
-    orthoCam.zoom = 1;
-    orthoCam.updateProjectionMatrix();
+  const btnHtml = document.getElementById('btnHtml');
+  if (btnHtml) {
+    btnHtml.addEventListener('click', async () => {
+      const fname = `maqueta-skids-dilucion-offline-${new Date().toISOString().slice(0, 10)}.html`;
+      const saveText = txt => {
+        const blob = new Blob([txt], { type: 'text/html;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = fname;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+      };
+      try {
+        if (/^https?:$/.test(location.protocol)) {
+          const res = await fetch(location.href, { cache: 'no-cache' });
+          if (res.ok) { saveText(await res.text()); return; }
+        }
+      } catch (e) { /* fallback offline */ }
+      const clone = document.documentElement.cloneNode(true);
+      ['view', 'layers', 'legend', 'searchResults', 'avBar', 'avLeg', 'avList', 'mtoTable', 'pnList', 'tpList', 'tqList', 'lzList']
+        .forEach(id => { const el = clone.querySelector('#' + id); if (el) el.innerHTML = ''; });
+      saveText('<!DOCTYPE html>\n' + clone.outerHTML);
+    });
   }
-  function toggleOrtho() {
-    const prev = getActiveCam();
-    const toOrtho = !isOrtho();
-    if (toOrtho) {
-      orthoCam.position.copy(prev.position);
-      orthoCam.quaternion.copy(prev.quaternion);
-      syncOrthoFrustum();
-      setActiveCam(orthoCam, true);
-    } else {
-      const dist = orthoCam.position.distanceTo(controls.target);
-      const effDist = dist / Math.max(0.15, orthoCam.zoom);
-      const dir = orthoCam.position.clone().sub(controls.target).normalize();
-      perspCam.position.copy(controls.target).addScaledVector(dir, effDist);
-      setActiveCam(perspCam, false);
-    }
-    controls.update();
-    btnOrtho.classList.toggle('on', toOrtho);
-    btnOrtho.textContent = toOrtho ? 'Orto' : 'Persp';
-  }
-  btnOrtho.addEventListener('click', toggleOrtho);
 
   goView('iso', true);
 
@@ -673,7 +665,6 @@
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
     const k = e.key.toLowerCase();
     if (k === 'm') setMeasureMode(!measuring);
-    else if (k === 'o') toggleOrtho();
     else if (k === 'escape') {
       if (measuring) setMeasureMode(false);
       else { clearSelection(); searchResults.classList.remove('show'); }
@@ -688,7 +679,6 @@
     labelRenderer.setSize(w, h);
     perspCam.aspect = w / h;
     perspCam.updateProjectionMatrix();
-    if (isOrtho()) syncOrthoFrustum();
   }
   new ResizeObserver(resize).observe(container);
   resize();
@@ -720,7 +710,6 @@
       const cam = getActiveCam();
       cam.position.lerpVectors(flyAnim.p0, flyAnim.p1, ease);
       controls.target.lerpVectors(flyAnim.c0, flyAnim.c1, ease);
-      if (isOrtho()) syncOrthoFrustum();
       if (u >= 1) flyAnim = null;
     }
 

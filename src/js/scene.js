@@ -39,13 +39,10 @@ window.initMaquetaScene = function initMaquetaScene(container) {
 
   const scene = new THREE.Scene();
 
-  /* ---------- Cámaras (Perspectiva + Ortográfica) ---------- */
+  /* ---------- Cámara (Perspectiva) ---------- */
   const perspCam = new THREE.PerspectiveCamera(42, 1, 0.02, 220);
-  const orthoCam = new THREE.OrthographicCamera(-6, 6, 4, -4, -50, 220);
-  let activeCam = perspCam;
-  let isOrtho = false;
 
-  const controls = new OrbitControls(activeCam, renderer.domElement);
+  const controls = new OrbitControls(perspCam, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.11;
   controls.maxPolarAngle = Math.PI * 0.495; // evita pasar bajo tierra
@@ -3371,10 +3368,8 @@ window.initMaquetaScene = function initMaquetaScene(container) {
   window.__ctl = { PCF_USED, PCF_ATTR, OBRA_SPOOLS, SPOOL_USE, SP_OD };
   return {
     THREE, renderer, labelRenderer, scene,
-    perspCam, orthoCam,
-    getActiveCam: () => activeCam,
-    setActiveCam: (cam, ortho) => { activeCam = cam; isOrtho = ortho; controls.object = cam; },
-    isOrtho: () => isOrtho,
+    perspCam,
+    getActiveCam: () => perspCam,
     controls,
     SVC, TAG_INDEX, SNAP_POINTS, ghostMats, allLabels,
     setFlowMode, updateFlows, setObraColors,
