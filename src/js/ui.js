@@ -164,7 +164,7 @@
     if (btnPanel) {
       btnPanel.classList.toggle('on', !!open);
       btnPanel.setAttribute('aria-expanded', String(!!open));
-      btnPanel.textContent = open ? 'Capas y Control ▾' : 'Capas y Control ▸';
+      btnPanel.textContent = open ? 'Capas ▾' : 'Capas ▸';
     }
   }
   if (btnPanel) btnPanel.addEventListener('click', () => setSideOpen(!(sideEl && sideEl.open)));
@@ -766,12 +766,18 @@
       document.querySelectorAll('#ctlSaved, .ctl-saved').forEach(el => { el.textContent = txt; el.classList.toggle('bad', !ok); });
       saveChip();
     }
-    // Aviso arriba (al lado del título) cuando no se puede confiar en el guardado y hay cambios sin bajar a archivo
+    // Botón «Bajar JSON» junto a Capas: se resalta en ámbar cuando no hay guardado persistente o hay cambios sin bajar
     function saveChip() {
       const b = document.getElementById('saveChip'); if (!b) return;
-      const show = !STORE.ok || (AS_FILE && STORE.dirty);
-      b.hidden = !show;
-      b.textContent = !STORE.ok ? 'Sin guardado · Bajar estado de obra' : 'Cambios sin bajar a archivo · Bajar JSON';
+      const warn = !STORE.ok || (AS_FILE && STORE.dirty);
+      b.hidden = false;
+      b.classList.toggle('warn', warn);
+      b.textContent = warn ? 'Bajar JSON ●' : 'Bajar JSON';
+      b.title = !STORE.ok
+        ? 'Este navegador no deja guardar: tocá para bajar el estado de obra en JSON'
+        : warn
+          ? 'Hay cambios sin bajar a archivo: tocá para descargar el estado de obra en JSON'
+          : 'Descargar el estado de obra completo en JSON';
       if (window.__requestRender) window.__requestRender(1);
     }
     function storageStatusText() {

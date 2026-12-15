@@ -55,8 +55,9 @@ header .sub{color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;
 
 .toolbar-group{display:flex;align-items:center;gap:5px;flex:none}
 .panel-picker{
-  display:flex;align-items:center;margin-left:auto;flex:0 1 auto;
+  display:flex;align-items:center;gap:5px;margin-left:auto;flex:0 0 auto;
 }
+#btnPanel{padding:0 9px;font-size:12.5px}
 .sep{width:1px;height:24px;background:var(--line);margin:0 2px;flex:none}
 
 button{
@@ -261,7 +262,9 @@ details.notes li{margin-bottom:3px}
 .i-pf{display:flex;flex-direction:column;gap:4px;width:100%}
 .i-pf input{font:inherit;padding:3px 5px;width:100%;box-sizing:border-box}
 .pn.user .pn-id{background:#7c3aed}
-#saveChip{flex:none;align-self:center;order:-1;margin-right:8px;padding:4px 10px;border-radius:14px;border:1px solid #b45309;background:#fef3c7;color:#7c2d12;font-size:12px;font-weight:600;cursor:pointer}
+#saveChip{flex:none;padding:0 9px;font-size:12.5px}
+#saveChip.warn{border-color:#b45309;background:#fef3c7;color:#7c2d12;font-weight:600}
+:root[data-theme="dark"] #saveChip.warn{border-color:#d97706;background:#451a03;color:#fde68a}
 .ctl-store{margin:4px 0 8px;padding:6px 8px;border-radius:6px;background:var(--line-soft)}
 .ctl-store.bad,#ctlSaved.bad{background:#fef3c7;color:#7c2d12}
 .tp{border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:6px 0}
@@ -305,10 +308,10 @@ label.chk.sm{font-size:11px;margin:0}
   header{flex-wrap:wrap;padding:7px 9px;gap:6px}
   header .sub,.pill-offline,.sep{display:none}
   .brand{flex:1 1 100%}
-  .panel-picker{margin-left:0;flex:1 1 140px}
-  #btnPanel{width:100%;font-size:13px}
-  .toolbar-group{margin-left:0;flex:0 0 auto;gap:4px}
-  .toolbar-group button{padding:0 8px;font-size:12.5px}
+  .panel-picker{margin-left:0;flex:0 0 auto;gap:4px}
+  #btnPanel,#saveChip{width:auto;padding:0 8px;font-size:12px}
+  .toolbar-group{margin-left:auto;flex:0 0 auto;gap:4px}
+  .toolbar-group button{padding:0 8px;font-size:12px}
   #side{top:88px;left:8px;width:min(300px,calc(100vw - 16px));max-height:calc(100vh - 210px)}
   #info{right:8px;left:8px;bottom:8px;width:auto;max-height:34vh;overflow-y:auto;padding:9px 11px}
   #measHud{top:88px}
