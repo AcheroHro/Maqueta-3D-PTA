@@ -2465,6 +2465,10 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       const k1 = new V(vF.x, nB.y, vF.z - 0.20), k2 = new V(vF.x, vF.y, vF.z - 0.20);
       sucInfo.d = 'Spool sin válvula desde la brida B 1¼" del tanque, con cupla reducción 1½"×1¼": recto en planta, horizontal a la altura de B, baja con dos codos 90° socket weld 3000 (ASME B16.11) y entra horizontal a la válvula de entrada del skid (diafragma 1½", 160 mm). De la cara de la brida B a la cara de la válvula hay 615 mm (medido por el usuario 12/12/2026). Posición de la bajada estimada.';
       swRun(obraG, [cR, k1, k2, vF], 40, mSuc, sucInfo, 'obra');   // codos SW 3000 (pedido del usuario 13/12)
+      ['dil', 'ret'].forEach(mode => pendingFlows.push({
+        group: scene, direct: true, r: OD[40] / 2, mode, chem: S.isSoda ? 'soda' : 'acid', color: SVC[v.k98].c,
+        pts: [nB.clone(), cR.clone(), k1.clone(), k2.clone(), vF.clone()], speed: 0.72
+      }));
     } else {
       run(obraG, [cR, vS], 40, mSuc, sucInfo, 'obra');
     }
@@ -2553,6 +2557,17 @@ window.initMaquetaScene = function initMaquetaScene(container) {
           area, { tag: `OBRA-RET-${pfx}`, svc: SVC[v.k98].n, dn: '1½" → 2"' }), { mat: 'ASTM A53 sin costura · reducción conc. BW ASME B16.9 · codos 90° SW 3000 ASME B16.11 · bridas SO 150 RF ASME B16.5' }), 'obra');
         r2.copy(O.clone().addScaledVector(rX, (S.isSoda ? -518.1 : -400) / 1000).add(new V(0, 0.1381, 0)));
         r3.copy(tE);
+        {
+          const xR = (S.isSoda ? -518.1 : -400) / 1000;
+          const zLo = (S.isSoda ? (-798.1 + RET_SUBIDA_ACORTE) : (-748.1 + RET_SUBIDA_ACORTE)) / 1000;
+          const pB1 = O.clone().addScaledVector(rX, xR).add(new V(0, zLo, 0));
+          const pB2 = O.clone().addScaledVector(rX, xR).add(new V(0, 0.1381, 0));
+          const pB3 = O.clone().addScaledVector(rX, 0.0381).add(new V(0, 0.1381, 0));
+          pendingFlows.push({
+            group: scene, direct: true, r: OD[50] / 2, mode: 'ret', chem: S.isSoda ? 'soda' : 'acid', color: SVC[v.k98].c,
+            pts: [vFace.clone(), pB1, pB2, pB3, tE.clone()], speed: 0.78
+          });
+        }
         addSnap(obraG, tE, `Retorno ${nm}: brida 2" lado tanque`);
         // 12/12 (usuario): la boquilla E de 2" de la tapa va donde baja su spool. Se saca la E del plano y se rehace.
         const rmE = [];
@@ -2728,6 +2743,23 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         const sp = placeSpool(obraG, 'salida_soda', O, pX, zUp, mOut, outInfo, 'obra');
         const end = O.clone().addScaledVector(xL, -4.420764).addScaledVector(pX, -1.4112).addScaledVector(zUp, 0.529911);
         S.__salPcf = { O, xL, pX, end, lo: sp.lo };
+        // Flujos animados en la salida diluida de soda (bajada 3"→2", colector de piso y 3 ramas 2")
+        {
+          const uyS = new V().crossVectors(zUp, pX).normalize();
+          const pS = (a, b, c) => O.clone().addScaledVector(pX, a / 1000).addScaledVector(uyS, b / 1000).addScaledVector(zUp, c / 1000);
+          pendingFlows.push({
+            group: scene, direct: true, r: OD[50] / 2, mode: 'dil', chem: 'soda', color: SVC.sdil.c,
+            pts: [pS(0, -118.364, 2614.3), pS(0, 0, 2614.3), pS(0, 0, 529.911), pS(-1411.2, 0, 529.911), pS(-1411.2, -4420.764, 529.911)],
+            speed: 1.15
+          });
+          [-3426.2, -3827.4, -4228.6].forEach(yBr => {
+            pendingFlows.push({
+              group: scene, direct: true, r: OD[50] / 2, mode: 'dil', chem: 'soda', color: SVC.sdil.c,
+              pts: [pS(-1411.2, yBr, 529.911), pS(-1411.2, yBr, 3379.024), pS(700, yBr, 3379.024), pS(700, yBr, 3671.188)],
+              speed: 1.05
+            });
+          });
+        }
         label(obraG, 'Salida de soda diluida (spool del usuario, PCF 14/12)', tiO.clone().add(new V(0, 0.30, 0)), 'lbl obra', 'obra'); }
       // 14/12 (decisión del usuario): se sacaron la tee con niple y el spool pendiente al canal dibujados por la foto del
       // 10/12; quedaban encima del tramo de 2" del PCF de la salida de soda, que los reemplaza.
@@ -2829,6 +2861,22 @@ window.initMaquetaScene = function initMaquetaScene(container) {
           'Spool dibujado por el usuario en su app (PCF 12/12/2026): brida SO 1½" abulonada directo a la brida del extremo del colector de vaciado del skid (L06, sin válvula), 100 mm en 1½", reducción concéntrica 1½"×1" y tramo en 1" con 5 codos 90° SW hasta el caño de descarga del tanque, sin válvulas (dato y foto del usuario 12/12).' + fitTxt,
           area, { tag: `OBRA-VAC-${pfx}`, svc: SVC[v.k98].n, dn: '1½" → 1"' }), { mat: 'ASTM A53 sin costura · reducción conc. BW ASME B16.9 · codos 90° SW 3000 ASME B16.11 · brida SO 150 RF ASME B16.5' }), 'obra');
         window['__vac' + pfx] = { fit: vacFit, end: vp.end.toArray(), D: wT(dD.clone().multiplyScalar(0.85).setY(0.035)).toArray() };
+        {
+          const spV = OBRA_SPOOLS[vacKey];
+          const pV = a => vO.clone().addScaledVector(vX, a[0] / 1000).addScaledVector(vY0, a[1] / 1000).addScaledVector(vZ, a[2] / 1000);
+          const vPts = [
+            pV(spV.comps[11].e[1]),
+            pV(spV.comps[10].c),
+            pV(spV.comps[7].c),
+            pV(spV.comps[5].c),
+            pV(spV.comps[3].c),
+            vF.clone()
+          ];
+          pendingFlows.push({
+            group: scene, direct: true, r: OD[25] / 2, mode: 'vac', chem: S.isSoda ? 'soda' : 'acid', color: SVC.vac.c,
+            pts: vPts, speed: 0.65
+          });
+        }
         label(obraG, `Vaciado ${nm} 1½"→1" (spool PCF 12/12)`, vO.clone().addScaledVector(vX, 0.40).add(new V(0, 0.28, 0)), 'lbl obra', 'obra');
         addSnap(obraG, vp.end, `Vaciado ${nm}: unión a boquilla D`);
         // Boquilla D: en obra se cortó la brida y la boquilla quedó como un caño corto que sale al borde del fondo del
@@ -3027,13 +3075,20 @@ window.initMaquetaScene = function initMaquetaScene(container) {
   flowGroup.visible = false;
   scene.add(flowGroup);
 
-  const flowBeadGeo = new THREE.ConeGeometry(0.024, 0.072, 10);
-  flowBeadGeo.rotateX(Math.PI / 2); // apunta a +Z para lookAt
+  // Flecha 3D direccional unitaria (radio = 1, apunta a +Z para lookAt) + collar blanco en la base
+  // para distinguir el sentido con alto contraste y envolver por fuera a caños de ½" hasta 4".
+  const flowConeGeo = new THREE.ConeGeometry(1.0, 2.5, 14);
+  flowConeGeo.rotateX(Math.PI / 2);
+  flowConeGeo.translate(0, 0, 0.45);
+  const flowRingGeo = new THREE.TorusGeometry(0.92, 0.16, 8, 16);
+  flowRingGeo.translate(0, 0, -0.78);
+  const flowRingMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const activeFlows = [];
 
   /* ---------- Flujos animados sobre la cañería real de los PCF (corrección 13/12/2026) ----------
      Los recorridos de flujo se habían escrito para la geometría vieja del skid. Ahora cada tramo se recalcula
-     buscando el camino por la red de caños, válvulas y accesorios que efectivamente está dibujada en el skid. */
+     buscando el camino por la red de caños, válvulas y accesorios que efectivamente está dibujada en el skid,
+     y se escala cada flecha al radio real del caño para que nunca quede tapada adentro. */
   const FLOW_NET = new Map();
   function flowNet(grp) {
     if (FLOW_NET.has(grp)) return FLOW_NET.get(grp);
@@ -3052,7 +3107,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       const k = sz.x >= sz.y && sz.x >= sz.z ? 'x' : (sz.y >= sz.z ? 'y' : 'z');
       if (Math.abs(sz[k] - h) > 1e-3) return;          // sólo cilindros más largos que anchos
       const a = c.clone(), b = c.clone(); a[k] -= h / 2; b[k] += h / 2;
-      segs.push({ a: a.applyMatrix4(m.matrixWorld), b: b.applyMatrix4(m.matrixWorld), cuts: [] });
+      segs.push({ a: a.applyMatrix4(m.matrixWorld), b: b.applyMatrix4(m.matrixWorld), r: Math.max(pr.radiusTop, pr.radiusBottom || 0), cuts: [] });
     });
     const net = { segs, built: false };
     FLOW_NET.set(grp, net);
@@ -3116,15 +3171,16 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     return { pts: out.reverse(), len: dist[i1] };
   }
   function routeFlow(pf) {
+    if (pf.direct) return { pts: pf.pts.map(p => p.clone()), net: null };
     const raw = pf.pts.map(p => p.clone().applyMatrix4(pf.group.matrixWorld));
     let root = pf.group;
     while (root.parent && !root.parent.isScene) root = root.parent;
     const net = flowNet(root);
-    if (!net.segs.length) return raw;
+    if (!net.segs.length) return { pts: raw, net };
     const hits = raw.map(p => nearestOnNet(net, p));
     // extremo sin cañería cerca (p. ej. salida de 3" no montada): el flujo termina donde termina el caño real
     [0, hits.length - 1].forEach(i => { if (!hits[i]) hits[i] = nearestOnNet(net, raw[i], 3); });
-    if (hits.some(h => !h)) return raw;
+    if (hits.some(h => !h)) return { pts: raw, net };
     if (!net.built) {
       // los puntos de todos los flujos se agregan como cortes antes de armar la red
       buildGraph(net);
@@ -3145,33 +3201,59 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       const seg = (r && r.len < straight * 2.5 + 0.6) ? r.pts : [hits[k].q, hits[k + 1].q];
       seg.forEach((p, j) => { if (!(k > 0 && j === 0)) out.push(p.clone()); });
     }
-    return out;
+    return { pts: out, net };
+  }
+
+  function makeFlowArrow(fMat) {
+    const g = new THREE.Group();
+    const cone = new THREE.Mesh(flowConeGeo, fMat);
+    const ring = new THREE.Mesh(flowRingGeo, flowRingMat);
+    cone.renderOrder = 10;
+    ring.renderOrder = 10;
+    g.add(cone, ring);
+    return g;
   }
 
   pendingFlows.forEach(pf => {
-    const worldPts = routeFlow(pf);
-    // Calcular longitudes acumuladas
+    const routed = routeFlow(pf);
+    const worldPts = routed.pts;
+    const net = routed.net;
+    // Calcular longitudes acumuladas y radio real del caño por tramo
     const segs = [];
     let totalLen = 0;
+    const mid = new V();
     for (let i = 0; i < worldPts.length - 1; i++) {
       const len = worldPts[i].distanceTo(worldPts[i + 1]);
       if (len > 1e-4) {
-        segs.push({ a: worldPts[i], b: worldPts[i + 1], len, start: totalLen });
+        let pipeR = pf.r || 0.028;
+        if (!pf.r && net && net.segs.length) {
+          mid.lerpVectors(worldPts[i], worldPts[i + 1], 0.5);
+          const hit = nearestOnNet(net, mid, 0.25);
+          if (hit && hit.s && hit.s.r) pipeR = hit.s.r;
+        }
+        const arrowR = Math.max(0.038, pipeR + 0.018);
+        segs.push({ a: worldPts[i], b: worldPts[i + 1], len, start: totalLen, arrowR });
         totalLen += len;
       }
     }
     if (totalLen < 0.05) return;
 
     const fMat = new THREE.MeshBasicMaterial({ color: pf.color });
-    const count = Math.max(4, Math.min(28, Math.round(totalLen / 0.34)));
+    // Guía continua sutil sobre el eje para seguir el circuito incluso al cruzar válvulas/bridas
+    const guideGeo = new THREE.BufferGeometry().setFromPoints(worldPts);
+    const guideMat = new THREE.LineBasicMaterial({ color: pf.color, transparent: true, opacity: 0.55, depthTest: false });
+    const guide = new THREE.Line(guideGeo, guideMat);
+    guide.renderOrder = 11;
+    flowGroup.add(guide);
+
+    const count = Math.max(3, Math.min(28, Math.round(totalLen / 0.36)));
     const beads = [];
     for (let i = 0; i < count; i++) {
-      const m = new THREE.Mesh(flowBeadGeo, fMat);
-      m.renderOrder = 5;
+      const m = makeFlowArrow(fMat);
       flowGroup.add(m);
       beads.push({ mesh: m, offset: i / count });
     }
-    activeFlows.push({ mode: pf.mode, chem: pf.chem, segs, totalLen, speed: pf.speed, beads });
+    activeFlows.push({ mode: pf.mode, chem: pf.chem, segs, totalLen, speed: pf.speed, beads, guide });
   });
 
   let flowMode = 'off'; // 'off' | 'all' | 'dil' | 'ret' | 'vac' | 'air'
@@ -3181,8 +3263,11 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     flowGroup.visible = mode !== 'off';
     activeFlows.forEach(f => {
       const show = mode === 'all' || mode === f.mode;
+      if (f.guide) f.guide.visible = show;
       f.beads.forEach(b => { b.mesh.visible = show; });
     });
+    if (mode !== 'off') updateFlows(0);
+    if (window.__requestRender) window.__requestRender(3);
   }
 
   let flowPhase = 0;
@@ -3201,6 +3286,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         const t = Math.max(0, Math.min(1, (dist - seg.start) / seg.len));
         b.mesh.position.lerpVectors(seg.a, seg.b, t);
         b.mesh.lookAt(seg.b);
+        b.mesh.scale.setScalar(seg.arrowR);
       }
     });
   }
