@@ -699,6 +699,52 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       c.add(vg);
       return;
     }
+    if (dn === 40 && !o.act) {
+      // 15/12 (fotos reales del usuario): todas las válvulas manuales a diafragma 1½" en ambos skids —
+      // VALAM negra brillante con bridas 1½" negras, brida de diafragma abulonada con goma intermedia,
+      // bonete compacto, anillo indicador amarillo, maza cilíndrica negra, volante macizo de 8 lóbulos
+      // con cúpula y dos ranuras, y precinto azul VALAM con tarjeta. Mismas cotas del PCF.
+      const L = o.len || 0.202, f = FL[dn], od = OD[dn], hf = L / 2 - 0.01;
+      const vBlk = BODY;
+      const vYlw = M(0xe6b817, { roughness: 0.36, metalness: 0.08 });
+      const vGsk = M(0x23262a, { roughness: 0.85, metalness: 0.02 });
+      [-hf, hf].forEach(x => {
+        const fl = at(cylX(f / 2, 0.019, vBlk), x, 0, 0);
+        fl.userData.vflg = 1;
+        c.add(fl);
+      });
+      c.add(cylX(od * 0.56, Math.max(0.05, L - 0.038), vBlk));
+      // Cuerpo puente + brida de diafragma con goma intermedia y 4 bulones negros
+      c.add(at(box(0.092, 0.044, 0.082, vBlk), 0, 0.024, 0));
+      c.add(at(box(0.108, 0.012, 0.098, vBlk), 0, 0.048, 0));
+      c.add(at(box(0.111, 0.006, 0.101, vGsk), 0, 0.056, 0));
+      c.add(at(box(0.106, 0.013, 0.096, vBlk), 0, 0.065, 0));
+      [[-0.040, -0.036], [-0.040, 0.036], [0.040, -0.036], [0.040, 0.036]].forEach(([bx, bz]) => {
+        c.add(at(cylY(0.0055, 0.036, BLK), bx, 0.064, bz));
+      });
+      // Bonete compacto con nervaduras + anillo indicador amarillo
+      c.add(at(cylY(0.042, 0.038, vBlk, 0.028), 0, 0.089, 0));
+      for (let k = 0; k < 4; k++) {
+        const rib = box(0.011, 0.034, 0.076, vBlk);
+        rib.position.set(0, 0.086, 0);
+        rib.rotation.y = (k / 4) * Math.PI;
+        c.add(rib);
+      }
+      c.add(at(cylY(0.020, 0.014, vYlw), 0, 0.115, 0));
+      // Maza cilíndrica negra + volante macizo VALAM de 8 lóbulos con domo y 2 ranuras
+      c.add(at(cylY(0.023, 0.042, vBlk), 0, 0.143, 0));
+      const yW = 0.174, rW = 0.062;
+      c.add(at(lobedKnob(rW, 0.026, vBlk), 0, yW, 0));
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(rW * 0.72, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.42), vBlk);
+      c.add(at(dome, 0, yW + 0.002, 0));
+      // Dos ranuras radiales de agarre en la cara del volante (como en la foto)
+      [-1, 1].forEach(sg2 => {
+        c.add(at(box(0.022, 0.006, 0.008, vGsk), sg2 * 0.032, yW + 0.024, 0));
+      });
+      // Precinto azul VALAM en el cuello amarillo
+      blueTag(c, 0.018, 0.114, 0.034);
+      return;
+    }
     const L = o.len ? o.len - 0.02 : LEN[dn] * 1.08, f = FL[dn];
     B.flg(c, dn, -L / 2); B.flg(c, dn, L / 2);
     c.add(at(box(L * 0.76, f * 0.48, f * 0.58, BODY), 0, 0, 0));                         // cuerpo
