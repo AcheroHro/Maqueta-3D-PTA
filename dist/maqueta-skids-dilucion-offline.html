@@ -2891,6 +2891,55 @@ window.initMaquetaScene = function initMaquetaScene(container) {
 
   /* --- Válvula diafragma: bonete con bulones, volante con rayos e indicador; o actuador lineal neumático --- */
   B.diaph = function (c, dn, o = {}) {
+    if (dn === 80 && !o.act) {
+      // 15/12 (pedido del usuario): válvulas manuales de diafragma 3" en ambos skids — misma representación
+      // gráfica VALAM negra (bonete nervado, indicador amarillo, volante 3 rayos y precinto azul) que la
+      // válvula de 3" de la salida de soda diluida, girada 90° (+Z) para quedar igual al volante de la mariposa.
+      const L = o.len || 0.312, f = FL[dn], od = OD[dn], hf = L / 2 - 0.011;
+      const vBlk = BODY;
+      const vYlw = M(0xe6b817, { roughness: 0.36, metalness: 0.08 });
+      const vGsk = M(0x23262a, { roughness: 0.85, metalness: 0.02 });
+      const vg = new THREE.Group();
+      vg.rotation.x = Math.PI / 2;   // +Y local → +Z (mismo lado que el volante rojo de la mariposa 3")
+      [-hf, hf].forEach(x => {
+        const fl = at(cylX(f / 2, 0.022, vBlk), x, 0, 0);
+        fl.userData.vflg = 1;
+        vg.add(fl);
+      });
+      vg.add(cylX(od * 0.56, Math.max(0.06, L - 0.044), vBlk));
+      vg.add(at(box(0.145, 0.068, 0.130, vBlk), 0, 0.036, 0));
+      vg.add(at(box(0.168, 0.016, 0.158, vBlk), 0, 0.072, 0));
+      vg.add(at(box(0.172, 0.008, 0.162, vGsk), 0, 0.084, 0));
+      vg.add(at(box(0.166, 0.018, 0.156, vBlk), 0, 0.097, 0));
+      [[-0.064, -0.058], [-0.064, 0.058], [0.064, -0.058], [0.064, 0.058]].forEach(([bx, bz]) => {
+        vg.add(at(cylY(0.008, 0.048, BLK), bx, 0.096, bz));
+      });
+      vg.add(at(cylY(0.066, 0.052, vBlk, 0.046), 0, 0.132, 0));
+      for (let k = 0; k < 6; k++) {
+        const ang = (k / 6) * Math.PI * 2;
+        const rib = box(0.016, 0.048, 0.118, vBlk);
+        rib.position.set(0, 0.128, 0);
+        rib.rotation.y = ang;
+        vg.add(rib);
+      }
+      vg.add(at(cylY(0.031, 0.054, vYlw), 0, 0.184, 0));
+      vg.add(at(cylY(0.034, 0.060, vBlk), 0, 0.240, 0));
+      const yW = 0.272, rW = 0.138;
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(rW, 0.016, 12, 32), vBlk);
+      rim.rotation.x = Math.PI / 2;
+      vg.add(at(rim, 0, yW, 0));
+      vg.add(at(cylY(0.030, 0.028, vBlk), 0, yW, 0));
+      for (let k = 0; k < 3; k++) {
+        const ang = (k / 3) * Math.PI * 2;
+        const spk = box(rW * 0.90, 0.015, 0.022, vBlk);
+        spk.position.set(Math.cos(ang) * rW * 0.47, yW, Math.sin(ang) * rW * 0.47);
+        spk.rotation.y = -ang;
+        vg.add(spk);
+      }
+      blueTag(vg, 0.095, yW - 0.025, 0.085);
+      c.add(vg);
+      return;
+    }
     const L = o.len ? o.len - 0.02 : LEN[dn] * 1.08, f = FL[dn];
     B.flg(c, dn, -L / 2); B.flg(c, dn, L / 2);
     c.add(at(box(L * 0.76, f * 0.48, f * 0.58, BODY), 0, 0, 0));                         // cuerpo
