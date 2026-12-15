@@ -142,18 +142,7 @@
   secPos.addEventListener('input', applySec);
   btnFlip.addEventListener('click', () => { secFlip *= -1; applySec(); });
 
-  /* ---------- Vistas animadas (flyTo) + Perspectiva / Ortográfica ---------- */
-  const VIEWS = {
-    iso:    [[-3.6, 5.8, -3.2], [3.55, 0.75, 4.0]],
-    top:    [[3.57, 14.5, 4.05], [3.57, 0.2, 4.02]], // sin mutar cam.up -> órbita limpia siempre!
-    acid:   [[-4.8, 1.35, 4.90], [1.40, 0.95, 4.90]],
-    soda:   [[10.6, 1.85, 4.90], [5.40, 1.45, 4.90]],
-    step:   [[3.57, 1.15, 11.4], [3.57, 0.35, 5.20]], // muestra el desnivel de 280 mm Ácido vs Soda
-    tank:   [[-1.35, 2.05, -1.35], [1.40, 0.95, 0.95]],
-    funnel: [[3.25, 1.45, 3.65], [1.60, 0.72, 3.45]],
-    canal:  [[2.05, 1.05, 7.65], [2.74, -0.10, 5.30]]
-  };
-
+  /* ---------- Encuadre inicial + Vuelo suave (flyTo) + Panel desplegable ---------- */
   let flyAnim = null;
   function flyTo(posArr, tgtArr, duration = 420) {
     const cam = getActiveCam();
@@ -166,33 +155,19 @@
       c1: new V(...tgtArr)
     };
   }
+  controls.addEventListener('start', () => { flyAnim = null; });
 
-  const viewSelect = document.getElementById('viewSelect');
-  function goView(k, instant = false) {
-    const pair = VIEWS[k];
-    if (!pair) return;
-    if (instant) {
-      const cam = getActiveCam();
-      cam.position.set(...pair[0]);
-      controls.target.set(...pair[1]);
-      controls.update();
-    } else {
-      flyTo(pair[0], pair[1]);
+  const sideEl = document.getElementById('side');
+  const btnPanel = document.getElementById('btnPanel');
+  function setSideOpen(open) {
+    if (sideEl) sideEl.open = !!open;
+    if (btnPanel) {
+      btnPanel.classList.toggle('on', !!open);
+      btnPanel.setAttribute('aria-expanded', String(!!open));
+      btnPanel.textContent = open ? 'Capas y Control ▾' : 'Capas y Control ▸';
     }
-    if (viewSelect) viewSelect.value = k;
   }
-
-  if (viewSelect) {
-    viewSelect.addEventListener('change', () => {
-      if (viewSelect.value && viewSelect.value !== 'custom') {
-        goView(viewSelect.value);
-      }
-    });
-  }
-  controls.addEventListener('start', () => {
-    flyAnim = null;
-    if (viewSelect && viewSelect.value !== 'custom') viewSelect.value = 'custom';
-  });
+  if (btnPanel) btnPanel.addEventListener('click', () => setSideOpen(!(sideEl && sideEl.open)));
 
   const btnHtml = document.getElementById('btnHtml');
   if (btnHtml) {
@@ -220,7 +195,10 @@
     });
   }
 
-  goView('iso', true);
+  // Encuadre inicial de vista libre
+  perspCam.position.set(-3.6, 5.8, -3.2);
+  controls.target.set(3.55, 0.75, 4.0);
+  controls.update();
 
   /* ---------- Animación de flujos P&ID ---------- */
   const flowChips = document.getElementById('flowChips');
@@ -577,8 +555,7 @@
   }
   function drawTitleBlock(ctx, k) {
     const meta = window.__MODEL_META || {};
-    const vs = document.getElementById('viewSelect');
-    const vista = vs ? (vs.value === 'custom' ? 'Vista libre' : (vs.options[vs.selectedIndex] || {}).text || '') : '';
+    const vista = 'Vista libre';
     const pctEl = document.getElementById('avPct');
     const leg = window.__ctlUI && window.__ctlUI.pngLegend ? window.__ctlUI.pngLegend() : null;
     const rows = [
@@ -684,7 +661,7 @@
   resize();
 
   if (window.matchMedia('(max-width:760px)').matches) {
-    document.getElementById('side').open = false;
+    setSideOpen(false);
   }
 
   const wp = new V();
@@ -850,7 +827,6 @@
       const sideDir = c.x > 3.5 ? 1 : -1;
       const p = c.clone().add(new V(sideDir * dist * 0.72, dist * 0.45, -dist * 0.55));
       flyTo([p.x, Math.max(0.3, p.y), p.z], [c.x, c.y, c.z], 650);
-      if (viewSelect) viewSelect.value = 'custom';
       let o0 = objs[0];   // se selecciona la pieza con información más cercana (así aparece el inspector con su estado)
       while (o0 && !(o0.userData && o0.userData.info)) o0 = o0.parent;
       if (o0) selectObject(o0, o0.userData.info, c);
@@ -1256,7 +1232,7 @@
         el.textContent = P.id.slice(2).replace(/^0/, '');
         el.title = `${P.id} · ${P.t}`;
         el.addEventListener('pointerdown', ev => ev.stopPropagation());
-        el.addEventListener('click', ev => { ev.stopPropagation(); setTab('pend'); openPunch(P.id, true); });
+        el.addEventListener('click', ev => { ev.stopPropagation(); setSideOpen(true); setTab('pend'); openPunch(P.id, true); });
         const lab = new CSS2DObject(el); lab.position.copy(c); lab.userData.pin = P.id;
         pinG.add(lab); pins.push({ P, lab, el });
       });
