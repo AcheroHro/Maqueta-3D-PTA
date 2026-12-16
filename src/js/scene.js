@@ -3851,12 +3851,12 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       const nA = wT(dA.clone().multiplyScalar(0.75).setY(1.590));          // cara brida boquilla A (1" 150# RF)
       const uxA = new V(1, 0, 0), uzA = new V(0, 1, 0), uyA = new V(0, 0, -1);
       const OAcid = nA.clone()
-        .addScaledVector(uxA, -1.5821773)
-        .addScaledVector(uyA, -0.5121773)
+        .addScaledVector(uxA, -1.2993346)
+        .addScaledVector(uyA, -0.2293346)
         .addScaledVector(uzA, -1.8247040);
       const mFeed = obraMat(M(SVC.a98.c), SVC.a98.c, GALV_HEX, 0.6, 0.35);
       const feedInfo = OBRA_INFO('Alimentación tanque de ácido 1" (PCF 16/12)',
-        'Spool del usuario (PCF "Alimentación acido-CS150-2in"): cañería 1" ASTM A53 sin costura (tramo vertical 1780 mm + tramo 45° 260 mm), 2 codos 90° SW 3000 ASME B16.11 y brida 1" SO CL150 RF conectada a la boquilla A de llenado del tanque de ácido.',
+        'Spool del usuario (PCF "Alimentación acido-CS150-2in"): cañería 1" ASTM A53 sin costura (tramo vertical 1780 mm + tramo 45° 660 mm), 2 codos 90° SW 3000 ASME B16.11 y brida 1" SO CL150 RF conectada a la boquilla A de llenado del tanque de ácido.',
         area, { tag: 'OBRA-ALIM-A', svc: SVC.a98.n, dn: '1" SCH40 · SW 3000', mat: 'ASTM A53 / A105 (AES-CS150-A53)' });
       placeSpool(obraG, 'alimentacion_acido', OAcid, uxA, uzA, mFeed, feedInfo, 'obra');
       const pBot = OAcid.clone().addScaledVector(uxA, 1.762352).addScaledVector(uyA, 0.714704);
