@@ -3136,28 +3136,61 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       obraG.add(bf);
       label(obraG, 'Brida ciega (H no se usa)', bf.position.clone().add(new V(0, 0.16, 0)), 'lbl obra', 'obra');
     }
-    // Radar de nivel: cupla roscada 1½" nueva soldada en la tapa, al ras (posición en la tapa estimada)
+    // Radar de nivel VEGA: roscado en la cupla 1½" soldada al ras de la tapa en ambos tanques (fotos reales 15/12/2026)
     {
-      const pR = wT(tdir(150).multiplyScalar(0.35).setY(1.70));   // 12/12: a ~120° de la E, pasando el venteo (fotos del usuario 18:37 y 19:01)
+      const pR = wT(tdir(150).multiplyScalar(0.35).setY(1.70));   // a ~120° de la E, pasando el venteo
       window['__radar' + pfx] = pR.toArray();
-      const cp = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.045, 20), M(0x9aa1a8, { metalness: 0.6, roughness: 0.35 }));
-      cp.position.copy(pR.clone().add(new V(0, 0.03, 0)));
-      cp.userData.layer = 'obra';
-      registerTag(cp, OBRA_INFO(`Radar de nivel (${pfx})`, 'Cupla roscada 1½" nueva soldada en la tapa, con el radar al ras de la tapa para que mida bien (dato del usuario 10/12/2026). Posición según las fotos del 12/12: a unos 120° de la boquilla del retorno, pasando el venteo; ángulo y distancia al centro estimados.', area, { tag: `OBRA-LT-${pfx}`, dn: '1½" rosca' }));
-      obraG.add(cp);
-      // 14/12 (fotos 0908/0909): radar VEGA de carcasa plástica amarilla con tapa inclinada, sobre base roscada gris
-      const ylw = M(0xf0c419, { roughness: 0.45 }), gry = M(0x8e9399, { metalness: 0.35, roughness: 0.45 });
-      const rdParts = [
-        [new THREE.CylinderGeometry(0.03, 0.03, 0.05, 24), gry, 0.075],                 // base roscada gris
-        [new THREE.CylinderGeometry(0.033, 0.033, 0.006, 24), M(0x2a2d30, { roughness: 0.6 }), 0.101], // junta negra
-        [new THREE.CylinderGeometry(0.04, 0.038, 0.075, 28), ylw, 0.141]                 // cuerpo amarillo
-      ];
-      rdParts.forEach(([g, m, y]) => { const o = new THREE.Mesh(g, m); o.position.copy(pR.clone().add(new V(0, y, 0))); o.userData.layer = 'obra'; obraG.add(o); });
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.041, 0.041, 0.035, 28), ylw);   // tapa inclinada
-      cap.position.copy(pR.clone().add(new V(0, 0.188, 0))); cap.rotation.z = 0.35; cap.userData.layer = 'obra'; obraG.add(cap);
-      const gl = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.02, 12), M(0x1c1f22, { roughness: 0.55 })); // prensacable
-      gl.position.copy(pR.clone().add(new V(0.045, 0.165, 0))); gl.rotation.z = Math.PI / 2; gl.userData.layer = 'obra'; obraG.add(gl);
-      label(obraG, 'Radar de nivel en cupla 1½" nueva (posición estimada)', pR.clone().add(new V(0, 0.30, 0)), 'lbl obra', 'obra');
+      const rdG = new THREE.Group();
+      rdG.position.copy(pR);
+      const mCpl = M(0x9aa1a8, { metalness: 0.55, roughness: 0.42 });
+      const mGry = M(0x6c727a, { metalness: 0.08, roughness: 0.45 });     // base hexagonal PVDF/PP gris
+      const mYlw = M(0xf2c81b, { metalness: 0.05, roughness: 0.34 });     // carcasa amarilla VEGA
+      const mBlk = M(0x1c1f23, { metalness: 0.12, roughness: 0.48 });     // O-ring y prensacable M20 negro
+      const mLbl = M(0xeeeeea, { metalness: 0.0, roughness: 0.45 });      // etiqueta SILA blanca
+      const mRed = M(0xc8322b, { metalness: 0.0, roughness: 0.45 });
+
+      // 1) Cupla roscada 1½" soldada al ras de la tapa + O-ring negro + base hexagonal gris VEGA
+      rdG.add(at(cylY(0.031, 0.016, mCpl), 0, 0.008, 0));
+      const oring = new THREE.Mesh(new THREE.TorusGeometry(0.0305, 0.004, 10, 24), mBlk);
+      oring.rotation.x = Math.PI / 2;
+      rdG.add(at(oring, 0, 0.018, 0));
+      rdG.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.032, 0.036, 6), mGry), 0, 0.036, 0));
+
+      // 2) Cuello cilíndrico inferior amarillo + etiqueta SILA y marca VEGA en el frente (-X)
+      rdG.add(at(cylY(0.029, 0.044, mYlw, 0.033), 0, 0.074, 0));
+      rdG.add(at(box(0.003, 0.016, 0.024, mLbl), -0.0305, 0.068, 0));
+      rdG.add(at(box(0.0035, 0.0025, 0.024, mRed), -0.0308, 0.061, 0));
+      rdG.add(at(box(0.0035, 0.006, 0.026, mBlk), -0.032, 0.088, 0));
+
+      // 3) Cabezal superior amarillo ensanchado e inclinado (~32°) con tapa roscada amarilla nervada
+      const head = new THREE.Group();
+      head.position.set(0.010, 0.128, 0);
+      head.rotation.z = 0.54;
+      head.add(cylY(0.030, 0.056, mYlw, 0.041));                          // cuerpo troncocónico inclinado
+      head.add(at(cylY(0.0435, 0.026, mYlw), 0, 0.036, 0));               // tapa roscada amarilla
+      for (let i = 0; i < 6; i++) {
+        const a = i * Math.PI / 3;
+        const rib = box(0.005, 0.022, 0.008, mYlw);
+        rib.position.set(Math.cos(a) * 0.0435, 0.036, Math.sin(a) * 0.0435);
+        rib.rotation.y = -a;
+        head.add(rib);
+      }
+      rdG.add(head);
+
+      // 4) Salida trasera (+X) con prensacable M20 negro hexagonal + tapón de venteo inferior
+      rdG.add(at(cylX(0.016, 0.026, mYlw), 0.038, 0.136, 0));             // cuello lateral amarillo
+      rdG.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.011, 6), mBlk).rotateZ(Math.PI / 2), 0.054, 0.136, 0));
+      rdG.add(at(cylX(0.011, 0.008, mBlk), 0.062, 0.136, 0));
+      rdG.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.016, 6), mBlk).rotateZ(Math.PI / 2), 0.072, 0.136, 0));
+      rdG.add(at(cylX(0.0085, 0.010, mBlk, 0.0065), 0.084, 0.136, 0));    // punta del prensacable
+      rdG.add(at(cylX(0.0055, 0.010, mBlk), 0.034, 0.112, 0));            // tapón negro inferior
+
+      rdG.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.layer = 'obra'; } });
+      registerTag(rdG, OBRA_INFO(`Radar de nivel VEGA (${pfx})`,
+        'Transmisor de nivel radar VEGA (carcasa amarilla con tapa inclinada, base hexagonal gris con O-ring y prensacable M20 negro) roscado en cupla 1½" soldada al ras sobre la tapa del tanque (fotos reales 15/12/2026).',
+        area, { tag: `OBRA-LT-${pfx}`, dn: '1½" rosca' }));
+      obraG.add(rdG);
+      label(obraG, 'Radar de nivel VEGA (en cupla 1½" tapa)', pR.clone().add(new V(0, 0.28, 0)), 'lbl obra', 'obra');
     }
 
     // --- Bajada de la salida diluida al piso en el extremo del skid
