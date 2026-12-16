@@ -650,6 +650,35 @@ window.initMaquetaScene = function initMaquetaScene(container) {
 
   /* --- Válvula diafragma: bonete con bulones, volante con rayos e indicador; o actuador lineal neumático --- */
   B.diaph = function (c, dn, o = {}) {
+    if (dn === 15 && !o.act) {
+      // 15/12 (fotos reales PI-011): válvula a diafragma ½" VALAM ROSCADA (sin bridas), cuerpo negro compacto,
+      // 4 tornillos allen traseros, volante negro lobulado ("VALAM abrir") hacia el frente (+Y local → +Z) y precinto azul.
+      const L = o.len || 0.108, vBlk = BODY, vTag = M(0x1f73c7, { roughness: 0.45 });
+      const hl = L / 2;
+      // Extremos roscados hexagonales ½" (sin bridas)
+      c.add(at(hexY(0.028, 0.020, vBlk).rotateZ(Math.PI / 2), -hl + 0.010, 0, 0));
+      c.add(at(hexY(0.028, 0.020, vBlk).rotateZ(Math.PI / 2),  hl - 0.010, 0, 0));
+      c.add(cylX(0.013, Math.max(0.04, L - 0.036), vBlk));
+      // Cuerpo negro compacto + tapa trasera con 4 bulones allen
+      c.add(at(box(0.056, 0.044, 0.048, vBlk), 0, 0, 0));
+      [[-0.018, -0.015], [-0.018, 0.015], [0.018, -0.015], [0.018, 0.015]].forEach(([bx, bz]) => {
+        c.add(at(cylY(0.0045, 0.006, BLK), bx, -0.024, bz));
+      });
+      // Cuello y volante negro lobulado de 4 lóbulos hacia el frente (+Y local)
+      c.add(at(cylY(0.013, 0.016, vBlk), 0, 0.028, 0));
+      const yW = 0.040;
+      c.add(at(cylY(0.020, 0.012, vBlk), 0, yW, 0));
+      for (let k = 0; k < 4; k++) {
+        const a = k * Math.PI / 2 + Math.PI / 4;
+        c.add(at(cylY(0.0105, 0.012, vBlk), Math.cos(a) * 0.017, yW, Math.sin(a) * 0.017));
+      }
+      // Precinto/etiqueta azul VALAM al costado
+      const tg = box(0.012, 0.002, 0.030, vTag);
+      tg.position.set(-0.026, 0.018, 0.030);
+      tg.rotation.y = -0.35;
+      c.add(tg);
+      return;
+    }
     if (dn === 80 && !o.act) {
       // 15/12 (pedido del usuario): válvulas manuales de diafragma 3" en ambos skids — misma representación
       // gráfica VALAM negra (bonete nervado, indicador amarillo, volante 3 rayos y precinto azul) que la
@@ -2417,25 +2446,43 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         } else if (/FILTRO/.test(d)) {
           comp(sg, 'frl', mid, ax, dn, info(`Filtro regulador ${v.frl}`, { tag: v.frl }));
         } else if (/MANOMETRO/.test(d)) {
-          pipe(sg, E[0], E[1], 15, STEEL, null, 'val');
-          // Manómetro con caja inox, bisel, carátula procedural 0–10 kg/cm² y visor (detalle 13/12)
-          const dial = new THREE.Group(); dial.position.copy(E[1]).add(ax.clone().normalize().multiplyScalar(0.05));
-          dial.add(cylZ(0.055, 0.028, INOX));
-          const bz = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.004, 8, 32), INOX); bz.position.z = 0.0145; dial.add(bz);
-          const fc = DET.facePlate(0.048, DET.dialTex(10, 'kg/cm²', 3.2), WHITE); fc.position.z = 0.0145; dial.add(fc);
-          const gl = new THREE.Mesh(new THREE.CircleGeometry(0.05, 32), M(0xdfeaf2, { metalness: 0.0, roughness: 0.05, transparent: true, opacity: 0.28 })); gl.position.z = 0.0165; dial.add(gl);
-          const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.022, 6), INOX); sk.position.y = -0.064; dial.add(sk);   // 14/12 (foto 0916): amortiguador inox
-          // sello de diafragma: aro negro con bulones y tapa inox, sobre el vástago (foto 0916; solo apariencia)
-          {
-            const sp = E[0].clone().lerp(E[1], 0.62), q = new THREE.Quaternion().setFromUnitVectors(UP, ax.clone().normalize());
-            const F14 = DET.F14 || {};
-            [[0.04, 0.014, F14.seal || BODY, -0.007], [0.04, 0.012, INOX, 0.006]].forEach(([r, h, m, off]) => {
-              const d = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 28), m);
-              d.position.copy(sp).addScaledVector(ax.clone().normalize(), off); d.quaternion.copy(q); put(sg, d, null, 'val');
-            });
+          // 15/12 (fotos reales PI-011): conjunto ASHCROFT roscado sobre válvula diafragma ½" VALAM:
+          // cuerpo inferior PTFE blanco + brida negra del sello con 6 bulones y tuercas inox + cono superior 316L +
+          // amortiguador hexagonal alto inox (pos.32) + manómetro ASHCROFT 100 mm inox 0–10 kg/cm² (pos.33).
+          const mPtfe = M(0xf2f2ee, { metalness: 0.0, roughness: 0.36 });
+          const mSeal = M(0x1f2226, { metalness: 0.08, roughness: 0.55 });
+          const mStem = M(0x2a2e33, { metalness: 0.48, roughness: 0.42 });
+          const mBolt = M(0xc8cfd6, { metalness: 0.85, roughness: 0.22 });
+          const piG = new THREE.Group();
+          piG.position.copy(E[0]);
+          // 1) Base hexagonal/octogonal PTFE blanco roscada sobre la válvula ½" VALAM (y = 0..26 mm)
+          piG.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.026, 6), mPtfe), 0, 0.013, 0));
+          // 2) Brida negra del sello de diafragma con 6 bulones y tuercas inox (y = 26..46 mm)
+          piG.add(at(cylY(0.047, 0.020, mSeal), 0, 0.036, 0));
+          for (let i = 0; i < 6; i++) {
+            const a = i * Math.PI / 3 + Math.PI / 6, bx = Math.cos(a) * 0.036, bz = Math.sin(a) * 0.036;
+            piG.add(at(cylY(0.0038, 0.042, mBolt), bx, 0.039, bz));
+            piG.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.0068, 0.0068, 0.007, 6), mBolt), bx, 0.050, bz));
+            piG.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.0068, 0.0068, 0.006, 6), mBolt), bx, 0.023, bz));
           }
-          dial.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
-          put(sg, dial, info(`Manómetro ${v.pi} · sello + amortiguador`, { tag: v.pi }), 'val');
+          // 3) Cuerpo cónico superior ASHCROFT 316L inox + cuello roscado (y = 46..84 mm)
+          piG.add(at(cylY(0.027, 0.028, INOX, 0.019), 0, 0.060, 0));
+          piG.add(at(cylY(0.011, 0.010, INOX), 0, 0.079, 0));
+          // 4) Amortiguador hexagonal alto de acero inoxidable pos.32 (y = 84..146 mm) + vástago roscado oscuro
+          piG.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.062, 6), INOX), 0, 0.115, 0));
+          piG.add(at(cylY(0.009, 0.018, mStem), 0, 0.155, 0));
+          // 5) Manómetro ASHCROFT Ø100 mm caja inox, bisel, carátula blanca 0–10 kg/cm² hacia +Z y tapa trasera
+          const yDial = 0.214;
+          piG.add(at(cylZ(0.052, 0.036, INOX), 0, yDial, 0));
+          piG.add(at(cylZ(0.044, 0.006, INOX), 0, yDial, -0.020));
+          const bz = new THREE.Mesh(new THREE.TorusGeometry(0.050, 0.0045, 10, 32), INOX);
+          bz.position.set(0, yDial, 0.018); piG.add(bz);
+          const fc = DET.facePlate(0.047, DET.dialTex(10, 'kg/cm²', 0), WHITE);
+          fc.position.set(0, yDial, 0.0184); piG.add(fc);
+          const gl = new THREE.Mesh(new THREE.CircleGeometry(0.049, 32), M(0xdfeaf2, { metalness: 0.0, roughness: 0.05, transparent: true, opacity: 0.25 }));
+          gl.position.set(0, yDial, 0.020); piG.add(gl);
+          piG.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+          put(sg, piG, info(`Manómetro ${v.pi} · sello + amortiguador`, { tag: v.pi }), 'val');
         } else {
           pipe(sg, E[0], E[1], OD[dn] * 1.1, INSTR, info(`Instrumento ${PCF_IN[dn]} ${pre}-${c.l}`), 'val');
         }
