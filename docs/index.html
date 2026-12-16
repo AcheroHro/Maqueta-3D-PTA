@@ -3162,20 +3162,80 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     B.actuator(c, FL[dn] * 0.5 + 0.10);
   };
 
-  /* --- Caudalímetro vortex con cabezal y pantalla --- */
+  /* --- Caudalímetro vortex E+H Prowirl D 200 1½" wafer (foto real 15/12/2026) --- */
   B.vortex = function (c, dn, o = {}) {
-    const hf = o.len ? o.len / 2 - 0.01 : 0.055;
-    c.add(cylX(FL[dn] * 0.42, Math.max(0.07, 2 * hf - 0.04), INOX));                     // 14/12 (foto 0919): cuerpo wafer inox
-    B.flg(c, dn, -hf); B.flg(c, dn, hf);
-    c.add(at(box(0.045, 0.2, 0.03, INOX), 0, 0.14, 0));                                    // cuello inox
-    c.add(at(box(0.068, 0.068, 0.068, F14.ehBlue), 0, 0.245, 0));
-    c.add(at(cylZ(0.058, 0.11, F14.ehBlue), 0, 0.31, 0));
-    c.add(at(cylZ(0.058, 0.03, F14.ehGrey), 0, 0.31, -0.07));                              // tapa trasera gris
-    c.add(at(cylZ(0.052, 0.012, F14.ehGrey), 0, 0.31, 0.06));                              // tapa roscada con visor (gris claro)
-    const lcd = rectPlate(0.066, 0.033, lcdTex('FT', '2.85', 'm3/h'), WHITE);
-    lcd.position.set(0, 0.31, 0.0665); c.add(lcd);
-    c.add(at(cylX(0.006, 0.016, M(0x5b6168)), 0.066, 0.29, 0));                              // prensacables
-    c.add(at(cylX(0.006, 0.016, M(0x5b6168)), -0.066, 0.29, 0));
+    const L = o.len || 0.068;
+    const mCast = M(0xb8bec4, { metalness: 0.72, roughness: 0.36 });     // acero inox fundido (cuerpo wafer + cuello)
+    const mBlue = F14.ehBlue || M(0x2a93d5, { metalness: 0.18, roughness: 0.35 });
+    const mWht  = M(0xe5e6e2, { metalness: 0.05, roughness: 0.42 });     // tapas roscadas gris/blanco E+H
+    const mStud = M(0x3a3e44, { metalness: 0.65, roughness: 0.48 });     // espárragos pasantes oscuros wafer
+    const mDark = M(0x4a4f56, { metalness: 0.08, roughness: 0.55 });     // marco interior display
+
+    // 1) Cuerpo wafer inox (68 mm entre bridas PCF) + aros de asiento + 4 espárragos pasantes con tuercas
+    c.add(cylX(0.039, L, mCast));
+    [-L / 2 + 0.005, L / 2 - 0.005].forEach(x => c.add(at(cylX(0.043, 0.008, mCast), x, 0, 0)));
+    const studL = L + 0.082, rBC = (FL[dn] || 0.127) * 0.385;
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2 + Math.PI / 4, sy = Math.sin(a) * rBC, sz = Math.cos(a) * rBC;
+      c.add(at(cylX(0.0062, studL, mStud), 0, sy, sz));
+      [-L / 2 - 0.028, L / 2 + 0.028].forEach(nx => {
+        c.add(at(hexY(0.020, 0.011, mStud).rotateZ(Math.PI / 2), nx, sy, sz));
+      });
+    }
+
+    // 2) Cuello térmico fundido inox acanalado + collarín superior de unión al cabezal
+    c.add(at(box(0.052, 0.020, 0.036, mCast), 0, 0.046, 0));             // base sobre cuerpo wafer
+    c.add(at(box(0.056, 0.104, 0.026, mCast), 0, 0.106, 0));             // alma central
+    [-0.024, 0.024].forEach(x => c.add(at(box(0.010, 0.104, 0.034, mCast), x, 0.106, 0))); // nervios laterales
+    c.add(at(cylY(0.031, 0.014, INOX), 0, 0.164, 0));                    // collarín inox de acople
+
+    // 3) Cabezal transmisor azul E+H Prowirl 200 (cuello inferior con QR + cuerpo principal)
+    c.add(at(cylY(0.034, 0.044, mBlue, 0.038), 0, 0.192, 0));
+    // Etiqueta QR negra/blanca en el frente del cuello azul
+    c.add(at(box(0.016, 0.016, 0.002, BLK), 0.012, 0.192, 0.0365));
+    c.add(at(box(0.011, 0.011, 0.0025, WHITE), 0.012, 0.192, 0.0368));
+    // Bloque azul horizontal + extensión derecha hacia compartimiento de bornes
+    c.add(at(box(0.092, 0.064, 0.076, mBlue), 0.010, 0.244, 0));
+    c.add(at(cylX(0.052, 0.048, mBlue), 0.056, 0.248, -0.008));
+
+    // 4) Tapa lateral derecha (+X) gris/blanca nervada del compartimiento de bornes
+    c.add(at(cylX(0.055, 0.034, mWht), 0.094, 0.248, -0.008));
+    for (let i = 0; i < 10; i++) {
+      const a = i * Math.PI / 5;
+      const rib = box(0.026, 0.006, 0.006, mWht);
+      rib.position.set(0.092, 0.248 + Math.sin(a) * 0.055, -0.008 + Math.cos(a) * 0.055);
+      rib.rotation.x = -a;
+      c.add(rib);
+    }
+
+    // 5) Cabezal de display frontal (+Z) ligeramente inclinado hacia arriba con tapa blanca nervada, LCD y botones -, +, E
+    const disp = new THREE.Group();
+    disp.position.set(0, 0.278, 0.028);
+    disp.rotation.x = -0.22;
+    disp.add(at(cylZ(0.056, 0.036, mBlue), 0, 0, -0.006));               // cuello azul del display
+    disp.add(at(cylZ(0.063, 0.032, mWht), 0, 0, 0.024));                 // tapa roscada blanca/gris con nervios
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6;
+      const rib = box(0.006, 0.006, 0.026, mWht);
+      rib.position.set(Math.cos(a) * 0.063, Math.sin(a) * 0.063, 0.022);
+      rib.rotation.z = a;
+      disp.add(rib);
+    }
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.008, 10, 32), mWht);
+    rim.position.z = 0.040;
+    disp.add(rim);
+    // Fondo oscuro del visor, pantalla LCD y 3 botones capacitivos (-, +, E)
+    disp.add(at(cylZ(0.050, 0.004, mDark), 0, 0, 0.037));
+    const lcd = rectPlate(0.066, 0.036, lcdTex('FT', '2.85', 'm3/h'), WHITE);
+    lcd.position.set(0, 0.009, 0.040);
+    disp.add(lcd);
+    [-0.022, 0, 0.022].forEach(bx => {
+      disp.add(at(box(0.015, 0.011, 0.002, M(0x6c737c, { roughness: 0.45 })), bx, -0.021, 0.040));
+    });
+    const gl = new THREE.Mesh(new THREE.CircleGeometry(0.051, 32), GLASS);
+    gl.position.z = 0.043;
+    disp.add(gl);
+    c.add(disp);
   };
 
   /* --- Manómetro con sello, amortiguador, carátula y visor --- */
