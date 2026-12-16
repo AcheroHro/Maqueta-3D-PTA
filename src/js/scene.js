@@ -3990,23 +3990,28 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       addSnap(obraG, rp.end, `Descarga rebalse ${nm}`);
     }
 
-    // --- Alimentación del tanque de soda: entra por la brida de llenado (boquilla A), igual que el ácido
-    //     (dato del usuario 10/12). Se cortó la cañería existente y se arrancó desde la cupla.
-    if (S.isSoda) {
+    // --- Alimentación del tanque de soda (PCF del usuario 16/12/2026: "Alimentacion soda-CS150-2\"", 1" ASTM A53 + SW 3000)
+    //     Reemplaza el recorrido estimado anterior: arranca en cupla 1" SW 3000, rodea el tanque por atrás, sube 1,82 m y
+    //     entra a 45° con brida 1" SO CL150 RF contra la boquilla A de llenado del tanque de soda.
+    if (S.isSoda && OBRA_SPOOLS.alimentacion_soda) {
       const dS = tdir(135);
-      const nS = wT(dS.clone().multiplyScalar(0.75).setY(1.590));
-      const b1 = nS.clone().addScaledVector(dS, 0.08);
-      const zTr = -0.62, yTr = 0.02;
-      const b2 = new V(b1.x, b1.y, zTr);
-      const b3 = new V(b1.x, yTr, zTr);
-      const b4 = new V(b1.x - 0.80, yTr, zTr);
+      const nS = wT(dS.clone().multiplyScalar(0.75).setY(1.590));          // cara brida boquilla A (1" 150# RF)
+      const uxS = new V(1, 0, 0), uzS = new V(0, 1, 0), uyS = new V(0, 0, -1);
+      const OSoda = nS.clone()
+        .addScaledVector(uxS, -1.5821773)
+        .addScaledVector(uyS, -0.5121773)
+        .addScaledVector(uzS, -1.8247040);
       const mFeedS = obraMat(M(SVC.s48.c), SVC.s48.c, GALV_HEX, 0.6, 0.35);
-      run(obraG, [nS, b1, b2, b3, b4], 25, mFeedS, OBRA_INFO('Alimentación tanque de soda (obra)',
-        'Entra por la brida de llenado del tanque (boquilla A), igual que el ácido. Se cortó la cañería existente y se arrancó desde la cupla (dato del usuario 10/12/2026). Recorrido hasta la cañería existente y diámetro estimados.',
-        area, { tag: 'OBRA-ALIM-S', svc: SVC.s48.n, dn: '1" (a verificar)' }), 'obra');
-      label(obraG, 'Alimentación soda por brida de llenado (obra)', b2.clone().add(new V(0, 0.14, 0)), 'lbl obra', 'obra');
-      label(obraG, 'Empalme en cupla existente (recorrido estimado)', b4.clone().add(new V(0, 0.16, 0)), 'lbl sup', 'obra');
-      addSnap(obraG, b3, 'Alimentación soda');
+      const feedInfo = OBRA_INFO('Alimentación tanque de soda 1" (PCF 16/12)',
+        'Spool del usuario (PCF "Alimentacion soda-CS150-2\""): cañería 1" ASTM A53 sin costura con cupla 1" SW 3000 de arranque, 4 codos 90° SW 3000 ASME B16.11 y brida 1" SO CL150 RF conectada a la boquilla A de llenado del tanque de soda.',
+        area, { tag: 'OBRA-ALIM-S', svc: SVC.s48.n, dn: '1" SCH40 · SW 3000', mat: 'ASTM A53 / A105 (AES-CS150-A53)' });
+      placeSpool(obraG, 'alimentacion_soda', OSoda, uxS, uzS, mFeedS, feedInfo, 'obra');
+      const pCpl = OSoda.clone().addScaledVector(uxS, -0.692352);
+      const pTop = OSoda.clone().addScaledVector(uxS, 1.784704).addScaledVector(uyS, 0.714704).addScaledVector(uzS, 1.824704);
+      label(obraG, 'Alimentación tanque de soda 1" (PCF 16/12)', pTop.clone().add(new V(0, 0.18, 0)), 'lbl obra', 'obra');
+      label(obraG, 'Cupla 1" SW arranque alimentación soda', pCpl.clone().add(new V(0, 0.16, 0)), 'lbl obra', 'obra');
+      addSnap(obraG, pCpl, 'Cupla 1" SW alimentación soda');
+      addSnap(obraG, nS, 'Brida 1" boquilla A alimentación soda');
     }
 
     // --- Rótulos
