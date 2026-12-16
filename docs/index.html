@@ -3510,7 +3510,8 @@ window.initMaquetaScene = function initMaquetaScene(container) {
   const civil = new THREE.Group();
   scene.add(civil);
 
-  function buildBatea(ox, baseY, name, tagPrefix) {
+  function buildBatea(ox, baseY, name, tagPrefix, zSum = 5.40) {
+    const zS0 = zSum - 0.15, zS1 = zSum + 0.15;
     const g = new THREE.Group();
     g.position.x = ox;
     civil.add(g);
@@ -3557,9 +3558,9 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       mat: 'Hormigón H-30 + Q335'
     };
     put(g, sloped(0, 2.50, 0, LZ, baseY, baseY + 0.12, baseY + 0.082, baseY + 0.12, baseY + 0.082, CONC), pInfo, 'civ');
-    // Franja de platea entre X = 2,50..2,64 m (interrumpida en el resumidero Z = 5,25..5,55 m)
-    put(g, sloped(2.50, 2.64, 0, 5.25, baseY - 0.05, baseY + 0.082, baseY + 0.08, baseY + 0.082, baseY + 0.08, CONC), pInfo, 'civ');
-    put(g, sloped(2.50, 2.64, 5.55, LZ, baseY - 0.05, baseY + 0.082, baseY + 0.08, baseY + 0.082, baseY + 0.08, CONC), pInfo, 'civ');
+    // Franja de platea entre X = 2,50..2,64 m (interrumpida en el resumidero)
+    put(g, sloped(2.50, 2.64, 0, zS0, baseY - 0.05, baseY + 0.082, baseY + 0.08, baseY + 0.082, baseY + 0.08, CONC), pInfo, 'civ');
+    put(g, sloped(2.50, 2.64, zS1, LZ, baseY - 0.05, baseY + 0.082, baseY + 0.08, baseY + 0.082, baseY + 0.08, CONC), pInfo, 'civ');
 
     // Franja de hormigón de 150 mm entre la canaleta (X = 2,69 m) y la cara interior del tapial derecho (X = 2,84 m)
     const franjaInfo = {
@@ -3570,7 +3571,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     };
     put(g, sloped(2.69, W, 0, LZ, baseY - 0.05, baseY + 0.08, baseY + 0.08, baseY + 0.08, baseY + 0.08, CONC), franjaInfo, 'civ');
 
-    // Canaleta de descarga real: ancho 50 mm (X = 2,64..2,69 m), a 150 mm del tapial derecho, todo el largo (~8 m) con pendiente hacia el resumidero (Z = 5,40 m)
+    // Canaleta de descarga real: ancho 50 mm (X = 2,64..2,69 m), a 150 mm del tapial derecho, todo el largo (~8 m) con pendiente hacia el resumidero
     const mCanal = M(0x5c6066, { roughness: 0.90, side: THREE.DoubleSide });
     const mEdge  = M(0x43464b, { roughness: 0.88 });
     const cInfo = {
@@ -3581,25 +3582,25 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       mat: 'Hormigón rehundido'
     };
     // Fondo inclinado de la canaleta hacia el resumidero (profundidad 25 mm en extremos → 60 mm en resumidero)
-    put(g, sloped(2.64, 2.69, 0, 5.25, baseY - 0.05, baseY + 0.055, baseY + 0.055, baseY + 0.020, baseY + 0.020, mCanal), cInfo, 'civ');
-    put(g, sloped(2.64, 2.69, 5.55, LZ, baseY - 0.05, baseY + 0.025, baseY + 0.025, baseY + 0.055, baseY + 0.055, mCanal), cInfo, 'civ');
+    put(g, sloped(2.64, 2.69, 0, zS0, baseY - 0.05, baseY + 0.055, baseY + 0.055, baseY + 0.020, baseY + 0.020, mCanal), cInfo, 'civ');
+    put(g, sloped(2.64, 2.69, zS1, LZ, baseY - 0.05, baseY + 0.025, baseY + 0.025, baseY + 0.055, baseY + 0.055, mCanal), cInfo, 'civ');
     // Paredes laterales interiores de la canaleta de 50 mm para resaltar el calado en toda la longitud
     [2.642, 2.688].forEach(cx => {
-      put(g, at(box(0.004, 0.055, 5.25, mEdge), cx, baseY + 0.052, 2.625), null, 'civ');
-      put(g, at(box(0.004, 0.055, LZ - 5.55, mEdge), cx, baseY + 0.052, 5.55 + (LZ - 5.55) / 2), null, 'civ');
+      put(g, at(box(0.004, 0.055, zS0, mEdge), cx, baseY + 0.052, zS0 / 2), null, 'civ');
+      put(g, at(box(0.004, 0.055, LZ - zS1, mEdge), cx, baseY + 0.052, zS1 + (LZ - zS1) / 2), null, 'civ');
     });
 
-    // Resumidero en Z = 5,40 m conectado a la canaleta de 50 mm (X = 2,50..2,69 m) + rejilla metálica
-    put(g, at(box(0.19, 0.28, 0.30, M(0x1f2226)), 2.595, baseY - 0.135, 5.40), {
+    // Resumidero conectado a la canaleta de 50 mm (X = 2,50..2,69 m) + rejilla metálica
+    put(g, at(box(0.19, 0.28, 0.30, M(0x1f2226)), 2.595, baseY - 0.135, zSum), {
       tag: tagPrefix + '-SUM',
       t: 'Resumidero de batea',
       area: name,
-      d: 'Resumidero conectado a la canaleta de descarga de 50 mm (a 5,40 m del muro cabecera)'
+      d: `Resumidero conectado a la canaleta de descarga de 50 mm (a ${zSum.toFixed(2).replace('.', ',')} m del muro cabecera)`
     }, 'civ');
 
     const gr = new THREE.Group();
     for (let i = 0; i < 6; i++) {
-      const bar = at(box(0.006, 0.016, 0.295, GRATE), 2.515 + i * 0.032, baseY + 0.072, 5.40);
+      const bar = at(box(0.006, 0.016, 0.295, GRATE), 2.515 + i * 0.032, baseY + 0.072, zSum);
       bar.castShadow = bar.receiveShadow = true;
       gr.add(bar);
     }
@@ -3611,8 +3612,8 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     return g;
   }
 
-  buildBatea(0, BASE_ACID, 'Batea Ácido Sulfúrico', 'BAT-A');
-  buildBatea(W + 2 * TW + GAP, BASE_SODA, 'Batea Soda Cáustica', 'BAT-S');
+  buildBatea(0, BASE_ACID, 'Batea Ácido Sulfúrico', 'BAT-A', 5.40);
+  buildBatea(W + 2 * TW + GAP, BASE_SODA, 'Batea Soda Cáustica', 'BAT-S', 4.70);
 
   // Pasillo central de circulación (+200 mm, ancho 0,86 m)
   const hPas = PASILLO_Y - SLAB_BOT;
@@ -5880,9 +5881,9 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       // codo 90° SW horizontal hacia el resumidero y codo 90° SW hacia abajo descargando directo en el resumidero de batea.
       {
         const pRef = wS(3242, 128, -200);
-        const pTee = new V(pRef.x, pRef.y, 5.58);                            // entre tee L03 (5,386) y tee L12 (5,705)
+        const pTee = new V(pRef.x, pRef.y, 4.88);                            // desplazada −700 mm hacia tanque de soda (entre L02 y L03)
         const xSum = 4.00 + 2.55;                                            // eje del resumidero batea soda (6,55 m)
-        const zSum = 5.38;                                                   // centro resumidero batea soda
+        const zSum = 4.68;                                                   // descarga dentro del resumidero batea soda (Z = 4,70 m)
         const mCS  = M(0xbcc3ca, { metalness: 0.68, roughness: 0.34 });      // acero al carbono pintado aluminio/plata
         const mB   = M(0x3a3e44, { metalness: 0.65, roughness: 0.45 });      // bulones brida 1½"
         const dInfo = OBRA_INFO('Descarga L06 a resumidero (Skid Soda · Acero al carbono)',
