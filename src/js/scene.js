@@ -592,6 +592,43 @@ window.initMaquetaScene = function initMaquetaScene(container) {
 
   /* --- Válvula esférica bridada (tres piezas) con palanca o con base ISO 5211 --- */
   B.ball = function (c, dn, o = {}) {
+    if (dn === 15 && !o.act) {
+      // 16/12 (foto real): válvula esférica ½" 3 piezas roscada 1000 WOG tipo GENEBRE:
+      // cuerpo negro de 3 piezas (extremos hexagonales + 2 bridas cuadradas + 4 bulones pasantes inox con tuercas)
+      // y palanca metálica inox con funda azul GENEBRE de punta redondeada.
+      const L = o.len || 0.060;
+      const vBlk = BODY;
+      const vBlu = M(0x1375cf, { metalness: 0.06, roughness: 0.34 });     // funda azul GENEBRE
+      const hl = L / 2;
+      // 1) Cuerpo 3 piezas negro: extremos hexagonales roscados + 2 bridas cuadradas + cuerpo central
+      c.add(at(hexY(0.028, 0.015, vBlk).rotateZ(Math.PI / 2), -hl + 0.0075, 0, 0));
+      c.add(at(hexY(0.028, 0.015, vBlk).rotateZ(Math.PI / 2),  hl - 0.0075, 0, 0));
+      c.add(at(box(0.008, 0.042, 0.042, vBlk), -0.014, 0, 0));
+      c.add(at(box(0.008, 0.042, 0.042, vBlk),  0.014, 0, 0));
+      c.add(cylX(0.017, 0.022, vBlk));
+      // 2) 4 bulones pasantes inox con cabezas/tuercas hexagonales en las 4 esquinas
+      [[-0.016, -0.016], [-0.016, 0.016], [0.016, -0.016], [0.016, 0.016]].forEach(([by, bz]) => {
+        c.add(at(cylX(0.0032, 0.044, INOX), 0, by, bz));
+        c.add(at(hexY(0.009, 0.005, INOX).rotateZ(Math.PI / 2), -0.021, by, bz));
+        c.add(at(hexY(0.009, 0.005, INOX).rotateZ(Math.PI / 2),  0.021, by, bz));
+      });
+      // 3) Cuello del vástago, tuerca inox y palanca GENEBRE (chapa inox + funda azul redondeada)
+      c.add(at(cylY(0.0085, 0.012, vBlk), 0, 0.021, 0));
+      c.add(at(hexY(0.014, 0.006, INOX), 0, 0.029, 0));
+      c.add(at(cylY(0.005, 0.010, INOX), 0, 0.034, 0));
+      const lv = new THREE.Group();
+      lv.position.set(0, 0.034, 0);
+      if (o.vert) lv.rotation.y = -Math.PI / 2;                           // en tomas verticales: palanca horizontal a lo largo del colector azul (como en foto)
+      lv.add(at(cylY(0.010, 0.005, INOX), 0, 0, 0));                      // ojo de anclaje al vástago
+      lv.add(at(hexY(0.011, 0.005, INOX), 0, 0.004, 0));                  // tuerca de fijación de palanca
+      lv.add(at(box(0.046, 0.004, 0.018, INOX), 0.023, 0, 0));            // tramo metálico inox con traba
+      lv.add(at(box(0.008, 0.010, 0.022, INOX), 0.022, -0.004, 0));       // oreja de bloqueo / tope
+      // Funda vinílica azul GENEBRE con extremo redondeado
+      lv.add(at(box(0.068, 0.009, 0.022, vBlu), 0.074, 0, 0));
+      lv.add(at(cylY(0.011, 0.009, vBlu), 0.108, 0, 0));
+      c.add(lv);
+      return;
+    }
     // o.len: largo entre caras del PCF (corrección 13/12); sin PCF, largo de tabla
     const L = o.len ? (dn >= 25 ? o.len - 0.02 : o.len) : LEN[dn], f = FL[dn];
     if (dn >= 25) { B.flg(c, dn, -L / 2); B.flg(c, dn, L / 2); }
@@ -2487,8 +2524,9 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         const vInfo = info(title + R, tg ? { tag: tg } : {});
         // cuerpo entre caras según PCF (largo real) + bonete del modelo anterior
         if (/^HV-(AS|SC)$/.test(tg)) pipe(sg, E[0], E[1], dn, mat, info(`Tramo de admisión ${PCF_IN[dn]} (lugar original de la válvula de entrada; en obra la válvula quedó más arriba)`));
-        else pipe(sg, E[0], E[1], OD[dn] * 1.05, BODY, null, 'val');
+        else if (!(type === 'ball' && dn === 15)) pipe(sg, E[0], E[1], OD[dn] * 1.05, BODY, null, 'val');
         o.len = ax.length();   // largo entre caras del PCF (corrección 13/12)
+        o.vert = Math.abs(ax.y) > 0.9 * o.len;
         comp(sg, type, mid, ax, dn, vInfo, o);
       } else if (t === 'INSTRUMENT') {
         const mid = E[0].clone().add(E[1]).multiplyScalar(0.5);
