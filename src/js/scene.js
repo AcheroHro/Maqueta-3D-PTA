@@ -1188,48 +1188,63 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     put(g, at(box(W, hWall, TW, WALL), W / 2, yWall, -TW / 2), wi, 'civ');
     put(g, at(box(W, hWall, TW, WALL), W / 2, yWall, LZ + TW / 2), wi, 'civ');
 
-    // Platea nueva con pendiente transversal 1,4 % (X = 0..2,64 m)
+    // Platea nueva con pendiente transversal 1,4 % (X = 0..2,64 m) hacia la canaleta de descarga de 50 mm
     const pInfo = {
       tag: tagPrefix + '-PLATEA',
       t: 'Platea nueva con pendiente única',
       area: name,
-      d: `Espesor 12 → 8 cm (i = 1,4 % s/WA0001) hacia el canal derecho · doble malla Q335 + sep. Fe Ø8`,
+      d: `Espesor 12 → 8 cm (i = 1,4 % s/WA0001) hacia la canaleta de descarga de 50 mm · doble malla Q335 + sep. Fe Ø8`,
       mat: 'Hormigón H-30 + Q335'
     };
-    put(g, sloped(0, 2.54, 0, LZ, baseY, baseY + 0.12, baseY + 0.0815, baseY + 0.12, baseY + 0.0815, CONC), pInfo, 'civ');
-    // Franja de platea sobre rebaje (2,54..2,64)
-    put(g, sloped(2.54, 2.64, 0, LZ, baseY - 0.05, baseY + 0.0815, baseY + 0.08, baseY + 0.0815, baseY + 0.08, CONC), {
-      t: 'Rebaje de base 30 × 5 cm (relleno platea)',
-      area: name,
-      d: 'Transición de platea al borde del canal embebido manteniendo ≥ 80 mm de hormigón'
-    }, 'civ');
+    put(g, sloped(0, 2.50, 0, LZ, baseY, baseY + 0.12, baseY + 0.082, baseY + 0.12, baseY + 0.082, CONC), pInfo, 'civ');
+    // Franja de platea entre X = 2,50..2,64 m (interrumpida en el resumidero Z = 5,25..5,55 m)
+    put(g, sloped(2.50, 2.64, 0, 5.25, baseY - 0.05, baseY + 0.082, baseY + 0.08, baseY + 0.082, baseY + 0.08, CONC), pInfo, 'civ');
+    put(g, sloped(2.50, 2.64, 5.55, LZ, baseY - 0.05, baseY + 0.082, baseY + 0.08, baseY + 0.082, baseY + 0.08, CONC), pInfo, 'civ');
 
-    // Canal embebido 20 cm (X = 2,64..2,84 m) con pendiente 0,5% al sumidero en Z = 5,40 m
+    // Franja de hormigón de 150 mm entre la canaleta (X = 2,69 m) y la cara interior del tapial derecho (X = 2,84 m)
+    const franjaInfo = {
+      t: 'Franja de piso junto al tapial (150 mm)',
+      area: name,
+      d: 'Separación de 150 mm entre la cara interior del tapial derecho y la canaleta de descarga de 50 mm (fotos reales 12/12/2026)',
+      mat: 'Hormigón H-30'
+    };
+    put(g, sloped(2.69, W, 0, LZ, baseY - 0.05, baseY + 0.08, baseY + 0.08, baseY + 0.08, baseY + 0.08, CONC), franjaInfo, 'civ');
+
+    // Canaleta de descarga real: ancho 50 mm (X = 2,64..2,69 m), a 150 mm del tapial derecho, todo el largo (~8 m) con pendiente hacia el resumidero (Z = 5,40 m)
+    const mCanal = M(0x5c6066, { roughness: 0.90, side: THREE.DoubleSide });
+    const mEdge  = M(0x43464b, { roughness: 0.88 });
     const cInfo = {
       tag: tagPrefix + '-CANAL',
-      t: 'Canal embebido 200 mm',
+      t: 'Canaleta de descarga 50 mm',
       area: name,
-      d: 'Pendiente longitudinal 0,5 % hacia sumidero · fondo +6 → +3,4 cm (5,25 m) y +4,8 → +6 cm (2,49 m)'
+      d: 'Canaleta rehundida de 50 mm de ancho ubicada a 150 mm del tapial derecho, a lo largo de toda la batea (~8 m), con pendiente longitudinal hacia el resumidero (fotos reales 12/12/2026)',
+      mat: 'Hormigón rehundido'
     };
-    put(g, sloped(2.64, W, 0, 5.25, baseY - 0.05, baseY + 0.06, baseY + 0.06, baseY + 0.034, baseY + 0.034, CANAL), cInfo, 'civ');
-    put(g, sloped(2.64, W, 5.55, LZ, baseY - 0.05, baseY + 0.048, baseY + 0.048, baseY + 0.06, baseY + 0.06, CANAL), cInfo, 'civ');
+    // Fondo inclinado de la canaleta hacia el resumidero (profundidad 25 mm en extremos → 60 mm en resumidero)
+    put(g, sloped(2.64, 2.69, 0, 5.25, baseY - 0.05, baseY + 0.055, baseY + 0.055, baseY + 0.020, baseY + 0.020, mCanal), cInfo, 'civ');
+    put(g, sloped(2.64, 2.69, 5.55, LZ, baseY - 0.05, baseY + 0.025, baseY + 0.025, baseY + 0.055, baseY + 0.055, mCanal), cInfo, 'civ');
+    // Paredes laterales interiores de la canaleta de 50 mm para resaltar el calado en toda la longitud
+    [2.642, 2.688].forEach(cx => {
+      put(g, at(box(0.004, 0.055, 5.25, mEdge), cx, baseY + 0.052, 2.625), null, 'civ');
+      put(g, at(box(0.004, 0.055, LZ - 5.55, mEdge), cx, baseY + 0.052, 5.55 + (LZ - 5.55) / 2), null, 'civ');
+    });
 
-    // Sumidero en Z = 5,40 m (0,20 × 0,30 × 0,30 m) + Reja con sombras
-    put(g, at(box(0.20, 0.28, 0.30, M(0x1f2226)), 2.74, baseY - 0.14, 5.40), {
+    // Resumidero en Z = 5,40 m conectado a la canaleta de 50 mm (X = 2,50..2,69 m) + rejilla metálica
+    put(g, at(box(0.19, 0.28, 0.30, M(0x1f2226)), 2.595, baseY - 0.135, 5.40), {
       tag: tagPrefix + '-SUM',
-      t: 'Sumidero de batea',
+      t: 'Resumidero de batea',
       area: name,
-      d: 'Ubicado sobre canal derecho a 5,40 m del muro cabecera (5,25 m libres + 0,30 m + 2,49 m)'
+      d: 'Resumidero conectado a la canaleta de descarga de 50 mm (a 5,40 m del muro cabecera)'
     }, 'civ');
 
     const gr = new THREE.Group();
-    for (let i = 0; i < 7; i++) {
-      const bar = at(box(0.006, 0.018, 0.295, GRATE), 2.65 + i * 0.03, baseY + 0.032, 5.40);
+    for (let i = 0; i < 6; i++) {
+      const bar = at(box(0.006, 0.016, 0.295, GRATE), 2.515 + i * 0.032, baseY + 0.072, 5.40);
       bar.castShadow = bar.receiveShadow = true;
       gr.add(bar);
     }
     gr.userData.layer = 'civ';
-    registerTag(gr, { t: 'Reja de sumidero', area: name, d: 'Rejilla metálica desmontable sobre sumidero 200 × 300 mm' }, 'civ');
+    registerTag(gr, { t: 'Reja / tapa de resumidero', area: name, d: 'Rejilla metálica desmontable sobre resumidero en la canaleta de descarga de 50 mm' }, 'civ');
     g.add(gr);
 
     label(g, `${name} (${baseY >= 0 ? '+' : ''}${Math.round(baseY * 1000)})`, new V(W / 2, WALL_TOP + 0.14, LZ - 0.35), 'lbl big', 'lab', 'civ');
