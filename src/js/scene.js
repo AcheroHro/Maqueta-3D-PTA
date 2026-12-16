@@ -3626,7 +3626,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       // Saunders/VALAM, par de bridas PVC CL150, caño y codo 90° PVC SCH 80 descargando directo al resumidero.
       {
         const pRef = wS(3242, 208, -200);
-        const pTee = new V(pRef.x, pRef.y, 5.40);                            // eje L06 alineado exacto con resumidero Z=5,40 m
+        const pTee = new V(pRef.x, pRef.y, 5.515);                           // centrado entre tee L03 (5,386) y tee L12 (5,704), descargando dentro del resumidero
         const xSum = 2.55;                                                   // borde/interior del resumidero batea ácido
         const mPvc = M(0x8c939a, { metalness: 0.04, roughness: 0.44 });      // PVC SCH 80 gris (+GF+)
         const mFl  = M(0x7d848b, { metalness: 0.06, roughness: 0.46 });      // bridas PVC CL150 Van Stone
