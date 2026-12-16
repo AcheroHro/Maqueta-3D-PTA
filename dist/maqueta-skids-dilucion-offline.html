@@ -4311,16 +4311,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       // Puertos inferior (admisión 1¼") y superior (emisión ¾" roscada con tuerca blanca en Soda)
       if (v.soda) {
         p.add(at(cylY(0.026, 0.094, pHead), 0, 0.009, zHead));                      // cuello PVDF blanco inferior hacia brida 1¼" (hasta z=699 mm)
-        // Base hexagonal + tuerca unión PVDF blanca estriada ¾" en tope del cabezal (fotos reales 16/12)
-        p.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.012, 6), pHead), 0, 0.200, zHead));
-        p.add(at(cylY(0.0285, 0.024, pHead), 0, 0.218, zHead));
-        for (let k = 0; k < 16; k++) {
-          const a = k * Math.PI * 2 / 16;
-          const rib = box(0.0024, 0.021, 0.0032, pHead);
-          rib.rotation.y = -a;
-          p.add(at(rib, Math.cos(a) * 0.0288, 0.218, zHead + Math.sin(a) * 0.0288));
-        }
-        p.add(at(cylY(0.023, 0.006, pHead, 0.028), 0, 0.233, zHead));             // hombro biselado superior de la tuerca unión
+        p.add(at(cylY(0.025, 0.030, pHead), 0, 0.214, zHead));                      // tuerca unión blanca ¾" en tope del cabezal (hasta z=966 mm)
       } else {
         p.add(at(cylY(0.028, 0.168, pHead), 0, 0.120, zHead));
       }
@@ -4865,52 +4856,11 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         put(sg, fg, Object.assign({}, base, { t: 'Embudo abierto central de purga/alivio', d: embD, tag: `EMB-${key}`, dn: '6" → ' + PCF_IN[pdn(c.b2)] }), 'val');
       } else if (t.startsWith('REDUCER')) {
         const isSwCoupl = S.isSoda && /CUPLA REDUCCION 1-1\/2" SW x 3\/4" ROSCADA/i.test(c.d);
-        if (isSwCoupl) {
-          // 16/12 (fotos reales SKS-L07): cupla forjada gruesa A105 CL3000 1½" SW × ¾" NPT hembra
-          // Cara inferior plana de acero sin pintar + cuerpo cilíndrico grueso pintado blanco/gris claro +
-          // filete de soldadura socket-weld a 45° hacia el caño de 1½".
-          const pBot = E[0].y <= E[1].y ? E[0] : E[1];
-          const pTop = pBot === E[0] ? E[1] : E[0];
-          const ax = new V().subVectors(pTop, pBot);
-          const L = ax.length();
-          const rBody = 0.0335;                              // OD ≈ 67 mm (cupla forjada 1½" CL3000)
-          const rPipe = OD[40] / 2;                          // OD 48.3 mm (caño 1½")
-          const rThrd = OD[20] / 2 + 0.0022;                 // cuello de entrada roscada ¾" con sellador
-          const mBody = M(0xd6dce2, { metalness: 0.16, roughness: 0.62 });
-          const mWeld = M(0xe4e7ea, { metalness: 0.10, roughness: 0.54 });
-          const mFace = M(0x363b40, { metalness: 0.65, roughness: 0.52 });
-          const mSeal = M(0x8e806e, { metalness: 0.0, roughness: 0.78 });
-          const cg = new THREE.Group();
-          const hBody = L * 0.68;                            // cuerpo cilíndrico principal (~51 mm)
-          const hWeld = L * 0.22;                            // hombro biselado con soldadura SW (~16.5 mm)
-          const hNeck = Math.max(L - hBody - hWeld, 0.004);  // salida 1½" hacia el niple superior
-          // Anillo de sellador / rosca visible justo debajo de la cara inferior plana
-          cg.add(at(cylY(rThrd, 0.008, mSeal, rThrd * 0.90), 0, -0.003, 0));
-          // Cara inferior plana metálica oscura (sin pintar) + pequeño bisel inferior
-          cg.add(at(cylY(rBody - 0.0015, 0.003, mFace), 0, 0.0015, 0));
-          cg.add(at(cylY(rBody, 0.004, mBody, rBody - 0.002), 0, 0.0045, 0));
-          // Cuerpo cilíndrico forjado grueso pintado blanco/gris claro
-          cg.add(at(cylY(rBody, hBody - 0.005, mBody), 0, 0.0065 + (hBody - 0.005) / 2, 0));
-          // Hombro superior soldado SW a 45° + cordón de soldadura perimetral
-          cg.add(at(cylY(rPipe, hWeld, mWeld, rBody), 0, hBody + hWeld / 2, 0));
-          const bead = new THREE.Mesh(new THREE.TorusGeometry((rBody + rPipe) * 0.5, 0.0030, 8, 24), mWeld);
-          bead.rotation.x = Math.PI / 2;
-          cg.add(at(bead, 0, hBody + hWeld * 0.45, 0));
-          // Cuello superior 1½" empalmando con el caño vertical
-          cg.add(at(cylY(rPipe, hNeck, mWeld), 0, hBody + hWeld + hNeck / 2, 0));
-          cg.position.copy(pBot);
-          cg.quaternion.setFromUnitVectors(UP, ax.normalize());
-          cg.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
-          put(sg, cg, info(`Cupla reducción ¾" roscada × 1½" SW ${pre}-${c.l}`, {
-            dn: '1½" SW × ¾" NPT',
-            mat: 'Acero forjado A105 CL3000 · pintada gris claro/blanco (fotos reales 16/12)'
-          }), 'pip');
-        } else {
-          reducer(sg, E[0], E[1], pdn(c.b), pdn(c.b2), mat, info(
-            `Reducción ${PCF_IN[pdn(c.b)]} × ${PCF_IN[pdn(c.b2)]} ${pre}-${c.l}`,
-            { dn: `${PCF_IN[pdn(c.b)]} × ${PCF_IN[pdn(c.b2)]}` }
-          ));
-        }
+        const rMat = isSwCoupl ? M(0x7d848b, { metalness: 0.55, roughness: 0.42 }) : mat;
+        reducer(sg, E[0], E[1], pdn(c.b), pdn(c.b2), rMat, info(
+          isSwCoupl ? `Cupla reducción ¾" roscada × 1½" SW ${pre}-${c.l}` : `Reducción ${PCF_IN[pdn(c.b)]} × ${PCF_IN[pdn(c.b2)]} ${pre}-${c.l}`,
+          { dn: `${PCF_IN[pdn(c.b)]} × ${PCF_IN[pdn(c.b2)]}` }
+        ));
       } else if (t === 'FLANGE' || t === 'FLANGE-BLIND') {
         const d = new V().subVectors(E[1], E[0]); const L = Math.min(Math.max(d.length(), 0.018), 0.06);
         const flMat = S.isSoda && /lado bomba, entrada/i.test(c.d)
