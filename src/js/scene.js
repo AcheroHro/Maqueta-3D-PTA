@@ -1955,7 +1955,8 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     // Flujos P&ID Agua Demi -> Mezcla Diluida y Aire
     pendingFlows.push({ group: s, mode: 'dil', chem: v.soda ? 'soda' : 'acid', color: SVC.dem.c, pts: [pm(8), pm(4372)], speed: 1.15 });
     pendingFlows.push({ group: s, mode: 'dil', chem: v.soda ? 'soda' : 'acid', color: SVC[v.kdil].c, pts: [pm(4372), pm(5915)], speed: 1.25 });
-    pendingFlows.push({ group: s, mode: 'air', chem: v.soda ? 'soda' : 'acid', color: SVC.air.c, pts: [mm(8, AI, P), mm(581, AI, P), mm(581, AH, P), mm(3150, AH, P)], speed: 1.35 });
+    pendingFlows.push({ group: s, mode: 'air', chem: v.soda ? 'soda' : 'acid', color: SVC.air.c, pts: [mm(38, 1200, 90), mm(645, 1200, 90), mm(645, 1200, -100), mm(645, 1320, -100), mm(3160, 1320, -100)], speed: 1.35 });
+    pendingFlows.push({ group: s, mode: 'air', chem: v.soda ? 'soda' : 'acid', color: SVC.air.c, pts: [mm(645, 1320, -100), mm(160, 1320, -100)], speed: 1.35 });
 
     // Rótulo principal de skid
     label(s, v.title, mm(2950, 2650, 0), 'lbl big', 'lab', 'est');
@@ -2041,7 +2042,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
      ======================================================================== */
   scene.updateMatrixWorld(true);
   const PCF_SK = (window.__MAQUETA_DATA__ && window.__MAQUETA_DATA__.PCF_SK) || { A: [], S: [] };
-  const PCF_ATTR = {"A": {"L01-HRL": ["ACIDO DILUIDO 2,5-4% - TRAMO EBONITADO", "AES-CS150-HRL"], "L03": ["DRENAJE CABEZAL (TEE 3\"x1-1/2\")", "AES-CS150-A53"], "L12": ["DRENAJE LINEA INYECCION", "AES-CPVC80"], "L11": ["INYECCION ACIDO A TD-1041 + DRENAJE", "AES-CPVC80"], "L14": ["RAMALES INSTRUMENTOS / VENTEOS 1/2\"", "AES-CS150-HRL"], "L05": ["SUCCION ACIDO SULFURICO 98%", "AES-CPVC80"], "L08": ["COLUMNA BOMBA P-1007B", "AES-CPVC80"], "L06": ["COLECTOR DE VACIADO", "AES-CPVC80"], "L07": ["COLUMNA BOMBA P-1007A", "AES-CPVC80"], "L01": ["AGUA DEMI - CABEZAL HASTA TD-1041", "AES-CS150-A53"], "L10": ["DESCARGAS DE BOMBAS AL EMBUDO DE DRENAJE + EMBUDO", "AES-CPVC80"], "L04": ["DESCARGA BOMBAS / RETORNO ACIDO 98% / ALIMENTACION INYECCION", "AES-CPVC80"], "L13": ["AIRE DE INSTRUMENTOS (RUTEO APROXIMADO)", "AES-THD3000"], "L02": ["BYPASS FV-1040 Y DRENAJE", "AES-CS150-A53"], "L09": ["DRENAJES SUCCION BOMBAS", "AES-CPVC80"]}, "S": {"L03": ["DRENAJE CABEZAL (SODA)", "AES-CS150-A53"], "L12": ["DRENAJE LINEA INYECCION (SODA)", "AES-CS150-A53"], "L11": ["INYECCION SODA A TD-1041 + DRENAJE", "AES-CS150-A53"], "L14": ["RAMALES INSTRUMENTOS / VENTEOS 1/2\" (SODA)", "AES-CS150-A53"], "L05": ["SUCCION SODA CAUSTICA 48%", "AES-CS150-A53"], "L01-B": ["SODA DILUIDA 3,2-4,5% - TRAMO DE SALIDA", "AES-CS150-A53"], "L08": ["COLUMNA BOMBA B (SODA)", "AES-CS150-A53"], "L06": ["COLECTOR DE VACIADO (SODA)", "AES-CS150-A53"], "L07": ["COLUMNA BOMBA A (SODA)", "AES-CS150-A53"], "L01": ["AGUA DEMI - CABEZAL HASTA TD-1041 (SODA)", "AES-CS150-A53"], "L10": ["DESCARGAS DE BOMBAS AL EMBUDO DE DRENAJE + EMBUDO (SODA)", "AES-CS150-A53"], "L04": ["DESCARGA BOMBAS / RETORNO SODA 48% / ALIMENTACION INYECCION", "AES-CS150-A53"], "L13": ["AIRE DE INSTRUMENTOS (SODA, RUTEO APROXIMADO)", "AES-THD3000"], "L02": ["BYPASS FV Y DRENAJE (SODA)", "AES-CS150-A53"], "L09": ["DRENAJES SUCCION BOMBAS (SODA)", "AES-CS150-A53"]}};
+  const PCF_ATTR = {"A": {"L01-HRL": ["ACIDO DILUIDO 2,5-4% - TRAMO EBONITADO", "AES-CS150-HRL"], "L03": ["DRENAJE CABEZAL (TEE 3\"x1-1/2\")", "AES-CS150-A53"], "L12": ["DRENAJE LINEA INYECCION", "AES-CPVC80"], "L11": ["INYECCION ACIDO A TD-1041 + DRENAJE", "AES-CPVC80"], "L14": ["RAMALES INSTRUMENTOS / VENTEOS 1/2\"", "AES-CS150-HRL"], "L05": ["SUCCION ACIDO SULFURICO 98%", "AES-CPVC80"], "L08": ["COLUMNA BOMBA P-1007B", "AES-CPVC80"], "L06": ["COLECTOR DE VACIADO", "AES-CPVC80"], "L07": ["COLUMNA BOMBA P-1007A", "AES-CPVC80"], "L01": ["AGUA DEMI - CABEZAL HASTA TD-1041", "AES-CS150-A53"], "L10": ["DESCARGAS DE BOMBAS AL EMBUDO DE DRENAJE + EMBUDO", "AES-CPVC80"], "L04": ["DESCARGA BOMBAS / RETORNO ACIDO 98% / ALIMENTACION INYECCION", "AES-CPVC80"], "L13": ["AIRE DE INSTRUMENTOS S/AE-63-PP-000884 R0A", "AES-THD3000"], "L02": ["BYPASS FV-1040 Y DRENAJE", "AES-CS150-A53"], "L09": ["DRENAJES SUCCION BOMBAS", "AES-CPVC80"]}, "S": {"L03": ["DRENAJE CABEZAL (SODA)", "AES-CS150-A53"], "L12": ["DRENAJE LINEA INYECCION (SODA)", "AES-CS150-A53"], "L11": ["INYECCION SODA A TD-1041 + DRENAJE", "AES-CS150-A53"], "L14": ["RAMALES INSTRUMENTOS / VENTEOS 1/2\" (SODA)", "AES-CS150-A53"], "L05": ["SUCCION SODA CAUSTICA 48%", "AES-CS150-A53"], "L01-B": ["SODA DILUIDA 3,2-4,5% - TRAMO DE SALIDA", "AES-CS150-A53"], "L08": ["COLUMNA BOMBA B (SODA)", "AES-CS150-A53"], "L06": ["COLECTOR DE VACIADO (SODA)", "AES-CS150-A53"], "L07": ["COLUMNA BOMBA A (SODA)", "AES-CS150-A53"], "L01": ["AGUA DEMI - CABEZAL HASTA TD-1041 (SODA)", "AES-CS150-A53"], "L10": ["DESCARGAS DE BOMBAS AL EMBUDO DE DRENAJE + EMBUDO (SODA)", "AES-CS150-A53"], "L04": ["DESCARGA BOMBAS / RETORNO SODA 48% / ALIMENTACION INYECCION", "AES-CS150-A53"], "L13": ["AIRE DE INSTRUMENTOS S/AE-63-PP-000884 R0A (SODA)", "AES-THD3000"], "L02": ["BYPASS FV Y DRENAJE (SODA)", "AES-CS150-A53"], "L09": ["DRENAJES SUCCION BOMBAS (SODA)", "AES-CS150-A53"]}};
 
   /* ========================================================================
      5a. SKIDS RECONSTRUIDOS DESDE LOS PCF DE PLANT 3D (SKA-L01..L14 / SKS-L01..L14)
@@ -2246,6 +2247,14 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         const m = new THREE.Mesh(new THREE.CylinderGeometry(OD[dn] * 0.64, OD[dn] * 0.64, L, 20), STEEL);
         m.position.copy(E[0]).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(UP, d.normalize());
         put(sg, m, info(`Cupla ${PCF_IN[dn]} ${pre}-${c.l}${R}`), 'pip');
+      } else if (t === 'UNION') {
+        const d = new V().subVectors(E[1], E[0]); const L = Math.max(d.length(), 0.024);
+        const ug = new THREE.Group();
+        ug.position.copy(E[0]).addScaledVector(d, 0.5); ug.quaternion.setFromUnitVectors(UP, d.normalize());
+        ug.add(new THREE.Mesh(new THREE.CylinderGeometry(OD[dn] * 0.72, OD[dn] * 0.72, L, 16), STEEL));
+        ug.add(new THREE.Mesh(new THREE.CylinderGeometry(OD[dn] * 1.02, OD[dn] * 1.02, L * 0.55, 6), STEEL));
+        ug.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+        put(sg, ug, info(`Unión doble ${PCF_IN[dn]} ${pre}-${c.l}${R}`), 'pip');
       } else if (t.startsWith('REDUCER') && /^EMBUDO/.test(c.d) && /boca abierta/i.test(c.d)) {
         // 13/12 (dato del usuario): el embudo abierto va conectado a la cañería de descarga L10. Se dibuja con la geometría
         // del PCF (boca 6" abierta arriba, cono y reducción a la bajada L10), sobre el mismo eje que la bajada.
@@ -2276,9 +2285,9 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         const m = new THREE.Mesh(new THREE.CylinderGeometry(FL[dn] / 2, FL[dn] / 2, L, 24), flMat);
         m.position.copy(E[0]).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(UP, d.normalize());
         put(sg, m, info(`${t === 'FLANGE' ? 'Brida' : 'Brida ciega'} ${PCF_IN[dn]} ${pre}-${c.l}`), 'pip');
-      } else if (t === 'CAP') {
+      } else if (t === 'CAP' || t === 'PLUG') {
         const d = new V().subVectors(E[1], E[0]); const L = Math.max(d.length(), 0.012);
-        const m = new THREE.Mesh(new THREE.CylinderGeometry(OD[dn] * 0.62, OD[dn] * 0.62, L, 16), STEEL);
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(OD[dn] * 0.62, OD[dn] * 0.62, L, t === 'PLUG' ? 6 : 16), STEEL);
         m.position.copy(E[0]).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(UP, d.normalize());
         put(sg, m, info(`Tapón ${PCF_IN[dn]} ${pre}-${c.l}${R}`), 'val');
       } else if (t === 'VALVE') {
@@ -3304,8 +3313,8 @@ window.initMaquetaScene = function initMaquetaScene(container) {
   // y se conecta a la unión doble antes de la válvula esférica ½" (L13) de cada skid.
   if (OBRA_SPOOLS.alimentacion_aire) {
     const uxAir = new V(1, 0, 0), uzAir = new V(0, 1, 0), uyAir = new V(0, 0, -1);
-    const wA = SETS[0].sg.localToWorld(mm(26, 1200, -100));   // entrada válvula ½" L13 Skid Ácido
-    const wS = SETS[1].sg.localToWorld(mm(27, 1200, -100));   // entrada válvula ½" L13 Skid Soda
+    const wA = SETS[0].sg.localToWorld(mm(37.7, 1200, 90));   // entrada unión doble ½" L13 Skid Ácido (PCF L13)
+    const wS = SETS[1].sg.localToWorld(mm(37.7, 1200, 90));   // entrada unión doble ½" L13 Skid Soda (PCF L13)
     const OAir = wA.clone()
       .addScaledVector(uxAir, 3.827244)
       .addScaledVector(uyAir, -1.515748)
@@ -3345,19 +3354,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       'Común (Ácido + Soda)', { tag: 'OBRA-AIRE-COM', svc: SVC.air.n, dn: '¾" → ½"', mat: 'ASTM A53 sin costura · accesorios SW 3000 (AES-CS150-A53)' });
     placeSpool(obraG, adjKey, OAir, uxAir, uzAir, mAirObra, airInfo, 'obra');
 
-    // Uniones dobles ½" antes de la válvula esférica ½" de cada skid (cerrando exacto sobre L13 en ambos skids)
-    const mUnion = M(0x9aa2a8, { metalness: 0.78, roughness: 0.30 });
-    [[wA, 'Ácido'], [wS, 'Soda']].forEach(([pt, nm]) => {
-      const ug = new THREE.Group();
-      ug.position.copy(pt);
-      const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.024, 6), mUnion);
-      nut.rotation.x = Math.PI / 2;
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.044, 16), mUnion);
-      col.rotation.x = Math.PI / 2;
-      ug.add(col, nut);
-      ug.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.layer = 'obra'; } });
-      put(obraG, ug, OBRA_INFO(`Unión doble ½" entrada aire (${nm})`, `Unión doble ½" antes de la válvula esférica de ½" del skid de ${nm} (dato del usuario 15/12/2026).`, nm === 'Soda' ? 'Batea 2 · Soda' : 'Batea 1 · Ácido', { tag: `OBRA-UD-AI-${nm[0]}`, svc: SVC.air.n, dn: '½"' }), 'obra');
-    });
+    // Las uniones dobles ½" de entrada (pos.57) vienen modeladas directamente en el PCF L13 de cada skid.
 
     const pValv = pAir(-2275.748, 281.498, 4182);
     const pTee = pAir(-2275.748, 150, 3597.648);
