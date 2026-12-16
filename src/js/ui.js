@@ -66,18 +66,19 @@
   });
 
   function updateGhostMaterials() {
+    const isGhost = ghost || !!(simApi && simApi.isActive());
     ghostMats.forEach(m => {
-      m.transparent = ghost;
-      m.opacity = ghost ? 0.25 : 1.0;
-      m.depthWrite = !ghost;
+      m.transparent = isGhost;
+      m.opacity = isGhost ? 0.24 : 1.0;
+      m.depthWrite = !isGhost;
       m.needsUpdate = true;
     });
     // Si un tanque está actualmente seleccionado, reflejar ghost en su material clonado también
     selMats.forEach(([mesh, orig]) => {
       if (ghostMats.includes(orig)) {
-        mesh.material.transparent = ghost;
-        mesh.material.opacity = ghost ? 0.28 : 1.0;
-        mesh.material.depthWrite = !ghost;
+        mesh.material.transparent = isGhost;
+        mesh.material.opacity = isGhost ? 0.28 : 1.0;
+        mesh.material.depthWrite = !isGhost;
         mesh.material.needsUpdate = true;
       }
     });
@@ -212,20 +213,41 @@
     }
     const st = simApi.summary();
     flowSimBar.style.display = 'flex';
+    const alertHtml = st.allEmpty
+      ? `<div class="flow-sim-alert"><span>Tanques vacíos · Simulación detenida</span></div>`
+      : (st.anyEmpty
+        ? `<div class="flow-sim-alert"><span>${st.tanks.filter(t => t.empty).map(t => t.tag).join(' y ')} vacío</span><span>Rellená para continuar</span></div>`
+        : '');
+    const tanksHtml = (st.tanks || []).map(t => {
+      const hex = '#' + t.color.toString(16).padStart(6, '0');
+      return `
+        <div class="flow-tk${t.empty ? ' empty' : ''}" title="${t.tag} · ${t.name}: ${t.pct}%">
+          <div class="flow-tk-top">
+            <span>${t.tag} ${t.chem === 'acid' ? 'Ácido' : 'Soda'}</span>
+            <span>${t.empty ? 'VACÍO' : t.pct + '%'}</span>
+          </div>
+          <div class="flow-tk-bar"><div class="flow-tk-fill" style="width:${t.pct}%;background:${hex}"></div></div>
+        </div>`;
+    }).join('');
     flowSimBar.innerHTML = `
       <div class="flow-sim-h">
-        <span>Bombas dosificadoras</span>
+        <span>Nivel tanques · Bombas</span>
         <span>${st.closedValves ? `${st.closedValves} válv. cerrada${st.closedValves > 1 ? 's' : ''}` : 'Todas abiertas'}</span>
       </div>
+      <div class="flow-sim-tanks">${tanksHtml}</div>
+      ${alertHtml}
       <div class="flow-sim-pumps">
         ${st.pumps.map(p => `
-          <button type="button" data-sim-pump="${p.tag}" class="${p.running ? 'p-on' : 'p-off'}" title="${p.running ? 'Apagar bomba' : 'Encender bomba'} ${p.tag}">
-            <span>${p.tag}</span><span>${p.running ? 'ON' : 'OFF'}</span>
+          <button type="button" data-sim-pump="${p.tag}" class="${p.running ? 'p-on' : 'p-off'}" title="${p.tankEmpty ? 'Tanque vacío: rellená antes de encender ' + p.tag : (p.running ? 'Apagar bomba' : 'Encender bomba') + ' ' + p.tag}">
+            <span>${p.tag}</span><span>${p.running ? 'ON' : (p.tankEmpty ? 'VACÍO' : 'OFF')}</span>
           </button>`).join('')}
       </div>
       <div class="flow-sim-foot">
-        <span>Tocá una válvula o bomba en 3D</span>
-        <button type="button" id="simResetBtn" title="Abrir todas las válvulas y restaurar bombas A">Reset</button>
+        <span>Tocá válvula o bomba</span>
+        <div class="flow-sim-btns">
+          <button type="button" id="simRefillBtn" class="${st.anyEmpty ? 'refill-hot' : ''}" title="Rellenar ambos tanques al 100%">Rellenar</button>
+          <button type="button" id="simResetBtn" title="Rellenar tanques, abrir válvulas y restaurar bombas A">Reset</button>
+        </div>
       </div>`;
   }
 
@@ -234,6 +256,10 @@
       const pBtn = e.target.closest('button[data-sim-pump]');
       if (pBtn) {
         simApi.togglePump(pBtn.dataset.simPump);
+        return;
+      }
+      if (e.target.closest('#simRefillBtn')) {
+        simApi.refillTanks('all');
         return;
       }
       if (e.target.closest('#simResetBtn')) {
@@ -247,6 +273,12 @@
         if (onSelectHook) onSelectHook(selTop.obj, selTop.inf, selTop.pt);
       }
     });
+    if (simApi.onModeChange) {
+      simApi.onModeChange(() => {
+        updateGhostMaterials();
+        applyVis();
+      });
+    }
   }
 
   flowChips.addEventListener('click', e => {

@@ -1546,6 +1546,8 @@ window.initMaquetaScene = function initMaquetaScene(container) {
   // Convención angular: 0° = -X (guía alta), 90° = -Z (cabecera), 180° = +X (canal), 270° = +Z (skid)
   const tdir = th => new V(Math.sin(th * Math.PI / 180), 0, -Math.cos(th * Math.PI / 180)).applyAxisAngle(UP, Math.PI / 2);
 
+  const SIM_TANKS = {}; // 'acid' | 'soda' -> { tag, name, chem, level, maxH, group, body, surface, empty, draining, color }
+
   function buildTank(g, tagCode, name, isSoda, areaName) {
     const t = new THREE.Group();
     t.userData.layer = 'tk';
@@ -1555,6 +1557,35 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     const shellM = WHITE.clone();
     shellM.side = THREE.DoubleSide;
     ghostMats.push(shellM);
+
+    // Volumen interno de líquido para simulación P&ID (arranca al 100%, visible al activar flujos)
+    const chemKey = isSoda ? 'soda' : 'acid';
+    const liqCol = isSoda ? SVC.s48.c : SVC.a98.c;
+    const liqR = R - 0.016;
+    const liqMaxH = 1.500; // nivel máximo útil hasta rebalse (+1500 mm)
+    const liqGroup = new THREE.Group();
+    liqGroup.visible = false;
+    liqGroup.userData.noRay = true;
+    const liqBodyMat = new THREE.MeshStandardMaterial({
+      color: liqCol, emissive: liqCol, emissiveIntensity: 0.28,
+      transparent: true, opacity: 0.78, roughness: 0.22, metalness: 0.05, depthWrite: false
+    });
+    const liqSurfMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(liqCol).lerp(new THREE.Color(0xffffff), 0.32),
+      transparent: true, opacity: 0.90, side: THREE.DoubleSide, depthWrite: false
+    });
+    const liqBody = new THREE.Mesh(new THREE.CylinderGeometry(liqR, liqR, 1.0, 48), liqBodyMat);
+    liqBody.renderOrder = 3;
+    const liqSurf = new THREE.Mesh(new THREE.CircleGeometry(liqR, 48), liqSurfMat);
+    liqSurf.rotation.x = -Math.PI / 2;
+    liqSurf.renderOrder = 4;
+    liqGroup.add(liqBody, liqSurf);
+    t.add(liqGroup);
+    SIM_TANKS[chemKey] = {
+      tag: tagCode, name: isSoda ? 'Soda 48%' : 'Ácido 98%', chem: chemKey,
+      level: 1.0, maxH: liqMaxH, group: liqGroup, body: liqBody, surface: liqSurf,
+      empty: false, draining: false, color: liqCol
+    };
 
     const ti = {
       tag: tagCode,
@@ -2276,7 +2307,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       pts: [mm(xT1, MN, I), mm(xT1, 1807, I), mm(xT2, 1807, I), mm(xT2, MN, I)], speed: 1.15
     });
     pendingFlows.push({ id: `dem_post_${chSk}`, parentAny: [`dem_reg_${chSk}`, `dem_byp_${chSk}`], group: s, mode: 'dil', chem: chSk, color: SVC.dem.c, pts: [pm(xT2), pm(4372)], speed: 1.15 });
-    pendingFlows.push({ id: `dil_out_${chSk}`, parentId: `dem_post_${chSk}`, group: s, mode: 'dil', chem: chSk, color: SVC[v.kdil].c, pts: [pm(4372), pm(5915)], speed: 1.25 });
+    pendingFlows.push({ id: `dil_out_${chSk}`, parentAny: [`dem_post_${chSk}`, `pump_${v.pa}_dil`, `pump_${v.pb}_dil`], mixChem: chSk, group: s, mode: 'dil', chem: chSk, color: SVC[v.kdil].c, pts: [pm(4372), pm(5915)], speed: 1.25 });
     pendingFlows.push({ id: `air_skid_${chSk}`, parentId: `air_feed_${chSk}`, group: s, mode: 'air', chem: chSk, color: SVC.air.c, pts: [mm(38, 1200, 90), mm(645, 1200, 90), mm(645, 1200, -100), mm(645, 1320, -100), mm(3160, 1320, -100)], speed: 1.35 });
     pendingFlows.push({ id: `air_skid_${chSk}_L`, parentId: `air_skid_${chSk}`, group: s, mode: 'air', chem: chSk, color: SVC.air.c, pts: [mm(645, 1320, -100), mm(160, 1320, -100)], speed: 1.35 });
 
@@ -2824,6 +2855,10 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       e.mat.metalness = k.m;
       e.mat.roughness = k.r;
       e.mat.needsUpdate = true;
+      if (e.mat.__flowGhost) {
+        e.mat.__flowGhost.color.setHex(k.c);
+        e.mat.__flowGhost.needsUpdate = true;
+      }
     });
   }
 
@@ -4418,17 +4453,44 @@ window.initMaquetaScene = function initMaquetaScene(container) {
           const hit = nearestOnNet(net, mid, 0.25);
           if (hit && hit.s && hit.s.r) pipeR = hit.s.r;
         }
-        const arrowR = Math.max(0.038, pipeR + 0.018);
-        segs.push({ a: worldPts[i], b: worldPts[i + 1], len, start: totalLen, arrowR });
+        const arrowR = Math.max(0.028, pipeR * 1.15);
+        segs.push({ a: worldPts[i], b: worldPts[i + 1], len, start: totalLen, pipeR, arrowR });
         totalLen += len;
       }
     }
     if (totalLen < 0.05) return;
 
+    const isAir = pf.mode === 'air';
     const fMat = new THREE.MeshBasicMaterial({ color: pf.color });
-    // Guía continua sutil sobre el eje para seguir el circuito incluso al cruzar válvulas/bridas
+    // Núcleo volumétrico de líquido dentro de la cañería translúcida
+    const liqMat = new THREE.MeshStandardMaterial({
+      color: pf.color, emissive: pf.color, emissiveIntensity: isAir ? 0.30 : 0.42,
+      roughness: 0.22, metalness: 0.05, transparent: true,
+      opacity: isAir ? 0.38 : 0.88, depthWrite: false
+    });
+    const liqGroup = new THREE.Group();
+    const segDir = new V();
+    for (let i = 0; i < segs.length; i++) {
+      const sg = segs[i];
+      const rLiq = Math.max(0.006, sg.pipeR * 0.72);
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(rLiq, rLiq, sg.len, 12), liqMat);
+      cyl.position.lerpVectors(sg.a, sg.b, 0.5);
+      segDir.subVectors(sg.b, sg.a).normalize();
+      cyl.quaternion.setFromUnitVectors(UP, segDir);
+      cyl.renderOrder = 6;
+      liqGroup.add(cyl);
+      if (i > 0) {
+        const jnt = new THREE.Mesh(new THREE.SphereGeometry(rLiq, 10, 8), liqMat);
+        jnt.position.copy(sg.a);
+        jnt.renderOrder = 6;
+        liqGroup.add(jnt);
+      }
+    }
+    flowGroup.add(liqGroup);
+
+    // Guía continua sutil sobre el eje (visible tenue cuando está bloqueado/vacío)
     const guideGeo = new THREE.BufferGeometry().setFromPoints(worldPts);
-    const guideMat = new THREE.LineBasicMaterial({ color: pf.color, transparent: true, opacity: 0.55, depthTest: false });
+    const guideMat = new THREE.LineBasicMaterial({ color: pf.color, transparent: true, opacity: 0.16, depthTest: false });
     const guide = new THREE.Line(guideGeo, guideMat);
     guide.renderOrder = 11;
     flowGroup.add(guide);
@@ -4443,16 +4505,17 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     activeFlows.push({
       id: pf.id || null, parentId: pf.parentId || null, parentAny: pf.parentAny || null,
       pumpTag: pf.pumpTag || null, requiresAnyPump: pf.requiresAnyPump || null,
-      mode: pf.mode, chem: pf.chem, color: pf.color,
-      segs, totalLen, speed: pf.speed, beads, guide,
+      mixChem: pf.mixChem || null,
+      mode: pf.mode, chem: pf.chem, color: pf.color, activeColor: pf.color,
+      segs, totalLen, speed: pf.speed, beads, guide, fMat, liqGroup, liqMat,
       valves: [], flowing: true
     });
   });
 
-  /* ---------- Simulador interactivo P&ID: Válvulas (Abrir/Cerrar) + Bombas (Encender/Apagar) ---------- */
-  flowGroup.userData.noRay = true; // las flechas y guías de flujo nunca bloquean el clic sobre válvulas o caños
+  /* ---------- Simulador interactivo P&ID: Líquido en cañerías + Tanques + Válvulas + Bombas ---------- */
+  flowGroup.userData.noRay = true; // el líquido, flechas y guías de flujo nunca bloquean el clic sobre válvulas o caños
   const SIM_VALVES = new Map(); // id -> { id, tag, name, area, obj, pos, open, beacon, mat }
-  const SIM_PUMPS  = new Map(); // tag -> { id, tag, name, area, chem, obj, pos, running, beacon, mat }
+  const SIM_PUMPS  = new Map(); // tag -> { id, tag, name, area, chem, obj, pos, running, stoppedByEmpty, beacon, mat }
   const simBeaconGroup = new THREE.Group();
   simBeaconGroup.visible = false;
   scene.add(simBeaconGroup);
@@ -4508,7 +4571,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       const rec = {
         id: pTag, tag: pTag, name: title, area: inf.area || '',
         chem: /1057/.test(pTag) ? 'soda' : 'acid',
-        obj: o, pos: center, running, beacon: b.group, mat: b.mat
+        obj: o, pos: center, running, stoppedByEmpty: false, beacon: b.group, mat: b.mat
       };
       b.group.userData.simBeaconOf = rec;
       b.group.traverse(m => { m.userData.simBeaconOf = rec; });
@@ -4544,6 +4607,75 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     o.traverse(m => { if (m.isMesh) m.userData.simValveId = vid; });
   });
 
+  // Recolectar mallas de cañerías (pip + obra) para volverlas apenas translúcidas al activar flujos P&ID
+  const flowPipeMeshes = [];
+  (function collectFlowPipes() {
+    scene.traverse(m => {
+      if (!m.isMesh || m.isInstancedMesh || !m.geometry) return;
+      const gt = m.geometry.type;
+      if (gt !== 'CylinderGeometry' && gt !== 'TorusGeometry' && gt !== 'SphereGeometry') return;
+      let p = m, layer = null, skip = false;
+      while (p) {
+        if (p === flowGroup || p === simBeaconGroup) { skip = true; break; }
+        if (p.userData) {
+          if (p.userData.noRay || p.userData.simValveId || p.userData.simPumpId) { skip = true; break; }
+          if (p.userData.layer && !layer) layer = p.userData.layer;
+        }
+        p = p.parent;
+      }
+      if (skip || (layer !== 'pip' && layer !== 'obra')) return;
+      // Excluir discos de brida (altura muy corta respecto al radio) para que las bridas se mantengan definidas
+      if (gt === 'CylinderGeometry') {
+        const pr = m.geometry.parameters;
+        if (pr && pr.height < pr.radiusTop * 0.9 && pr.radiusTop > 0.042) return;
+      }
+      flowPipeMeshes.push(m);
+    });
+  })();
+
+  function getFlowGhostMat(orig) {
+    if (!orig) return orig;
+    if (!orig.__flowGhost) {
+      const g = orig.clone();
+      g.transparent = true;
+      g.opacity = 0.34;
+      g.depthWrite = false;
+      if (g.roughness !== undefined) g.roughness = 0.28;
+      if (g.metalness !== undefined) g.metalness = 0.14;
+      g.needsUpdate = true;
+      orig.__flowGhost = g;
+    }
+    return orig.__flowGhost;
+  }
+
+  let pipesTranslucent = false;
+  function setPipeFlowTranslucency(on) {
+    if (pipesTranslucent === on) return;
+    pipesTranslucent = on;
+    for (let i = 0; i < flowPipeMeshes.length; i++) {
+      const m = flowPipeMeshes[i];
+      if (on) {
+        if (!m.userData.__origFlowMat) m.userData.__origFlowMat = m.material;
+        m.material = getFlowGhostMat(m.userData.__origFlowMat);
+      } else if (m.userData.__origFlowMat) {
+        m.material = m.userData.__origFlowMat;
+      }
+    }
+  }
+
+  function updateTankLiquidMesh(tk) {
+    if (!tk) return;
+    const lv = Math.max(0, Math.min(1, tk.level));
+    const h = Math.max(0.002, lv * tk.maxH);
+    tk.body.scale.set(1, h, 1);
+    tk.body.position.y = 0.01 + h / 2;
+    tk.surface.position.y = 0.01 + h;
+    const vis = lv > 0.002;
+    tk.body.visible = vis;
+    tk.surface.visible = vis;
+  }
+  ['acid', 'soda'].forEach(k => updateTankLiquidMesh(SIM_TANKS[k]));
+
   // Vincular geométricamente cada válvula a los tramos de flujo P&ID que pasan por ella (radio ≤ 160 mm)
   const flowById = new Map();
   activeFlows.forEach(f => {
@@ -4560,7 +4692,21 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     f.valves = matched;
   });
 
+  function tankHasLiquid(ch) {
+    const tk = SIM_TANKS[ch];
+    return !tk || tk.level > 0.002;
+  }
+
+  function flowNeedsTank(f) {
+    if (!f.chem) return false;
+    if (f.pumpTag) return true;
+    if (f.id && (f.id.startsWith('suc_') || f.id.startsWith('ret_') || f.id.startsWith('vac_sump_'))) return true;
+    if (f.mode === 'vac') return true;
+    return false;
+  }
+
   let simOnChange = null;
+  let simOnModeChange = null;
   function evalSimFlows() {
     // 1) Actualizar balizas 3D de válvulas y bombas
     SIM_VALVES.forEach(v => {
@@ -4577,6 +4723,9 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     for (let pass = 0; pass < 5; pass++) {
       activeFlows.forEach(f => {
         let ok = f.valves.every(v => v.open);
+        if (ok && flowNeedsTank(f) && !tankHasLiquid(f.chem)) {
+          ok = false;
+        }
         if (ok && f.pumpTag) {
           const p = SIM_PUMPS.get(f.pumpTag);
           ok = !!(p && p.running);
@@ -4587,10 +4736,10 @@ window.initMaquetaScene = function initMaquetaScene(container) {
             // El retorno al tanque circula sólo si alguna bomba de ese skid tiene su tramo de retorno activo
             ok = activeFlows.some(pf => pf.chem === ch && pf.mode === 'ret' && pf.pumpTag && pf.flowing);
           } else {
-            // La succión desde el tanque circula si alguna bomba de ese skid está encendida
+            // La succión desde el tanque circula si alguna bomba de ese skid está encendida y hay líquido en el tanque
             let anyRun = false;
             SIM_PUMPS.forEach(p => { if (p.chem === ch && p.running) anyRun = true; });
-            ok = anyRun;
+            ok = anyRun && tankHasLiquid(ch);
           }
         }
         if (ok && f.parentId) {
@@ -4607,14 +4756,40 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       });
     }
 
-    // 3) Aplicar visibilidad y estilo visual (activo = flechas animadas; bloqueado/apagado = línea tenue sin flechas)
+    // 3) Calcular color real del líquido según lo que realmente circula en cada zona y actualizar mallas
+    const tmpCol = new THREE.Color();
+    const whiteCol = new THREE.Color(0xffffff);
     activeFlows.forEach(f => {
       const modeMatch = flowMode === 'all' || flowMode === f.mode;
+      let col = f.color;
+      if (f.mixChem || f.id === 'soda_out_main' || (f.id && f.id.startsWith('soda_out_br_'))) {
+        const ch = f.mixChem || f.chem;
+        const hasWater = !!(flowById.get('dem_post_' + ch) && flowById.get('dem_post_' + ch).flowing);
+        const hasChem = activeFlows.some(pf => pf.chem === ch && pf.mode === 'dil' && pf.pumpTag && pf.flowing);
+        if (hasWater && hasChem) col = ch === 'soda' ? SVC.sdil.c : SVC.adil.c;
+        else if (hasWater) col = SVC.dem.c;
+        else if (hasChem) col = ch === 'soda' ? SVC.s48.c : SVC.a98.c;
+      } else if (f.mode === 'vac' && f.chem) {
+        col = f.chem === 'soda' ? SVC.s48.c : SVC.a98.c;
+      }
+      f.activeColor = col;
+
+      if (f.liqGroup) {
+        f.liqGroup.visible = modeMatch && f.flowing;
+        if (f.liqGroup.visible) {
+          f.liqMat.color.setHex(col);
+          f.liqMat.emissive.setHex(col);
+        }
+      }
+      if (f.fMat) {
+        tmpCol.setHex(col).lerp(whiteCol, 0.26);
+        f.fMat.color.copy(tmpCol);
+      }
       if (f.guide) {
-        f.guide.visible = modeMatch;
-        if (modeMatch) {
-          f.guide.material.color.setHex(f.flowing ? f.color : 0x94a3b8);
-          f.guide.material.opacity = f.flowing ? 0.55 : 0.18;
+        f.guide.visible = modeMatch && !f.flowing;
+        if (f.guide.visible) {
+          f.guide.material.color.setHex(0x94a3b8);
+          f.guide.material.opacity = 0.16;
         }
       }
       f.beads.forEach(b => { b.mesh.visible = modeMatch && f.flowing; });
@@ -4625,12 +4800,34 @@ window.initMaquetaScene = function initMaquetaScene(container) {
 
   let flowMode = 'off'; // 'off' | 'all' | 'dil' | 'ret' | 'vac' | 'air'
   function setFlowMode(mode) {
+    const wasOff = flowMode === 'off';
     flowMode = mode;
-    window.__flowsOn = mode !== 'off';   // render bajo demanda: con flujos encendidos se dibuja siempre
-    flowGroup.visible = mode !== 'off';
-    simBeaconGroup.visible = mode !== 'off';
+    const active = mode !== 'off';
+    window.__flowsOn = active;   // render bajo demanda: con flujos encendidos se dibuja siempre
+    flowGroup.visible = active;
+    simBeaconGroup.visible = active;
+    setPipeFlowTranslucency(active);
+
+    // Al activar el modo P&ID desde apagado, arrancar con ambos tanques llenos (100%) y visibles
+    if (active && wasOff) {
+      ['acid', 'soda'].forEach(k => {
+        const tk = SIM_TANKS[k];
+        if (!tk) return;
+        tk.level = 1.0;
+        tk.empty = false;
+        tk.draining = false;
+        updateTankLiquidMesh(tk);
+      });
+      SIM_PUMPS.forEach(p => {
+        if (p.stoppedByEmpty) { p.running = true; p.stoppedByEmpty = false; }
+      });
+    }
+    ['acid', 'soda'].forEach(k => {
+      if (SIM_TANKS[k]) SIM_TANKS[k].group.visible = active;
+    });
+    if (simOnModeChange) simOnModeChange(active);
     evalSimFlows();
-    if (mode !== 'off') updateFlows(0);
+    if (active) updateFlows(0);
     if (window.__requestRender) window.__requestRender(3);
   }
 
@@ -4648,25 +4845,68 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     togglePump(tag) {
       const p = SIM_PUMPS.get(tag);
       if (!p) return null;
+      // Si el tanque de este skid está vacío, no permite encender la bomba en seco
+      if (!p.running && !tankHasLiquid(p.chem)) return p;
       p.running = !p.running;
+      p.stoppedByEmpty = false;
       evalSimFlows();
       return p;
     },
+    refillTanks(which = 'all') {
+      const keys = which === 'all' ? ['acid', 'soda'] : [which];
+      keys.forEach(k => {
+        const tk = SIM_TANKS[k];
+        if (!tk) return;
+        tk.level = 1.0;
+        tk.empty = false;
+        updateTankLiquidMesh(tk);
+        SIM_PUMPS.forEach(p => {
+          if (p.chem === k && p.stoppedByEmpty) {
+            p.running = true;
+            p.stoppedByEmpty = false;
+          }
+        });
+      });
+      evalSimFlows();
+    },
     reset() {
       SIM_VALVES.forEach(v => { v.open = true; });
-      SIM_PUMPS.forEach(p => { p.running = /A$/.test(p.tag); });
+      SIM_PUMPS.forEach(p => { p.running = /A$/.test(p.tag); p.stoppedByEmpty = false; });
+      ['acid', 'soda'].forEach(k => {
+        const tk = SIM_TANKS[k];
+        if (!tk) return;
+        tk.level = 1.0;
+        tk.empty = false;
+        tk.draining = false;
+        updateTankLiquidMesh(tk);
+      });
       evalSimFlows();
     },
     summary() {
       let closedValves = 0;
       SIM_VALVES.forEach(v => { if (!v.open) closedValves++; });
-      const pumps = Array.from(SIM_PUMPS.values()).map(p => ({ tag: p.tag, chem: p.chem, running: p.running }));
-      return { pumps, closedValves, totalValves: SIM_VALVES.size };
+      const pumps = Array.from(SIM_PUMPS.values()).map(p => ({
+        tag: p.tag, chem: p.chem, running: p.running,
+        tankEmpty: !tankHasLiquid(p.chem)
+      }));
+      const tanks = ['acid', 'soda'].map(k => {
+        const tk = SIM_TANKS[k];
+        return tk ? {
+          chem: k, tag: tk.tag, name: tk.name,
+          level: tk.level, pct: Math.round(tk.level * 100),
+          empty: tk.empty, draining: tk.draining, color: tk.color
+        } : null;
+      }).filter(Boolean);
+      const anyEmpty = tanks.some(t => t.empty);
+      const allEmpty = tanks.length > 0 && tanks.every(t => t.empty);
+      return { pumps, tanks, anyEmpty, allEmpty, closedValves, totalValves: SIM_VALVES.size };
     },
-    onChange(fn) { simOnChange = fn; }
+    onChange(fn) { simOnChange = fn; },
+    onModeChange(fn) { simOnModeChange = fn; }
   };
 
   let flowPhase = 0;
+  let simHudAccum = 0;
   function updateFlows(dt) {
     if (flowMode === 'off') return;
     flowPhase += dt;
@@ -4678,6 +4918,64 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     SIM_VALVES.forEach(v => {
       if (v.beacon.userData.halo) v.beacon.userData.halo.quaternion.copy(perspCam.quaternion);
     });
+
+    // Consumo real de líquido en los tanques TK-01 (Ácido) y TK-02 (Soda)
+    let tankEmptied = false;
+    let anyDraining = false;
+    const stepDt = Math.min(Math.max(dt, 0), 0.1);
+    ['acid', 'soda'].forEach(ch => {
+      const tk = SIM_TANKS[ch];
+      if (!tk) return;
+      let rate = 0;
+      if (tk.level > 0.002) {
+        // Dosificación hacia línea de dilución (L01) consume tanque
+        if (flowMode === 'all' || flowMode === 'dil') {
+          activeFlows.forEach(f => {
+            if (f.chem === ch && f.mode === 'dil' && f.pumpTag && f.flowing) rate += 0.025;
+          });
+        }
+        // Vaciado hacia resumidero de batea consume tanque
+        if (flowMode === 'all' || flowMode === 'vac') {
+          const vSump = flowById.get('vac_sump_' + ch);
+          if (vSump && vSump.flowing) rate += 0.035;
+        }
+      }
+      tk.draining = rate > 0 && tk.level > 0.002;
+      if (tk.draining && stepDt > 0) {
+        anyDraining = true;
+        tk.level = Math.max(0, tk.level - rate * stepDt);
+        updateTankLiquidMesh(tk);
+        if (tk.level <= 0.002) {
+          tk.level = 0;
+          tk.empty = true;
+          tk.draining = false;
+          updateTankLiquidMesh(tk);
+          // Protección marcha en seco: detener bombas de ese tanque al vaciarse
+          SIM_PUMPS.forEach(p => {
+            if (p.chem === ch && p.running) {
+              p.running = false;
+              p.stoppedByEmpty = true;
+            }
+          });
+          tankEmptied = true;
+        }
+      }
+      // Brillo sutil en la superficie del líquido
+      if (tk.surface && tk.surface.visible) {
+        tk.surface.material.opacity = 0.84 + 0.08 * Math.sin(flowPhase * 3.0 + (ch === 'soda' ? 1.5 : 0));
+      }
+    });
+
+    if (tankEmptied) {
+      evalSimFlows();
+    } else if (anyDraining) {
+      simHudAccum += stepDt;
+      if (simHudAccum >= 0.25) {
+        simHudAccum = 0;
+        if (simOnChange) simOnChange();
+      }
+    }
+
     activeFlows.forEach(f => {
       if (!f.flowing || !f.beads[0].mesh.visible) return;
       for (let i = 0; i < f.beads.length; i++) {
