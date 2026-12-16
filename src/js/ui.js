@@ -6,7 +6,7 @@
     THREE, renderer, labelRenderer, scene,
     perspCam, getActiveCam,
     controls, SVC, TAG_INDEX, SNAP_POINTS, ghostMats, allLabels,
-    setFlowMode, updateFlows, dims, setObraColors
+    setFlowMode, updateFlows, dims, setObraColors, simApi
   } = app;
   const CSS2DObject = window.CSS2DObject;
   const V = THREE.Vector3;
@@ -189,7 +189,7 @@
         }
       } catch (e) { /* fallback offline */ }
       const clone = document.documentElement.cloneNode(true);
-      ['view', 'layers', 'legend', 'searchResults', 'avBar', 'avLeg', 'avList', 'mtoTable', 'pnList', 'tpList', 'tqList', 'lzList']
+      ['view', 'layers', 'legend', 'searchResults', 'flowSimBar', 'avBar', 'avLeg', 'avList', 'mtoTable', 'pnList', 'tpList', 'tqList', 'lzList']
         .forEach(id => { const el = clone.querySelector('#' + id); if (el) el.innerHTML = ''; });
       saveText('<!DOCTYPE html>\n' + clone.outerHTML);
     });
@@ -200,14 +200,66 @@
   controls.target.set(3.55, 0.75, 4.0);
   controls.update();
 
-  /* ---------- Animación de flujos P&ID ---------- */
+  /* ---------- Animación de flujos P&ID + Simulador interactivo (Válvulas y Bombas) ---------- */
   const flowChips = document.getElementById('flowChips');
+  const flowSimBar = document.getElementById('flowSimBar');
+
+  function renderFlowSimBar() {
+    if (!flowSimBar || !simApi) return;
+    if (!simApi.isActive()) {
+      flowSimBar.style.display = 'none';
+      return;
+    }
+    const st = simApi.summary();
+    flowSimBar.style.display = 'flex';
+    flowSimBar.innerHTML = `
+      <div class="flow-sim-h">
+        <span>Bombas dosificadoras</span>
+        <span>${st.closedValves ? `${st.closedValves} válv. cerrada${st.closedValves > 1 ? 's' : ''}` : 'Todas abiertas'}</span>
+      </div>
+      <div class="flow-sim-pumps">
+        ${st.pumps.map(p => `
+          <button type="button" data-sim-pump="${p.tag}" class="${p.running ? 'p-on' : 'p-off'}" title="${p.running ? 'Apagar bomba' : 'Encender bomba'} ${p.tag}">
+            <span>${p.tag}</span><span>${p.running ? 'ON' : 'OFF'}</span>
+          </button>`).join('')}
+      </div>
+      <div class="flow-sim-foot">
+        <span>Tocá una válvula o bomba en 3D</span>
+        <button type="button" id="simResetBtn" title="Abrir todas las válvulas y restaurar bombas A">Reset</button>
+      </div>`;
+  }
+
+  if (flowSimBar && simApi) {
+    flowSimBar.addEventListener('click', e => {
+      const pBtn = e.target.closest('button[data-sim-pump]');
+      if (pBtn) {
+        simApi.togglePump(pBtn.dataset.simPump);
+        return;
+      }
+      if (e.target.closest('#simResetBtn')) {
+        simApi.reset();
+      }
+    });
+    simApi.onChange(() => {
+      renderFlowSimBar();
+      if (selTop && selTop.obj) {
+        formatInfo(selTop.inf, selTop.pt, selTop.obj);
+        if (onSelectHook) onSelectHook(selTop.obj, selTop.inf, selTop.pt);
+      }
+    });
+  }
+
   flowChips.addEventListener('click', e => {
     const btn = e.target.closest('button[data-flow]');
     if (!btn) return;
     const mode = btn.dataset.flow;
     setFlowMode(mode);
     flowChips.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === btn));
+    renderFlowSimBar();
+    if (selTop && selTop.obj) {
+      formatInfo(selTop.inf, selTop.pt, selTop.obj);
+      if (onSelectHook) onSelectHook(selTop.obj, selTop.inf, selTop.pt);
+    }
   });
 
   /* ---------- Selección sin fuga de memoria GPU + Inspector Técnico ---------- */
@@ -245,6 +297,30 @@
     if (inf.pq)   rows.push(['P / Q diseño', inf.pq]);
     if (inf.bom)  rows.push(['Pos. BOM', inf.bom]);
 
+    // Control interactivo de válvula (Abrir/Cerrar) o bomba (Encender/Apagar) cuando Flujos P&ID está activo
+    let simHtml = '';
+    if (simApi && simApi.isActive() && topObj && topObj.userData) {
+      const vid = topObj.userData.simValveId;
+      const pid = topObj.userData.simPumpId;
+      if (vid) {
+        const v = simApi.getValve(vid);
+        if (v) {
+          simHtml = `<div class="sim-ctrl">
+            <span class="sim-st ${v.open ? 'ok' : 'blk'}"><span class="sim-dot"></span>${v.open ? 'ABIERTA (pasa flujo)' : 'CERRADA (bloqueada)'}</span>
+            <button type="button" class="sim-btn ${v.open ? 'to-close' : 'to-open'}" data-sim-toggle-valve="${v.id}">${v.open ? 'Cerrar válvula' : 'Abrir válvula'}</button>
+          </div>`;
+        }
+      } else if (pid) {
+        const p = simApi.getPump(pid);
+        if (p) {
+          simHtml = `<div class="sim-ctrl">
+            <span class="sim-st ${p.running ? 'ok' : 'blk'}"><span class="sim-dot"></span>${p.running ? 'ENCENDIDA (impulsando)' : 'APAGADA (detenida)'}</span>
+            <button type="button" class="sim-btn ${p.running ? 'to-close' : 'to-open'}" data-sim-toggle-pump="${p.id}">${p.running ? 'Apagar bomba' : 'Encender bomba'}</button>
+          </div>`;
+        }
+      }
+    }
+
     let cotaHtml = '';
     if (worldPt) {
       const gx = Math.round(worldPt.x * 1000);
@@ -261,10 +337,24 @@
         <b>${inf.t || 'Elemento'}</b>
         ${inf.tag ? `<span class="i-badge">${inf.tag}</span>` : ''}
       </div>
+      ${simHtml}
       ${inf.d ? `<p>${inf.d}</p>` : ''}
       ${rows.length ? `<div class="i-grid">${rows.map(([k, v]) => `<div><span class="i-k">${k}</span><span class="i-v">${v}</span></div>`).join('')}</div>` : ''}
       ${cotaHtml}`;
   }
+
+  infoBox.addEventListener('click', e => {
+    if (!simApi) return;
+    const vBtn = e.target.closest('button[data-sim-toggle-valve]');
+    if (vBtn) {
+      simApi.toggleValve(vBtn.dataset.simToggleValve);
+      return;
+    }
+    const pBtn = e.target.closest('button[data-sim-toggle-pump]');
+    if (pBtn) {
+      simApi.togglePump(pBtn.dataset.simTogglePump);
+    }
+  });
 
   function selectObject(topObj, inf, worldPt) {
     clearSelection();

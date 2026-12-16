@@ -1983,21 +1983,23 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       run(s, ptsRel, 40, c98, T(`Alivio / calibración ${tag} a embudo`, '1½" · descarga visible con salto de aire sobre embudo abierto central', { svc: n98, dn: '1½"', mat: ac }));
       comp(s, 'diaph', mm(xv, DIS, I), X, 40, T(`Válvula alivio ${tag}`, `1½" · ${dv} · hacia embudo central`, { tag: `HV-AL-${tag}`, dn: '1½"', bom: 'Pos. 47/73' }), op);
 
-      // Flujo P&ID de dilución por esta bomba (bomba A activa en modo dilución)
-      if (idx === 0) {
-        pendingFlows.push({
-          group: s, mode: 'dil', chem: v.soda ? 'soda' : 'acid', color: SVC[v.k98].c,
-          pts: [mm(8, H, I), mm(x, H, I), mm(x, H, PHEAD), mm(x, R, PHEAD), mm(x, R, I), mm(4372, R, I), mm(4372, MN, I)],
-          speed: 0.72
-        });
-        pendingFlows.push({
-          group: s, mode: 'ret', chem: v.soda ? 'soda' : 'acid', color: SVC[v.k98].c,
-          pts: [mm(8, H, I), mm(x, H, I), mm(x, H, PHEAD), mm(x, R, PHEAD), mm(x, R, I), mm(8, R, I)],
-          speed: 0.78
-        });
-      }
+      // Flujos P&ID de dilución y retorno para AMBAS bombas (A y B), controlados por encendido/apagado de bomba y válvulas
+      const ch = v.soda ? 'soda' : 'acid';
       pendingFlows.push({
-        group: s, mode: 'vac', chem: v.soda ? 'soda' : 'acid', color: SVC[v.k98].c,
+        id: `pump_${tag}_dil`, parentId: `suc_${ch}_dil`, pumpTag: tag,
+        group: s, mode: 'dil', chem: ch, color: SVC[v.k98].c,
+        pts: [mm(8, H, I), mm(x, H, I), mm(x, H, PHEAD), mm(x, R, PHEAD), mm(x, R, I), mm(4372, R, I), mm(4372, MN, I)],
+        speed: 0.72
+      });
+      pendingFlows.push({
+        id: `pump_${tag}_ret`, parentId: `suc_${ch}_ret`, pumpTag: tag,
+        group: s, mode: 'ret', chem: ch, color: SVC[v.k98].c,
+        pts: [mm(8, H, I), mm(x, H, I), mm(x, H, PHEAD), mm(x, R, PHEAD), mm(x, R, I), mm(8, R, I)],
+        speed: 0.78
+      });
+      pendingFlows.push({
+        id: `pump_${tag}_vac`, pumpTag: tag,
+        group: s, mode: 'vac', chem: ch, color: SVC[v.k98].c,
         pts: [...ptsRel, mm(FUN_X, FUN_TOP - 150, P), mm(FUN_X, H, P), mm(8, H, P)],
         speed: 0.62
       });
@@ -2111,10 +2113,11 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     );
 
     // Flujos P&ID Agua Demi -> Mezcla Diluida y Aire
-    pendingFlows.push({ group: s, mode: 'dil', chem: v.soda ? 'soda' : 'acid', color: SVC.dem.c, pts: [pm(8), pm(4372)], speed: 1.15 });
-    pendingFlows.push({ group: s, mode: 'dil', chem: v.soda ? 'soda' : 'acid', color: SVC[v.kdil].c, pts: [pm(4372), pm(5915)], speed: 1.25 });
-    pendingFlows.push({ group: s, mode: 'air', chem: v.soda ? 'soda' : 'acid', color: SVC.air.c, pts: [mm(38, 1200, 90), mm(645, 1200, 90), mm(645, 1200, -100), mm(645, 1320, -100), mm(3160, 1320, -100)], speed: 1.35 });
-    pendingFlows.push({ group: s, mode: 'air', chem: v.soda ? 'soda' : 'acid', color: SVC.air.c, pts: [mm(645, 1320, -100), mm(160, 1320, -100)], speed: 1.35 });
+    const chSk = v.soda ? 'soda' : 'acid';
+    pendingFlows.push({ id: `dem_${chSk}`, group: s, mode: 'dil', chem: chSk, color: SVC.dem.c, pts: [pm(8), pm(4372)], speed: 1.15 });
+    pendingFlows.push({ id: `dil_out_${chSk}`, parentId: `dem_${chSk}`, group: s, mode: 'dil', chem: chSk, color: SVC[v.kdil].c, pts: [pm(4372), pm(5915)], speed: 1.25 });
+    pendingFlows.push({ id: `air_skid_${chSk}`, parentId: `air_feed_${chSk}`, group: s, mode: 'air', chem: chSk, color: SVC.air.c, pts: [mm(38, 1200, 90), mm(645, 1200, 90), mm(645, 1200, -100), mm(645, 1320, -100), mm(3160, 1320, -100)], speed: 1.35 });
+    pendingFlows.push({ id: `air_skid_${chSk}_L`, parentId: `air_skid_${chSk}`, group: s, mode: 'air', chem: chSk, color: SVC.air.c, pts: [mm(645, 1320, -100), mm(160, 1320, -100)], speed: 1.35 });
 
     // Rótulo principal de skid
     label(s, v.title, mm(2950, 2650, 0), 'lbl big', 'lab', 'est');
@@ -2982,8 +2985,10 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       const k1 = new V(vF.x, nB.y, vF.z - 0.20), k2 = new V(vF.x, vF.y, vF.z - 0.20);
       sucInfo.d = 'Spool sin válvula desde la brida B 1¼" del tanque, con cupla reducción 1½"×1¼": recto en planta, horizontal a la altura de B, baja con dos codos 90° socket weld 3000 (ASME B16.11) y entra horizontal a la válvula de entrada del skid (diafragma 1½", 160 mm). De la cara de la brida B a la cara de la válvula hay 615 mm (medido por el usuario 12/12/2026). Posición de la bajada estimada.';
       swRun(obraG, [cR, k1, k2, vF], 40, mSuc, sucInfo, 'obra');   // codos SW 3000 (pedido del usuario 13/12)
+      const chO = S.isSoda ? 'soda' : 'acid';
       ['dil', 'ret'].forEach(mode => pendingFlows.push({
-        group: scene, direct: true, r: OD[40] / 2, mode, chem: S.isSoda ? 'soda' : 'acid', color: SVC[v.k98].c,
+        id: `suc_${chO}_${mode}`, requiresAnyPump: chO,
+        group: scene, direct: true, r: OD[40] / 2, mode, chem: chO, color: SVC[v.k98].c,
         pts: [nB.clone(), cR.clone(), k1.clone(), k2.clone(), vF.clone()], speed: 0.72
       }));
     } else {
@@ -3081,6 +3086,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
           const pB2 = O.clone().addScaledVector(rX, xR).add(new V(0, 0.1381, 0));
           const pB3 = O.clone().addScaledVector(rX, 0.0381).add(new V(0, 0.1381, 0));
           pendingFlows.push({
+            id: `ret_${S.isSoda ? 'soda' : 'acid'}`, requiresAnyPump: S.isSoda ? 'soda' : 'acid',
             group: scene, direct: true, r: OD[50] / 2, mode: 'ret', chem: S.isSoda ? 'soda' : 'acid', color: SVC[v.k98].c,
             pts: [vFace.clone(), pB1, pB2, pB3, tE.clone()], speed: 0.78
           });
@@ -3328,12 +3334,14 @@ window.initMaquetaScene = function initMaquetaScene(container) {
           const uyS = new V().crossVectors(zUp, pX).normalize();
           const pS = (a, b, c) => O.clone().addScaledVector(pX, a / 1000).addScaledVector(uyS, b / 1000).addScaledVector(zUp, c / 1000);
           pendingFlows.push({
+            id: 'soda_out_main', parentId: 'dil_out_soda',
             group: scene, direct: true, r: OD[50] / 2, mode: 'dil', chem: 'soda', color: SVC.sdil.c,
             pts: [pS(0, -118.364, 2614.3), pS(0, 0, 2614.3), pS(0, 0, 605.911), pS(-1351.2, 0, 605.911), pS(-1351.2, -4420.764, 605.911)],
             speed: 1.15
           });
-          [-3426.2, -3827.4, -4228.6].forEach(yBr => {
+          [-3426.2, -3827.4, -4228.6].forEach((yBr, bi) => {
             pendingFlows.push({
+              id: `soda_out_br_${bi}`, parentId: 'soda_out_main',
               group: scene, direct: true, r: OD[50] / 2, mode: 'dil', chem: 'soda', color: SVC.sdil.c,
               pts: [pS(-1351.2, yBr, 605.911), pS(-1351.2, yBr, 3455.024), pS(760, yBr, 3455.024), pS(760, yBr, 3747.188)],
               speed: 1.05
@@ -3602,6 +3610,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
 
     // Flujos animados de aire ½" desde la válvula ¾" existente hacia ambos skids
     pendingFlows.push({
+      id: 'air_feed_acid',
       group: scene, direct: true, r: OD[15] / 2, mode: 'air', chem: 'acid', color: SVC.air.c,
       pts: [
         pAir(-2275.748, 281.498, 4264.881), pAir(-2275.748, 281.498, 3949.146),
@@ -3612,6 +3621,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       ], speed: 1.30
     });
     pendingFlows.push({
+      id: 'air_feed_soda', parentId: 'air_feed_acid',
       group: scene, direct: true, r: OD[15] / 2, mode: 'air', chem: 'soda', color: SVC.air.c,
       pts: [
         pTee,
@@ -3909,29 +3919,235 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       flowGroup.add(m);
       beads.push({ mesh: m, offset: i / count });
     }
-    activeFlows.push({ mode: pf.mode, chem: pf.chem, segs, totalLen, speed: pf.speed, beads, guide });
+    activeFlows.push({
+      id: pf.id || null, parentId: pf.parentId || null,
+      pumpTag: pf.pumpTag || null, requiresAnyPump: pf.requiresAnyPump || null,
+      mode: pf.mode, chem: pf.chem, color: pf.color,
+      segs, totalLen, speed: pf.speed, beads, guide,
+      valves: [], flowing: true
+    });
   });
+
+  /* ---------- Simulador interactivo P&ID: Válvulas (Abrir/Cerrar) + Bombas (Encender/Apagar) ---------- */
+  const SIM_VALVES = new Map(); // id -> { id, tag, name, area, obj, pos, open, beacon, mat }
+  const SIM_PUMPS  = new Map(); // tag -> { id, tag, name, area, chem, obj, pos, running, beacon, mat }
+  const simBeaconGroup = new THREE.Group();
+  simBeaconGroup.visible = false;
+  scene.add(simBeaconGroup);
+
+  function ptSegDist(p, a, b) {
+    const ab = new V().subVectors(b, a);
+    const l2 = ab.lengthSq();
+    if (l2 < 1e-8) return p.distanceTo(a);
+    const t = Math.max(0, Math.min(1, new V().subVectors(p, a).dot(ab) / l2));
+    return p.distanceTo(a.clone().addScaledVector(ab, t));
+  }
+
+  function makeSimBeacon(radius, isPump) {
+    const g = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: 0x22c55e, depthTest: false });
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(radius, 14, 12), mat);
+    dot.renderOrder = 15;
+    const halo = new THREE.Mesh(
+      new THREE.RingGeometry(radius * 1.15, radius * 1.55, 20),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthTest: false })
+    );
+    halo.renderOrder = 14;
+    if (isPump) {
+      halo.rotation.x = -Math.PI / 2;
+    }
+    g.add(dot, halo);
+    g.userData.halo = halo;
+    return { group: g, mat };
+  }
+
+  // Recolectar automáticamente todas las válvulas (excluyendo retenciones pasivas) y las 4 bombas dosificadoras
+  scene.updateMatrixWorld(true);
+  const simValvePos = [];
+  let simVidSeq = 0;
+  scene.traverse(o => {
+    const inf = o.userData && o.userData.info;
+    if (!inf || o.userData.__pcfSkip) return;
+    const title = inf.t || '';
+    const tag = inf.tag || '';
+    // 1) Bombas dosificadoras (P-1007A/B, P-1057A/B)
+    const pm = title.match(/^Bomba dosificadora\s+(P-\d+[AB])/i);
+    if (pm) {
+      const pTag = pm[1].toUpperCase();
+      if (SIM_PUMPS.has(pTag)) return;
+      const bb = new THREE.Box3().setFromObject(o);
+      if (bb.isEmpty()) return;
+      const center = bb.getCenter(new V());
+      const top = new V(center.x, bb.max.y + 0.08, center.z);
+      const running = /A$/.test(pTag); // Por defecto: bomba A encendida, bomba B en reserva (apagada)
+      const b = makeSimBeacon(0.052, true);
+      b.group.position.copy(top);
+      simBeaconGroup.add(b.group);
+      const rec = {
+        id: pTag, tag: pTag, name: title, area: inf.area || '',
+        chem: /1057/.test(pTag) ? 'soda' : 'acid',
+        obj: o, pos: center, running, beacon: b.group, mat: b.mat
+      };
+      SIM_PUMPS.set(pTag, rec);
+      o.userData.simPumpId = pTag;
+      o.traverse(m => { if (m.isMesh) m.userData.simPumpId = pTag; });
+      return;
+    }
+    // 2) Válvulas operables (esféricas, diafragma, mariposa, globo, esclusa; excluye retenciones pasivas)
+    const isValv = /v[áa]lvula|valv\./i.test(title) && !/retenci[oó]n/i.test(title) && !/^CK-/i.test(tag);
+    if (!isValv) return;
+    let hasMesh = false;
+    o.traverse(m => { if (m.isMesh) hasMesh = true; });
+    if (!hasMesh) return;
+    const bb = new THREE.Box3().setFromObject(o);
+    if (bb.isEmpty()) return;
+    const center = bb.getCenter(new V());
+    // Evitar duplicados si una válvula tiene subpiezas con info en la misma posición
+    if (simValvePos.some(p => p.distanceTo(center) < 0.06)) return;
+    simValvePos.push(center);
+    const vid = tag || `VALV-${++simVidSeq}`;
+    const b = makeSimBeacon(0.026, false);
+    b.group.position.set(center.x, bb.max.y + 0.045, center.z);
+    simBeaconGroup.add(b.group);
+    const rec = {
+      id: vid, tag: tag || vid, name: title, area: inf.area || '',
+      obj: o, pos: center, open: true, beacon: b.group, mat: b.mat
+    };
+    SIM_VALVES.set(vid, rec);
+    o.userData.simValveId = vid;
+    o.traverse(m => { if (m.isMesh) m.userData.simValveId = vid; });
+  });
+
+  // Vincular geométricamente cada válvula a los tramos de flujo P&ID que pasan por ella (radio ≤ 160 mm)
+  const flowById = new Map();
+  activeFlows.forEach(f => {
+    if (f.id) flowById.set(f.id, f);
+    const matched = [];
+    SIM_VALVES.forEach(v => {
+      for (let i = 0; i < f.segs.length; i++) {
+        if (ptSegDist(v.pos, f.segs[i].a, f.segs[i].b) <= 0.16) {
+          matched.push(v);
+          break;
+        }
+      }
+    });
+    f.valves = matched;
+  });
+
+  let simOnChange = null;
+  function evalSimFlows() {
+    // 1) Actualizar balizas 3D de válvulas y bombas
+    SIM_VALVES.forEach(v => {
+      v.mat.color.setHex(v.open ? 0x22c55e : 0xef4444);
+      v.beacon.scale.setScalar(v.open ? 0.85 : 1.35);
+    });
+    SIM_PUMPS.forEach(p => {
+      p.mat.color.setHex(p.running ? 0x22c55e : 0xef4444);
+      p.beacon.scale.setScalar(p.running ? 1.15 : 0.9);
+    });
+
+    // 2) Evaluar qué flujos circulan en 4 pasadas para propagar dependencias aguas arriba → aguas abajo
+    activeFlows.forEach(f => { f.flowing = true; });
+    for (let pass = 0; pass < 4; pass++) {
+      activeFlows.forEach(f => {
+        let ok = f.valves.every(v => v.open);
+        if (ok && f.pumpTag) {
+          const p = SIM_PUMPS.get(f.pumpTag);
+          ok = !!(p && p.running);
+        }
+        if (ok && f.requiresAnyPump) {
+          const ch = f.requiresAnyPump;
+          if (f.id && f.id.startsWith('ret_')) {
+            // El retorno al tanque circula sólo si alguna bomba de ese skid tiene su tramo de retorno activo
+            ok = activeFlows.some(pf => pf.chem === ch && pf.mode === 'ret' && pf.pumpTag && pf.flowing);
+          } else {
+            // La succión desde el tanque circula si alguna bomba de ese skid está encendida
+            let anyRun = false;
+            SIM_PUMPS.forEach(p => { if (p.chem === ch && p.running) anyRun = true; });
+            ok = anyRun;
+          }
+        }
+        if (ok && f.parentId) {
+          const par = flowById.get(f.parentId);
+          if (par && !par.flowing) ok = false;
+        }
+        f.flowing = ok;
+      });
+    }
+
+    // 3) Aplicar visibilidad y estilo visual (activo = flechas animadas; bloqueado/apagado = línea tenue sin flechas)
+    activeFlows.forEach(f => {
+      const modeMatch = flowMode === 'all' || flowMode === f.mode;
+      if (f.guide) {
+        f.guide.visible = modeMatch;
+        if (modeMatch) {
+          f.guide.material.color.setHex(f.flowing ? f.color : 0x94a3b8);
+          f.guide.material.opacity = f.flowing ? 0.55 : 0.18;
+        }
+      }
+      f.beads.forEach(b => { b.mesh.visible = modeMatch && f.flowing; });
+    });
+    if (window.__requestRender) window.__requestRender(3);
+    if (simOnChange) simOnChange();
+  }
 
   let flowMode = 'off'; // 'off' | 'all' | 'dil' | 'ret' | 'vac' | 'air'
   function setFlowMode(mode) {
     flowMode = mode;
     window.__flowsOn = mode !== 'off';   // render bajo demanda: con flujos encendidos se dibuja siempre
     flowGroup.visible = mode !== 'off';
-    activeFlows.forEach(f => {
-      const show = mode === 'all' || mode === f.mode;
-      if (f.guide) f.guide.visible = show;
-      f.beads.forEach(b => { b.mesh.visible = show; });
-    });
+    simBeaconGroup.visible = mode !== 'off';
+    evalSimFlows();
     if (mode !== 'off') updateFlows(0);
     if (window.__requestRender) window.__requestRender(3);
   }
+
+  const simApi = {
+    isActive: () => flowMode !== 'off',
+    getValve: id => SIM_VALVES.get(id) || null,
+    getPump: tag => SIM_PUMPS.get(tag) || null,
+    toggleValve(id) {
+      const v = SIM_VALVES.get(id);
+      if (!v) return null;
+      v.open = !v.open;
+      evalSimFlows();
+      return v;
+    },
+    togglePump(tag) {
+      const p = SIM_PUMPS.get(tag);
+      if (!p) return null;
+      p.running = !p.running;
+      evalSimFlows();
+      return p;
+    },
+    reset() {
+      SIM_VALVES.forEach(v => { v.open = true; });
+      SIM_PUMPS.forEach(p => { p.running = /A$/.test(p.tag); });
+      evalSimFlows();
+    },
+    summary() {
+      let closedValves = 0;
+      SIM_VALVES.forEach(v => { if (!v.open) closedValves++; });
+      const pumps = Array.from(SIM_PUMPS.values()).map(p => ({ tag: p.tag, chem: p.chem, running: p.running }));
+      return { pumps, closedValves, totalValves: SIM_VALVES.size };
+    },
+    onChange(fn) { simOnChange = fn; }
+  };
 
   let flowPhase = 0;
   function updateFlows(dt) {
     if (flowMode === 'off') return;
     flowPhase += dt;
+    // Pulso sutil en las balizas de bombas encendidas y orientación de halos de válvulas hacia la cámara
+    const pulse = 1.05 + 0.22 * Math.sin(flowPhase * 5.2);
+    SIM_PUMPS.forEach(p => {
+      if (p.running) p.beacon.scale.setScalar(pulse);
+    });
+    SIM_VALVES.forEach(v => {
+      if (v.beacon.userData.halo) v.beacon.userData.halo.quaternion.copy(perspCam.quaternion);
+    });
     activeFlows.forEach(f => {
-      if (!f.beads[0].mesh.visible) return;
+      if (!f.flowing || !f.beads[0].mesh.visible) return;
       for (let i = 0; i < f.beads.length; i++) {
         const b = f.beads[i];
         const dist = ((b.offset + (flowPhase * f.speed) / f.totalLen) % 1) * f.totalLen;
@@ -4114,7 +4330,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     getActiveCam: () => perspCam,
     controls,
     SVC, TAG_INDEX, SNAP_POINTS, ghostMats, allLabels,
-    setFlowMode, updateFlows, setObraColors,
+    setFlowMode, updateFlows, setObraColors, simApi,
     dims: { W, LZ, TW, GAP, TOT, WALL_TOP, PASILLO_Y, BASE_ACID, BASE_SODA, hLocal }
   };
 };
