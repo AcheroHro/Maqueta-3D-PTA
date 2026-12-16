@@ -537,7 +537,7 @@
       let o = h.object;
       while (o) {
         if (!o.visible || o === measGroup) return false;
-        if (o.userData && (o.userData.layer === 'erg' || o.userData.layer === 'dim')) return false;
+        if (o.userData && (o.userData.noRay || o.userData.layer === 'erg' || o.userData.layer === 'dim')) return false;
         o = o.parent;
       }
       return !cp || cp.distanceToPoint(h.point) >= 0;
@@ -590,13 +590,29 @@
       infoBox.innerHTML = '<b>Tocá un elemento</b><p>Arrastrá para rotar · rueda/pellizco para zoom · clic derecho o 2 dedos para desplazar.</p>';
       return;
     }
-    const h = hits[0];
-    let o = h.object, inf = null, top = o;
-    while (o) {
-      if (o.userData && o.userData.info) { inf = o.userData.info; top = o; break; }
-      o = o.parent;
+    let inf = null, top = null, hitPt = hits[0].point;
+    for (let i = 0; i < hits.length; i++) {
+      let o = hits[i].object;
+      while (o) {
+        if (o.userData && o.userData.simBeaconOf) {
+          const rec = o.userData.simBeaconOf;
+          top = rec.obj;
+          inf = rec.obj.userData && rec.obj.userData.info;
+          hitPt = rec.pos.clone();
+          break;
+        }
+        if (o.userData && o.userData.info) {
+          inf = o.userData.info;
+          top = o;
+          hitPt = hits[i].point;
+          break;
+        }
+        o = o.parent;
+      }
+      if (inf) break;
     }
-    selectObject(top, inf, h.point);
+    if (!top) top = hits[0].object;
+    selectObject(top, inf, hitPt);
   });
 
   /* ---------- Exportación PNG HD ---------- */
