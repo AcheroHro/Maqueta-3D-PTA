@@ -2890,6 +2890,45 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       c.add(lv);
       return;
     }
+    if (dn === 50 && !o.act) {
+      // 16/12 (fotos reales): válvula esférica 2" CL150 RF bridada tipo VALBOL (cuerpo partido 2 piezas acero carbono
+      // gris oscuro/negro asimétrico, pad ISO 5211 al frente +Z, palanca fundida gris con abrazadera y puño cilíndrico rojo VALBOL).
+      const L = o.len || 0.178, f = FL[dn], hf = L / 2 - 0.0095;
+      const vBlk = BODY;
+      const mLev = M(0xa9afb5, { metalness: 0.58, roughness: 0.42 });     // palanca fundida gris VALBOL
+      const mRed = M(0xa82424, { metalness: 0.04, roughness: 0.38 });     // puño cilíndrico rojo oscuro VALBOL
+      // 1) Bridas integrales 2" CL150 RF negras (marcadas vflg=1 para boltPass)
+      [-hf, hf].forEach(x => {
+        const fl = at(cylX(f / 2, 0.019, vBlk), x, 0, 0);
+        fl.userData.vflg = 1;
+        c.add(fl);
+      });
+      // 2) Cuerpo asimétrico de 2 piezas: cámara de esfera a la izquierda (-X) + cuello troncocónico a la derecha (+X)
+      const xBall = -L * 0.16;
+      c.add(at(cylX(0.050, L * 0.44, vBlk), xBall, 0, 0));
+      c.add(at(cylX(0.045, L * 0.44, vBlk, 0.034), L * 0.19, 0, 0));
+      // Placa de características inox en la parte inferior del cuerpo
+      c.add(at(box(0.026, 0.002, 0.020, INOX), xBall, -0.050, 0));
+      // 3) Pad cuadrado ISO 5211 orientado al frente (+Z) con 4 alojamientos/tornillos + vástago inox
+      c.add(at(box(0.062, 0.062, 0.018, vBlk), xBall, 0, 0.048));
+      [[-0.021, -0.021], [-0.021, 0.021], [0.021, -0.021], [0.021, 0.021]].forEach(([bx, by]) => {
+        c.add(at(cylZ(0.0042, 0.008, BLK), xBall + bx, by, 0.058));
+      });
+      c.add(at(cylZ(0.015, 0.014, vBlk), xBall, 0, 0.061));
+      c.add(at(box(0.014, 0.014, 0.020, INOX), xBall, 0, 0.072));         // vástago cuadrado inox
+      // 4) Palanca fundida gris VALBOL con cubo partido + perno de apriete + puño cilíndrico rojo oscuro hacia +X
+      const zLv = 0.070;
+      c.add(at(cylZ(0.021, 0.018, mLev), xBall, 0, zLv));                 // cubo abrazadera
+      c.add(at(box(0.022, 0.024, 0.016, mLev), xBall - 0.020, 0, zLv));   // oreja partida izquierda
+      c.add(at(cylY(0.0038, 0.032, ZINC), xBall - 0.024, 0, zLv));        // bulón vertical de apriete
+      c.add(at(hexY(0.009, 0.005, ZINC), xBall - 0.024, -0.016, zLv));    // tuerca inferior
+      // Brazo fundido gris con leve desvío hacia +X
+      c.add(at(cylX(0.010, 0.132, mLev, 0.0095), xBall + 0.078, 0.002, zLv + 0.003));
+      // Puño cilíndrico grueso rojo oscuro VALBOL con extremo redondeado
+      c.add(at(cylX(0.0135, 0.132, mRed, 0.0125), xBall + 0.204, 0.002, zLv + 0.003));
+      c.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.0125, 14, 10), mRed), xBall + 0.270, 0.002, zLv + 0.003));
+      return;
+    }
     // o.len: largo entre caras del PCF (corrección 13/12); sin PCF, largo de tabla
     const L = o.len ? (dn >= 25 ? o.len - 0.02 : o.len) : LEN[dn], f = FL[dn];
     if (dn >= 25) { B.flg(c, dn, -L / 2); B.flg(c, dn, L / 2); }
