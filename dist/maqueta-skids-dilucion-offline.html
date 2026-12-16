@@ -4038,13 +4038,15 @@ window.initMaquetaScene = function initMaquetaScene(container) {
 
     // ===== ESTRUCTURA (AE-63-PP-000885) con calzas PTFE niveladas a pendiente 1,4 %
     const f0 = 236;
-    const cols = [f0 + 50, f0 + 1480, f0 + 2800, f0 + 5085]; // 286, 1716, 3036, 5321
+    const extAcid = v.soda ? 0 : 361; // modif. 16/12 Skid Ácido: alargue larguero UPN 100 y Col. 4 al centro del niple 3" L=91 mm (X=5682 mm)
+    const baseLen = 5135 + extAcid;
+    const cols = [f0 + 50, f0 + 1480, f0 + 2800, f0 + 5085 + extAcid]; // Ácido Col.4 = 5682 mm (niple 3" 5637..5728); Soda = 5321 mm
     const pumpXs = [841, 2137];
     const hCenter = hLocal(tx);
     const SHIM_BASE = OBRA_CFG.ptfeSkid; // skid PTFE 3 mm (dato del usuario 12/12/2026) · antes NPT+0 a +15 mm sobre hLocal(tx) → calza PTFE 10..20 mm acuñada
 
     // Larguero longitudinal base 84a: UPN 100 real (alma arriba en +50, alas abajo tocando 0)
-    upn(s, 100, 5.135, 'x_down', new V((f0 + 2567.5) / 1000, 0.050, 0), 1, T('Larguero base UPN 100 L=5135', 'Pos. 84a · alma arriba, alas abajo · sobre NPT+0 del skid', { bom: 'Pos. 84a', mat: 'Acero F-24' }), 'est');
+    upn(s, 100, baseLen / 1000, 'x_down', new V((f0 + baseLen / 2) / 1000, 0.050, 0), 1, T(`Larguero base UPN 100 L=${baseLen}`, `Pos. 84a · alma arriba, alas abajo · sobre NPT+0 del skid${extAcid ? ' (extendido en obra hacia salida ácido diluido)' : ''}`, { bom: 'Pos. 84a', mat: 'Acero F-24' }), 'est');
 
     // Travesaños 84b (8 pares = 16 semitravesaños que NO se superponen a 84a) + orejas 84c + calzas PTFE + anclajes Fischer
     const crossXs = [...cols, pumpXs[0] - 80, pumpXs[0] + 80, pumpXs[1] - 80, pumpXs[1] + 80];
