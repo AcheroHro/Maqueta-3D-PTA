@@ -3206,36 +3206,87 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     blueTag(c, xM, -rC - 0.02, 0);
   };
 
-  /* --- Válvula reguladora (Samson 3241 + actuador 3277 + posicionador 3730 con pantalla) --- */
+  /* --- Válvula reguladora 2" SAMSON 3241 CF8M + actuador 3277 + posicionador 3730 + FRL (3 fotos reales 16/12/2026) --- */
   B.globe = function (c, dn, o = {}) {
-    const L = o.len ? o.len - 0.02 : 0.26;
-    B.flg(c, dn, -L / 2); B.flg(c, dn, L / 2);
-    c.add(cylX(FL[dn] * 0.34, L * 0.8, INOX));                                            // 14/12: cuerpo inox CF8M (foto 0920)
-    c.add(new THREE.Mesh(new THREE.SphereGeometry(FL[dn] * 0.58, 24, 16), INOX));
-    c.add(at(cylY(0.05, 0.03, INOX), 0, 0.085, 0));                                        // brida del bonete
-    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; c.add(at(hexY(0.01, 0.006, ZINC), Math.cos(a) * 0.042, 0.103, Math.sin(a) * 0.042)); }
-    c.add(at(cylY(0.03, 0.06, INOX), 0, 0.13, 0));                                         // bonete
-    c.add(at(cylY(0.011, 0.20, INOX), -0.04, 0.24, 0));                                    // columnas del yugo (inox)
-    c.add(at(cylY(0.011, 0.20, INOX), 0.04, 0.24, 0));
-    c.add(at(cylY(0.007, 0.16, INOX), 0, 0.24, 0));                                        // vástago
-    c.add(at(box(0.06, 0.012, 0.03, STEEL), 0, 0.21, 0));                                  // acople con indicador
-    // 14/12 (foto 0920): actuador Samson beige, caja rectangular con tapa redonda arriba y logo en el frente
-    c.add(at(box(0.012, 0.03, 0.05, INOX), 0, 0.345, 0));                                  // acople al yugo
-    c.add(at(box(0.20, 0.11, 0.15, F14.beige), 0, 0.405, 0));
-    c.add(at(box(0.204, 0.01, 0.154, F14.beige), 0, 0.352, 0));                            // pestaña inferior
-    c.add(at(cylY(0.072, 0.03, F14.beige, 0.066), 0, 0.475, 0));                           // tapa redonda superior
-    c.add(at(cylZ(0.011, 0.002, BLK), 0.075, 0.395, 0.076));                               // logo
-    // posicionador con pantalla LCD y dos manómetros de aire (foto 0920)
-    c.add(at(box(0.095, 0.11, 0.075, F14.beige), 0.115, 0.245, -0.035));
-    miniGauge(c, 0.158, 0.40, 0.03, 0.018, 1);
-    miniGauge(c, 0.158, 0.355, 0.03, 0.018, 1);
-    c.add(at(box(0.012, 0.09, 0.012, BLK), 0.158, 0.378, 0.016));
-    c.add(at(box(0.06, 0.04, 0.012, BLK), 0.115, 0.265, 0.007));
-    const lcd = rectPlate(0.05, 0.025, lcdTex('3730', '47.5', '%'), WHITE);
-    lcd.position.set(0.115, 0.265, 0.0135); c.add(lcd);
-    miniGauge(c, 0.135, 0.205, 0.006, 0.011, 1);
-    c.add(at(cylX(0.005, 0.012, M(0x5b6168)), 0.168, 0.22, -0.035));
-    tube(c, [new V(0.07, 0.24, -0.035), new V(0.03, 0.24, -0.035), new V(0.03, 0.33, -0.035)], 0.003, STEEL);
+    const L = o.len || 0.254, f = FL[dn], hf = L / 2 - 0.0095;
+    const mCF8M = M(0xb4bac0, { metalness: 0.72, roughness: 0.36 });     // acero inox fundido CF8M
+    const mBeig = M(0xb8a58b, { metalness: 0.12, roughness: 0.44 });     // beige SAMSON característico
+    const mBlk  = M(0x1e2126, { metalness: 0.12, roughness: 0.46 });     // bloque negro, prensacables y regulador
+    const mYlw  = M(0xe8be1a, { metalness: 0.06, roughness: 0.38 });     // etiqueta advertencia + tapón amarillo
+    const mClr  = M(0xdce8f0, { metalness: 0.05, roughness: 0.08, transparent: true, opacity: 0.42 }); // vaso transparente
+
+    // 1) Cuerpo globo fundido inox CF8M con bridas integrales 2" CL150 RF y cuello inferior
+    [-hf, hf].forEach(x => {
+      const fl = at(cylX(f / 2, 0.019, mCF8M), x, 0, 0);
+      fl.userData.vflg = 1;
+      c.add(fl);
+    });
+    c.add(cylX(0.044, L * 0.82, mCF8M));
+    c.add(new THREE.Mesh(new THREE.SphereGeometry(0.066, 22, 16), mCF8M));
+    c.add(at(cylY(0.032, 0.048, mCF8M, 0.038), 0, -0.064, 0));           // bulbo inferior del cuerpo globo
+    // Brida cuadrada del bonete con 4 tuercas inox
+    c.add(at(box(0.112, 0.022, 0.104, mCF8M), 0, 0.072, 0));
+    [[-0.040, -0.036], [-0.040, 0.036], [0.040, -0.036], [0.040, 0.036]].forEach(([bx, bz]) => {
+      c.add(at(hexY(0.018, 0.012, INOX), bx, 0.089, bz));
+    });
+
+    // 2) Yugo abierto inox CF8M de 2 columnas planas + vástago visible con acople partido + placa SAMSON + triángulo amarillo
+    [-0.044, 0.044].forEach(x => c.add(at(box(0.018, 0.148, 0.042, mCF8M), x, 0.156, 0)));
+    c.add(at(box(0.106, 0.026, 0.054, mCF8M), 0, 0.236, 0));             // puente superior del yugo
+    c.add(at(box(0.064, 0.020, 0.002, mBlk), 0, 0.236, 0.028));          // placa negra SAMSON 3241
+    c.add(at(box(0.020, 0.020, 0.002, mYlw), 0.038, 0.204, 0.022));      // triángulo amarillo advertencia
+    c.add(at(cylY(0.007, 0.148, INOX), 0, 0.156, 0));                    // vástago inox
+    c.add(at(hexY(0.018, 0.022, INOX), 0, 0.120, 0));                    // tuerca prensaestopa / acople inferior
+    c.add(at(box(0.036, 0.026, 0.024, mCF8M), 0, 0.156, 0));             // bloque acople partido del vástago
+
+    // 3) Actuador neumático SAMSON 3277 beige: caja inferior + brida circular con 8 bulones + domo nervado superior
+    c.add(at(box(0.146, 0.090, 0.114, mBeig), 0, 0.296, -0.004));
+    c.add(at(box(0.132, 0.078, 0.012, mBlk), 0, 0.296, -0.064));         // tapa trasera negra
+    c.add(at(cylY(0.068, 0.024, mYlw), 0, 0.348, -0.004));               // banda amarilla visible bajo la brida
+    c.add(at(cylY(0.088, 0.018, mBeig), 0, 0.362, -0.004));              // brida circular del diafragma
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      c.add(at(hexY(0.010, 0.014, INOX), Math.cos(a) * 0.078, 0.365, -0.004 + Math.sin(a) * 0.078));
+    }
+    c.add(at(cylY(0.072, 0.036, mBeig, 0.066), 0, 0.388, -0.004));       // domo superior beige
+    [0, Math.PI / 2].forEach(a => {
+      const rib = box(0.016, 0.042, 0.142, mBeig);
+      rib.position.set(0, 0.388, -0.004);
+      rib.rotation.y = a;
+      c.add(rib);
+    });
+
+    // 4) Posicionador SAMSON 3730-0 beige montado al FRENTE (+Z) con logo redondo negro y 2 prensacables M20 a la izquierda (-X)
+    c.add(at(box(0.174, 0.092, 0.068, mBeig), -0.012, 0.302, 0.068));
+    c.add(at(cylZ(0.015, 0.003, mBlk), 0.036, 0.284, 0.103));            // insignia redonda negra SAMSON
+    // 2 prensacables M20 hexagonales negros en el lateral izquierdo (-X, Foto 2)
+    [0.322, 0.282].forEach(gy => {
+      c.add(at(hexY(0.024, 0.018, mBlk).rotateZ(Math.PI / 2), -0.106, gy, 0.068));
+    });
+
+    // 5) Bloque lateral derecho (+X) con 2 manómetros inox apilados mirando al frente (+Z, Foto 3)
+    c.add(at(box(0.042, 0.088, 0.048, mBlk), 0.096, 0.300, 0.032));
+    [0.326, 0.272].forEach(my => {
+      c.add(at(cylZ(0.023, 0.024, INOX), 0.132, my, 0.042));
+      const fc = facePlate(0.020, dialTex(6, 'bar', 3.5), WHITE);
+      fc.position.set(0.132, my, 0.0545);
+      c.add(fc);
+    });
+
+    // 6) Filtro regulador compacto SAMSON a la derecha (+X) con vaso transparente, manómetro superior y tapón amarillo (Fotos 1 y 3)
+    c.add(at(cylX(0.008, 0.032, INOX), 0.158, 0.312, 0.032));            // conexión entre bloque y FRL
+    c.add(at(box(0.042, 0.034, 0.042, mCF8M), 0.190, 0.318, 0.032));     // cabezal aluminio gris 'N'
+    c.add(at(cylX(0.013, 0.008, mYlw), 0.213, 0.318, 0.032));            // tapón amarillo lateral
+    c.add(at(box(0.042, 0.048, 0.042, mBlk), 0.190, 0.278, 0.032));      // cuerpo regulador negro
+    c.add(at(cylZ(0.018, 0.036, mBlk), 0.190, 0.278, 0.068));            // perilla horizontal frontal negra
+    c.add(at(cylZ(0.022, 0.020, mBlk), 0.190, 0.322, 0.062));            // 3er manómetro del FRL
+    const fc3 = facePlate(0.019, dialTex(10, 'bar', 4.5), WHITE);
+    fc3.position.set(0.190, 0.322, 0.0725);
+    c.add(fc3);
+    // Vaso filtrante transparente inferior con elemento interno oscuro y purga
+    c.add(at(cylY(0.020, 0.092, mClr), 0.190, 0.204, 0.032));
+    c.add(at(cylY(0.010, 0.064, mBlk), 0.190, 0.212, 0.032));
+    c.add(at(cylY(0.006, 0.014, mClr), 0.190, 0.152, 0.032));
   };
 
   /* --- Válvula mariposa wafer + rack & pinion --- */
