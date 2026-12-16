@@ -5404,42 +5404,72 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       addSnap(obraG, face.clone(), `Boquilla J ${pfx}: brida ciega con sensor de temperatura`);
       label(obraG, 'Sensor de temperatura en J (brida ciega + cupla 1/2" NPT + adaptador 3/8" tubing)', pOut.clone().add(new V(0, 0.16, 0)), 'lbl obra', 'obra');
     }
-    // Boquilla K: sensor de nivel muy bajo (dato del usuario y fotos 0906/0907, 14/12/2026). Va roscado en la media cupla 1"
-    // de la boquilla K (90°, +200 mm) con un niple plástico blanco y cabezal de conexión de aluminio con tapa y cadenita.
-    // No se mueve la boquilla; largo del niple y tamaño del cabezal estimados de las fotos.
+    // Boquilla K: sensor de nivel muy bajo roscado en la media cupla 1" de ambos tanques (fotos reales 15/12/2026)
     {
       const d = tdir(90), wd = wdir(d), UPv = new V(0, 1, 0);
       const face = wT(d.clone().multiplyScalar(0.650 + 0.041).setY(0.20));   // cara exterior de la media cupla K
       const kInfo = OBRA_INFO(`Sensor de nivel muy bajo en boquilla K (${pfx})`,
-        'Sensor de nivel muy bajo roscado en la boquilla K (media cupla 1", 90°, +200 mm): niple roscado plástico blanco y cabezal de conexión de aluminio con tapa y cadenita (dato del usuario y fotos 14/12/2026: ya se está montando). Igual en ácido y soda. Largo del niple y tamaño del cabezal estimados.',
+        'Sensor de nivel muy bajo roscado en la boquilla K (media cupla 1", 90°, +200 mm): cuerpo roscado PTFE blanco con tuerca hexagonal y cabezal de conexión de aluminio fundido tipo DIN B inclinado con tapa nervada, prensacable inferior y cadenita metálica (fotos reales 15/12/2026).',
         area, { tag: `OBRA-LSLL-K-${pfx}`, dn: '1" rosca' });
-      const mW = M(0xf2f2ee, { roughness: 0.45 });                       // niple plástico blanco
-      const mAl = M(0xb9bec3, { metalness: 0.75, roughness: 0.32 });     // cabezal de aluminio
-      const mCh = M(0xc8a64a, { metalness: 0.85, roughness: 0.3 });      // cadenita
-      const add = (m, info) => { m.userData.layer = 'obra'; if (info) registerTag(m, info); obraG.add(m); return m; };
-      const cylA = (r1, r2, h, off, mat, segs, info) => {
-        const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, segs || 24), mat);
-        m.position.copy(face).addScaledVector(wd, off); m.quaternion.setFromUnitVectors(UPv, wd); return add(m, info);
-      };
-      cylA(0.0165, 0.0165, 0.040, 0.020, mW, 24, kInfo);                       // niple roscado blanco
-      cylA(0.020, 0.020, 0.010, 0.045, mW, 6, { ...kInfo, tag: undefined });   // hexágono del niple
-      cylA(0.012, 0.012, 0.016, 0.058, mAl, 6, { ...kInfo, tag: undefined });  // rosca/cuello del cabezal
-      const hc = face.clone().addScaledVector(wd, 0.066 + 0.035);               // centro del cabezal
-      const hb = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.05, 28), mAl);
-      hb.position.copy(hc); add(hb, { ...kInfo, tag: undefined });            // cuerpo del cabezal (eje vertical)
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.034, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2.4), mAl);
-      cap.position.copy(hc).add(new V(0, 0.025, 0)); add(cap, { ...kInfo, tag: undefined }); // tapa abombada
-      const gl = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.009, 0.022, 6), mAl);
-      gl.position.copy(hc).add(new V(0, -0.036, 0)); add(gl, { ...kInfo, tag: undefined });  // prensacable abajo
-      const beadG = new THREE.SphereGeometry(0.0022, 6, 4);                    // cadenita de la tapa
-      const c0 = hc.clone().add(new V(0, 0.03, 0)).addScaledVector(wd, 0.03), c1 = hc.clone().add(new V(0, -0.065, 0)).addScaledVector(wd, 0.04);
-      for (let i = 0; i <= 16; i++) {
-        const u = i / 16, b = new THREE.Mesh(beadG, mCh);
-        b.position.copy(c0).lerp(c1, u).add(new V(0, -Math.sin(u * Math.PI) * 0.012, 0)).addScaledVector(wd, Math.sin(u * Math.PI) * 0.012);
-        add(b);
+      const mW = M(0xf0f0ec, { metalness: 0.0, roughness: 0.42 });          // cuerpo roscado y hexágono PTFE blanco
+      const mAl = M(0xbcc2c8, { metalness: 0.72, roughness: 0.36 });      // cabezal de aluminio fundido
+      const mPlug = M(0x888f96, { metalness: 0.78, roughness: 0.32 });    // tapón/prensacable inferior
+      const mCh = M(0xc8a446, { metalness: 0.85, roughness: 0.28 });      // cadenita de bolitas bronce/latón
+
+      const ksG = new THREE.Group();
+      ksG.position.copy(face);
+      const xAxis = new V().crossVectors(UPv, wd).normalize();
+      ksG.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAxis, UPv, wd));
+
+      // 1) Cuerpo roscado PTFE blanco (z = 0..34 mm) + tuerca hexagonal blanca (z = 34..48 mm)
+      ksG.add(at(cylZ(0.017, 0.034, mW), 0, 0, 0.017));
+      for (let i = 0; i < 4; i++) {
+        const tr = new THREE.Mesh(new THREE.TorusGeometry(0.0172, 0.0012, 6, 20), M(0xdfdfd9, { roughness: 0.5 }));
+        ksG.add(at(tr, 0, 0, 0.006 + i * 0.007));
       }
+      ksG.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.014, 6), mW).rotateX(Math.PI / 2), 0, 0, 0.041));
+
+      // 2) Cuello cilíndrico aluminio con tornillo lateral + cabezal DIN Form B inclinado (~26° hacia arriba/afuera)
+      ksG.add(at(cylZ(0.021, 0.028, mAl, 0.024), 0, 0, 0.060));
+      ksG.add(at(cylX(0.0032, 0.006, mCh), 0.022, -0.003, 0.060));        // tornillo lateral de fijación
+
+      const head = new THREE.Group();
+      head.position.set(0, -0.004, 0.088);
+      head.rotation.x = -0.44;                                             // tapa inclinada ~25° hacia arriba-afuera
+      head.add(cylZ(0.033, 0.028, mAl));                                   // cuerpo redondo del cabezal
+      head.add(at(cylZ(0.036, 0.018, mAl), 0, 0, 0.020));                  // tapa roscada nervada
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4;
+        const lug = box(0.0055, 0.0055, 0.016, mAl);
+        lug.position.set(Math.cos(a) * 0.036, Math.sin(a) * 0.036, 0.020);
+        lug.rotation.z = a;
+        head.add(lug);
+      }
+      head.add(at(cylZ(0.031, 0.006, mAl, 0.024), 0, 0, 0.032));           // frente ligeramente abombado de la tapa
+      head.add(at(box(0.012, 0.012, 0.008, mAl), 0, 0.004, 0.036));        // resalte central de la tapa
+      head.add(at(cylZ(0.0035, 0.006, mCh), 0, 0.006, 0.041));             // ojal central de la cadenita
+      ksG.add(head);
+
+      // 3) Salida inferior vertical (-Y) con prensaestopa/tapón hexagonal metálico
+      ksG.add(at(cylY(0.014, 0.024, mAl), 0, -0.034, 0.084));
+      ksG.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.0115, 0.0115, 0.011, 6), mPlug), 0, -0.050, 0.084));
+      ksG.add(at(cylZ(0.0032, 0.006, mCh), 0.013, -0.034, 0.090));         // ojal inferior de la cadenita
+
+      // 4) Cadenita metálica de bolitas en catenaria desde el centro de la tapa al costado inferior
+      const beadG = new THREE.SphereGeometry(0.0019, 6, 4);
+      const p0 = new V(0.001, 0.018, 0.125), p1 = new V(0.013, -0.034, 0.092);
+      for (let i = 0; i <= 20; i++) {
+        const u = i / 20, s = Math.sin(u * Math.PI);
+        const b = new THREE.Mesh(beadG, mCh);
+        b.position.copy(p0).lerp(p1, u).add(new V(s * 0.012, -s * 0.034, s * 0.014));
+        ksG.add(b);
+      }
+
+      ksG.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.layer = 'obra'; } });
+      registerTag(ksG, kInfo);
+      obraG.add(ksG);
       addSnap(obraG, face.clone(), `Boquilla K ${pfx}: sensor de nivel muy bajo`);
-      label(obraG, 'Sensor de nivel muy bajo en K (niple plástico + cabezal aluminio)', hc.clone().add(new V(0, 0.12, 0)), 'lbl obra', 'obra');
+      label(obraG, 'Sensor de nivel muy bajo en K (PTFE + cabezal aluminio)', face.clone().addScaledVector(wd, 0.09).add(new V(0, 0.12, 0)), 'lbl obra', 'obra');
     }
     // Brida ciega en la boquilla H de 1" (ya no se usa)
     {
