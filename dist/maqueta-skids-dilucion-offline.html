@@ -5444,27 +5444,79 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       }
     }
     const wdir = d => wT(d.clone()).sub(wT(new V(0, 0, 0))).normalize();
-    // 12/12 (usuario + fotos 20:23/20:24): en las boquillas G1 y G2 de 3/4" (visor de nivel) se montó en cada tanque un
-    // spool corto: brida SO 3/4" 150#, niple de 100 mm y válvula esférica, manija arriba.
+    // 16/12 (fotos reales G1 y G2): spool de 3/4" compuesto por brida SO 3/4" #150 (4 bulones), niple A53 SCH40 L=100 mm
+    // y válvula esférica VALBOL 3 piezas A105 de 3/4" (soldada SW lado niple × roscada hembra salida) con manija roja.
     {
       if (LEN[20] === undefined) LEN[20] = 0.085;
-      const mG = M(0xb8bec4, { metalness: 0.5, roughness: 0.4 });
+      const mA105 = M(0xa9b0b6, { metalness: 0.68, roughness: 0.36 });      // acero al carbono A105 / niple SCH40
+      const mNut  = M(0x9a895c, { metalness: 0.72, roughness: 0.38 });      // tuercas zincado/bronce de brida
+      const mStud = M(0x3a3e44, { metalness: 0.65, roughness: 0.45 });      // espárragos brida 3/4"
+      const mRed  = M(0xcf2e2a, { metalness: 0.05, roughness: 0.36 });      // funda roja VALBOL + disco VB
+      const UPv   = new V(0, 1, 0);
       [['G1', 1.390, 'superior'], ['G2', 0.200, 'inferior']].forEach(([L, y, pos]) => {
         const d = tdir(300), wd = wdir(d);
         const face = wT(d.clone().multiplyScalar(0.65 + 0.11).setY(y));
+        const xAxis = new V().crossVectors(UPv, wd).normalize();
+        const basis = new THREE.Matrix4().makeBasis(xAxis, UPv, wd);
+
         const gInfo = OBRA_INFO(`Spool visor ${pos} ${L} (${pfx})`,
-          `En la boquilla ${L} de 3/4" del visor de nivel (${pos}): brida slip on 3/4" 150#, niple de 100 mm y válvula esférica (dato del usuario y fotos 12/12/2026). Igual en ácido y soda.`,
-          area, { tag: `OBRA-VIS-${L}-${pfx}`, dn: '3/4"' });
-        const fl = new THREE.Mesh(new THREE.CylinderGeometry(0.0495, 0.0495, 0.02, 24), mG);
-        fl.position.copy(face.clone().addScaledVector(wd, 0.013));
-        fl.quaternion.setFromUnitVectors(new V(0, 1, 0), wd);
-        fl.userData.layer = 'obra'; registerTag(fl, gInfo); obraG.add(fl);
-        const nEnd = face.clone().addScaledVector(wd, 0.103);
-        run(obraG, [face.clone().addScaledVector(wd, 0.003), nEnd], 20, mG, { ...gInfo, tag: undefined }, 'obra');
-        comp(obraG, 'ball', nEnd.clone().addScaledVector(wd, LEN[20] / 2), wd, 20,
-          OBRA_INFO(`Válvula esférica visor ${L} (${pfx})`, `Válvula esférica 3/4" en el spool de la boquilla ${L} del visor de nivel (fotos 12/12/2026).`, area, { tag: `OBRA-HV-${L}-${pfx}`, dn: '3/4"' }),
-          { layer: 'obra', stem: new V(0, 1, 0) });
-        addSnap(obraG, nEnd.clone().addScaledVector(wd, LEN[20]), `Visor ${L} ${pfx}: salida válvula 3/4"`);
+          `En la boquilla ${L} de 3/4" del visor de nivel (${pos}): brida slip on 3/4" #150 (4 bulones) + niple acero al carbono 3/4" SCH40 de 100 mm soldado a la válvula esférica VALBOL 3/4" (fotos reales 16/12/2026). Igual en ácido y soda.`,
+          area, { tag: `OBRA-VIS-${L}-${pfx}`, dn: '3/4"', mat: 'ASTM A105 / A53 Gr.B SCH40' });
+
+        // 1) Spool: brida 3/4" SO #150 + 4 espárragos/tuercas + niple 3/4" SCH40 L = 100 mm
+        const spG = new THREE.Group();
+        spG.position.copy(face);
+        spG.quaternion.setFromRotationMatrix(basis);
+        spG.add(at(cylZ(0.049, 0.016, mA105), 0, 0, 0.008));                // brida 3/4" SO #150
+        for (let i = 0; i < 4; i++) {
+          const a = i * Math.PI / 2 + Math.PI / 4, bx = Math.cos(a) * 0.035, by = Math.sin(a) * 0.035;
+          spG.add(at(cylZ(0.0052, 0.062, mStud), bx, by, -0.002));
+          spG.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.011, 6), mNut).rotateX(Math.PI / 2), bx, by, 0.022));
+          spG.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.011, 6), mNut).rotateX(Math.PI / 2), bx, by, -0.024));
+        }
+        spG.add(at(cylZ(0.017, 0.010, mA105, 0.0135), 0, 0, 0.020));        // cordón de soldadura brida-niple
+        spG.add(at(cylZ(0.01335, 0.100, mA105), 0, 0, 0.066));              // niple 3/4" SCH40 L=100 mm
+        spG.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.layer = 'obra'; } });
+        registerTag(spG, gInfo);
+        obraG.add(spG);
+
+        // 2) Válvula esférica VALBOL 3/4" 3 piezas A105 (SW lado niple × roscada hembra salida) con manija roja
+        const vG = new THREE.Group();
+        vG.position.copy(face.clone().addScaledVector(wd, 0.106));
+        vG.quaternion.setFromRotationMatrix(basis);
+        // Cubo trasero SW soldado al niple (z = 0..22 mm)
+        vG.add(at(cylZ(0.0195, 0.022, mA105), 0, 0, 0.011));
+        // 2 bridas cuadradas del cuerpo 3 piezas + cuerpo central forjado A105 + 4 bulones pasantes
+        vG.add(at(box(0.054, 0.054, 0.010, mA105), 0, 0, 0.026));
+        vG.add(at(cylZ(0.0235, 0.026, mA105), 0, 0, 0.042));
+        vG.add(at(box(0.054, 0.054, 0.010, mA105), 0, 0, 0.058));
+        [[-0.020, -0.020], [-0.020, 0.020], [0.020, -0.020], [0.020, 0.020]].forEach(([bx, by]) => {
+          vG.add(at(cylZ(0.0040, 0.054, INOX), bx, by, 0.042));
+          vG.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.0068, 0.0068, 0.006, 6), INOX).rotateX(Math.PI / 2), bx, by, 0.018));
+          vG.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.0068, 0.0068, 0.006, 6), INOX).rotateX(Math.PI / 2), bx, by, 0.066));
+        });
+        // Salida delantera roscada hembra 3/4" con hueco oscuro interior (z = 62..85 mm)
+        vG.add(at(cylZ(0.0195, 0.023, mA105), 0, 0, 0.0735));
+        vG.add(at(cylZ(0.0115, 0.006, BLK), 0, 0, 0.083));
+        // Vástago superior + disco rojo/blanco VB IND. ARG. + palanca cromada acodada con funda roja VALBOL
+        vG.add(at(cylY(0.011, 0.012, mA105), 0, 0.028, 0.042));
+        vG.add(at(cylY(0.016, 0.003, mRed), 0, 0.036, 0.042));
+        vG.add(at(cylY(0.011, 0.0034, WHITE), 0, 0.0363, 0.042));
+        vG.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.007, 6), INOX), 0, 0.041, 0.042));
+        vG.add(at(cylY(0.0045, 0.008, INOX), 0, 0.046, 0.042));
+        // Palanca plana acodada hacia -X (cerrada, como en las fotos reales) con funda roja VALBOL
+        vG.add(at(box(0.048, 0.004, 0.022, INOX), -0.020, 0.040, 0.042));
+        vG.add(at(box(0.016, 0.004, 0.018, INOX), -0.048, 0.044, 0.042).rotateZ(-0.45));
+        vG.add(at(box(0.024, 0.004, 0.018, INOX), -0.064, 0.048, 0.042));
+        vG.add(at(box(0.064, 0.008, 0.021, mRed), -0.104, 0.048, 0.042));
+        vG.add(at(cylY(0.0105, 0.008, mRed), -0.136, 0.048, 0.042));
+
+        vG.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.layer = 'obra'; } });
+        registerTag(vG, OBRA_INFO(`Válvula esférica visor ${L} (${pfx})`,
+          `Válvula esférica VALBOL 3/4" 3 piezas A105 (extremo SW soldado al niple de 100 mm × salida roscada hembra 3/4") con manija roja en boquilla ${L} del visor de nivel (fotos reales 16/12/2026).`,
+          area, { tag: `OBRA-HV-${L}-${pfx}`, dn: '3/4" SW × Rosca', mat: 'ASTM A105 (VALBOL)' }));
+        obraG.add(vG);
+        addSnap(obraG, face.clone().addScaledVector(wd, 0.191), `Visor ${L} ${pfx}: salida roscada válvula 3/4"`);
       });
     }
     // Boquilla J del sensor de temperatura (dato del usuario 12/12, dictado): brida ciega 2" perforada al centro con
