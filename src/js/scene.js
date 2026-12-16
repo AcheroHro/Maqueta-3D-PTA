@@ -1352,7 +1352,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
   }
 
   buildBatea(0, BASE_ACID, 'Batea Ácido Sulfúrico', 'BAT-A', 5.40);
-  buildBatea(W + 2 * TW + GAP, BASE_SODA, 'Batea Soda Cáustica', 'BAT-S', 4.70);
+  buildBatea(W + 2 * TW + GAP, BASE_SODA, 'Batea Soda Cáustica', 'BAT-S', 5.40);
 
   // Pasillo central de circulación (+200 mm, ancho 0,86 m)
   const hPas = PASILLO_Y - SLAB_BOT;
@@ -3620,13 +3620,13 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       // codo 90° SW horizontal hacia el resumidero y codo 90° SW hacia abajo descargando directo en el resumidero de batea.
       {
         const pRef = wS(3242, 128, -200);
-        const pTee = new V(pRef.x, pRef.y, 4.88);                            // desplazada −700 mm hacia tanque de soda (entre L02 y L03)
+        const pTee = new V(pRef.x, pRef.y, 4.88);                            // entre L02 y L03
         const xSum = 4.00 + 2.55;                                            // eje del resumidero batea soda (6,55 m)
-        const zSum = 4.68;                                                   // descarga dentro del resumidero batea soda (Z = 4,70 m)
+        const zSum = 5.38;                                                   // resumidero batea soda (Z = 5,40 m)
         const mCS  = M(0xbcc3ca, { metalness: 0.68, roughness: 0.34 });      // acero al carbono pintado aluminio/plata
         const mB   = M(0x3a3e44, { metalness: 0.65, roughness: 0.45 });      // bulones brida 1½"
         const dInfo = OBRA_INFO('Descarga L06 a resumidero (Skid Soda · Acero al carbono)',
-          'Modificación en obra sobre colector de vaciado SKS-L06 (fotos reales 16/12/2026): se cortó la línea L06 y se agregó tee 1½" SW A105, bridas 1½" CL150, válvula diafragma 1½" Saunders/VALAM, tramo en acero al carbono A53 con 2 codos 90° SW 3000 descargando directo en el resumidero de la batea de soda.',
+          'Modificación en obra sobre colector de vaciado SKS-L06 (fotos reales 16/12/2026): se cortó la línea L06 y se agregó tee 1½" SW A105, bridas 1½" CL150, válvula diafragma 1½" Saunders/VALAM, tramo en acero al carbono A53 con 2 codos 90° SW 3000 girando hacia el lado de soda diluida y descargando directo en el resumidero de la batea de soda.',
           area, { tag: 'OBRA-VAC-SUM-S', svc: SVC.vac.n, dn: '1½" A53 / A105 SW', mat: 'Acero al carbono A53 / A105' });
 
         const gD = new THREE.Group();
@@ -3666,22 +3666,22 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         const xPipe0 = pTee.x + 0.436, pipeL1 = Math.max(0.06, xSum - xPipe0 - elbR);
         gD.add(at(cylX(OD[40] / 2, pipeL1, mCS), xPipe0 + pipeL1 / 2, pTee.y, pTee.z));
 
-        // 5) Codo 90° SW 3000 horizontal girando hacia -Z (resumidero) + niple horizontal (Z = 5,58 → 5,38 m)
+        // 5) Codo 90° SW 3000 horizontal girando hacia +Z (hacia descarga soda diluida / resumidero Z=5,38 m)
         const elb1 = new THREE.Mesh(new THREE.TorusGeometry(elbR, OD[40] / 2, 12, 16, Math.PI / 2), mCS);
-        elb1.rotation.x = Math.PI / 2;
-        elb1.position.set(xSum - elbR, pTee.y, pTee.z - elbR);
+        elb1.rotation.x = -Math.PI / 2;
+        elb1.position.set(xSum - elbR, pTee.y, pTee.z + elbR);
         gD.add(elb1);
         gD.add(at(cylX(0.034, 0.028, mCS), xSum - elbR, pTee.y, pTee.z));
-        gD.add(at(cylZ(0.034, 0.028, mCS), xSum, pTee.y, pTee.z - elbR));
-        const zRunL = Math.max(0.04, (pTee.z - elbR) - (zSum + elbR));
-        gD.add(at(cylZ(OD[40] / 2, zRunL, mCS), xSum, pTee.y, zSum + elbR + zRunL / 2));
+        gD.add(at(cylZ(0.034, 0.028, mCS), xSum, pTee.y, pTee.z + elbR));
+        const zRunL = Math.max(0.04, (zSum - elbR) - (pTee.z + elbR));
+        gD.add(at(cylZ(OD[40] / 2, zRunL, mCS), xSum, pTee.y, pTee.z + elbR + zRunL / 2));
 
-        // 6) Codo 90° SW 3000 vertical girando hacia abajo (-Y) + bajada dentro del resumidero
+        // 6) Codo 90° SW 3000 vertical girando hacia abajo (-Y) + bajada dentro del resumidero (Z=5,38 m)
         const elb2 = new THREE.Mesh(new THREE.TorusGeometry(elbR, OD[40] / 2, 12, 16, Math.PI / 2), mCS);
-        elb2.rotation.y = Math.PI / 2;
-        elb2.position.set(xSum, pTee.y - elbR, zSum + elbR);
+        elb2.rotation.y = -Math.PI / 2;
+        elb2.position.set(xSum, pTee.y - elbR, zSum - elbR);
         gD.add(elb2);
-        gD.add(at(cylZ(0.034, 0.028, mCS), xSum, pTee.y, zSum + elbR));
+        gD.add(at(cylZ(0.034, 0.028, mCS), xSum, pTee.y, zSum - elbR));
         gD.add(at(cylY(0.034, 0.028, mCS), xSum, pTee.y - elbR, zSum));
         const yEnd = BASE_SODA + 0.06, dropL = Math.max(0.08, (pTee.y - elbR) - yEnd);
         gD.add(at(cylY(OD[40] / 2, dropL, mCS), xSum, yEnd + dropL / 2, zSum));
