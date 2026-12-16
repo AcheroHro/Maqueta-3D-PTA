@@ -3489,6 +3489,107 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         const sp = placeSpool(obraG, 'salida_soda', O, pX, zUp, mOut, outInfo, 'obra');
         const end = O.clone().addScaledVector(xL, -4.420764).addScaledVector(pX, -1.3512).addScaledVector(zUp, 0.605911);
         S.__salPcf = { O, xL, pX, end, lo: sp.lo };
+
+        // 16/12 (fotos reales): válvula esférica actuada neumática de PVC 2" (+GF+ Typ 230 / PA21) en la brida de 2"
+        // cerca del piso de la salida de soda diluida: brida PVC 2" CL150 pegada (abulonada contra la brida de acero)
+        // y salida en enchufe PVC SCH80 de 2" para continuar con cañería PVC SCH80.
+        {
+          const uyS = new V().crossVectors(zUp, pX).normalize();
+          const dirOut = uyS.clone().negate();                              // dirección saliente desde la brida 2" de piso
+          const gfBasis = new THREE.Matrix4().makeBasis(pX, zUp, dirOut);   // +X hacia interior batea, +Y arriba, +Z saliente
+          const gfG = new THREE.Group();
+          gfG.position.copy(end);
+          gfG.quaternion.setFromRotationMatrix(gfBasis);
+
+          const mPvcDk = M(0x636970, { metalness: 0.05, roughness: 0.48 }); // brida PVC 2" CL150 gris oscuro
+          const mPvcLt = M(0xb4babf, { metalness: 0.04, roughness: 0.42 }); // cuerpo y tuercas PVC-C gris claro (+GF+)
+          const mBlk   = M(0x1f2226, { metalness: 0.10, roughness: 0.48 }); // acople negro + caja override
+          const mOrg   = M(0xf2741f, { metalness: 0.06, roughness: 0.36 }); // actuador neumático naranja +GF+ PA21
+          const mOvr   = M(0xe84a2a, { metalness: 0.05, roughness: 0.38 }); // palanca manual override naranja-roja
+          const mYlw   = M(0xf0c819, { metalness: 0.05, roughness: 0.36 }); // indicador amarillo + puerto aire
+          const mGrn   = M(0x289a48, { metalness: 0.05, roughness: 0.40 }); // puerto aire verde
+          const mNut   = M(0x9a895c, { metalness: 0.72, roughness: 0.38 }); // tuercas zincadas brida 2"
+
+          // 1) Brida PVC 2" CL150 (gris oscuro) abulonada con 4 espárragos/tuercas contra la brida de acero
+          gfG.add(at(cylZ(FL[50] / 2, 0.020, mPvcDk), 0, 0, 0.010));
+          for (let i = 0; i < 4; i++) {
+            const a = i * Math.PI / 2 + Math.PI / 4, bx = Math.cos(a) * 0.060, by = Math.sin(a) * 0.060;
+            gfG.add(at(cylZ(0.0072, 0.066, M(0x3a3e44, { metalness: 0.65, roughness: 0.45 })), bx, by, 0.002));
+            gfG.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.012, 6), mNut).rotateX(Math.PI / 2), bx, by, 0.026));
+            gfG.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.012, 6), mNut).rotateX(Math.PI / 2), bx, by, -0.024));
+          }
+
+          // 2) Cuerpo válvula esférica PVC 2" +GF+ unión doble (enchufe trasero + 2 tuercas nervadas + salida SCH80)
+          gfG.add(at(cylZ(0.036, 0.030, mPvcLt), 0, 0, 0.034));             // niple/enchufe pegado a brida PVC
+          gfG.add(at(cylZ(0.047, 0.074, mPvcLt), 0, 0, 0.121));             // cuerpo central esférico PVC
+          gfG.add(at(cylY(0.004, 0.022, INOX), 0, -0.056, 0.121));          // perno guía inferior
+          [0.066, 0.176].forEach(zNut => {
+            gfG.add(at(cylZ(0.056, 0.034, mPvcLt), 0, 0, zNut));
+            for (let i = 0; i < 8; i++) {
+              const a = i * Math.PI / 4;
+              const rib = box(0.008, 0.008, 0.030, mPvcLt);
+              rib.position.set(Math.cos(a) * 0.056, Math.sin(a) * 0.056, zNut);
+              rib.rotation.z = a;
+              gfG.add(rib);
+            }
+          });
+          // Enchufe saliente 2" PVC SCH80 abierto para continuar la cañería
+          gfG.add(at(cylZ(0.036, 0.044, mPvcLt), 0, 0, 0.214));
+          gfG.add(at(cylZ(0.026, 0.006, BLK), 0, 0, 0.234));
+
+          // 3) Saddle / caja negra +GF+ con etiquetas y palanca manual override naranja-roja hacia interior (+X)
+          gfG.add(at(box(0.082, 0.034, 0.092, mBlk), 0, 0.060, 0.121));
+          gfG.add(at(box(0.066, 0.078, 0.068, mBlk), 0, 0.116, 0.121));
+          // Etiquetas blancas +GF+ y triángulo amarillo de advertencia en ambos lados
+          [-1, 1].forEach(sx => {
+            gfG.add(at(box(0.002, 0.018, 0.046, WHITE), sx * 0.034, 0.144, 0.121));
+            gfG.add(at(box(0.002, 0.016, 0.016, mYlw), sx * 0.034, 0.114, 0.132));
+          });
+          // Palanca manual override (+X hacia interior de la batea) + gatillo traba negro
+          const ovr = new THREE.Group();
+          ovr.position.set(0.028, 0.100, 0.105);
+          ovr.rotation.z = -0.35;
+          ovr.add(at(box(0.096, 0.016, 0.032, mOvr), 0.046, 0, 0));
+          ovr.add(at(box(0.048, 0.014, 0.022, mBlk), 0.022, 0.014, 0));
+          gfG.add(ovr);
+
+          // 4) Actuador neumático naranja +GF+ PA21 paralelo a la cañería (Z)
+          const yAct = 0.204, zAct = 0.121;
+          gfG.add(at(cylZ(0.046, 0.184, mOrg), 0, yAct, zAct));             // cilindro central naranja
+          gfG.add(at(cylZ(0.049, 0.036, mOrg), 0, yAct, zAct));             // refuerzo central
+          [-0.104, 0.104].forEach(dz => {
+            gfG.add(at(cylZ(0.055, 0.044, mOrg), 0, yAct, zAct + dz));      // tapas extremas nervadas
+            for (let i = 0; i < 8; i++) {
+              const a = i * Math.PI / 4;
+              const rb = box(0.005, 0.005, 0.034, mOrg);
+              rb.position.set(Math.cos(a) * 0.055, yAct + Math.sin(a) * 0.055, zAct + dz);
+              rb.rotation.z = a;
+              gfG.add(rb);
+            }
+          });
+          // Indicador de posición superior (negro + barra amarilla) + 4 tetones superiores de montaje
+          gfG.add(at(cylY(0.017, 0.022, mBlk), 0, yAct + 0.056, zAct));
+          gfG.add(at(box(0.009, 0.025, 0.036, mYlw), 0, yAct + 0.056, zAct));
+          [[-0.018, -0.042], [0.018, -0.042], [-0.018, 0.042], [0.018, 0.042]].forEach(([bx, bz]) => {
+            gfG.add(at(cylY(0.0055, 0.016, mOrg), bx, yAct + 0.050, zAct + bz));
+          });
+          // Puertos neumáticos laterales (+X: verde y amarillo) + etiqueta blanca AUF/OPEN
+          gfG.add(at(cylX(0.009, 0.012, mOrg), 0.048, yAct - 0.022, zAct + 0.016));
+          gfG.add(at(cylX(0.006, 0.004, mGrn), 0.054, yAct - 0.022, zAct + 0.016));
+          gfG.add(at(cylX(0.009, 0.012, mOrg), 0.048, yAct - 0.022, zAct - 0.016));
+          gfG.add(at(cylX(0.006, 0.004, mYlw), 0.054, yAct - 0.022, zAct - 0.016));
+          gfG.add(at(box(0.002, 0.009, 0.034, WHITE), 0.047, yAct - 0.018, zAct - 0.054));
+
+          gfG.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.layer = 'obra'; } });
+          registerTag(gfG, OBRA_INFO('Válvula esférica actuada PVC 2" (+GF+ PA21)',
+            'Válvula esférica neumática Georg Fischer (+GF+ Typ 230 / PA21) de 2" PVC en la brida de 2" cerca del piso de la salida de soda diluida: brida PVC 2" CL150 pegada (abulonada a la brida de acero) y salida en enchufe 2" PVC SCH 80 para continuar la cañería (fotos reales 16/12/2026).',
+            area, { tag: 'OBRA-CV-SAL-S', svc: SVC.sdil.n, dn: '2" PVC CL150 × SCH80', mat: 'PVC-C / PVC SCH 80 (+GF+ PA21)' }));
+          obraG.add(gfG);
+          const gfExit = end.clone().addScaledVector(dirOut, 0.236);
+          addSnap(obraG, gfExit, 'Salida válvula actuada PVC 2" (+GF+): continuar en PVC SCH 80');
+          label(obraG, 'Válvula actuada PVC 2" (+GF+) · continuar PVC SCH80', end.clone().addScaledVector(dirOut, 0.12).add(new V(0, 0.34, 0)), 'lbl obra', 'obra');
+        }
+
         // Flujos animados en la salida diluida de soda (bajada 3"→2", colector de piso y 3 ramas 2")
         {
           const uyS = new V().crossVectors(zUp, pX).normalize();
