@@ -4856,11 +4856,43 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         put(sg, fg, Object.assign({}, base, { t: 'Embudo abierto central de purga/alivio', d: embD, tag: `EMB-${key}`, dn: '6" → ' + PCF_IN[pdn(c.b2)] }), 'val');
       } else if (t.startsWith('REDUCER')) {
         const isSwCoupl = S.isSoda && /CUPLA REDUCCION 1-1\/2" SW x 3\/4" ROSCADA/i.test(c.d);
-        const rMat = isSwCoupl ? M(0x7d848b, { metalness: 0.55, roughness: 0.42 }) : mat;
-        reducer(sg, E[0], E[1], pdn(c.b), pdn(c.b2), rMat, info(
-          isSwCoupl ? `Cupla reducción ¾" roscada × 1½" SW ${pre}-${c.l}` : `Reducción ${PCF_IN[pdn(c.b)]} × ${PCF_IN[pdn(c.b2)]} ${pre}-${c.l}`,
-          { dn: `${PCF_IN[pdn(c.b)]} × ${PCF_IN[pdn(c.b2)]}` }
-        ));
+        if (isSwCoupl) {
+          // 16/12 (foto editada SKS-L07): cupla reducción forjada A105 CL3000 1½" SW arriba × ¾" rosca hembra abajo.
+          // Nota: cylY(rBot, h, mat, rTop) recibe radio inferior primero y radio superior en el 4º parámetro.
+          const pBot = E[0].y <= E[1].y ? E[0] : E[1];
+          const pTop = pBot === E[0] ? E[1] : E[0];
+          const ax = new V().subVectors(pTop, pBot);
+          const L = ax.length();
+          const rBody = 0.0335;                              // OD ≈ 67 mm (cuerpo cilíndrico grueso 1½" CL3000)
+          const rPipe = OD[40] / 2;                          // OD 48.3 mm (caño 1½" arriba)
+          const mBody = M(0xd6dce2, { metalness: 0.16, roughness: 0.62 });
+          const mWeld = M(0xe8ebee, { metalness: 0.10, roughness: 0.50 });
+          const mFace = M(0x454b52, { metalness: 0.55, roughness: 0.55 });
+          const cg = new THREE.Group();
+          const hBody = L * 0.72;                            // cuerpo cilíndrico principal (~54 mm)
+          const hWeld = L * 0.22;                            // hombro superior con soldadura SW (~16.5 mm)
+          const hNeck = Math.max(L - hBody - hWeld, 0.004);  // salida 1½" superior
+          // Cara inferior plana (donde entra la rosca hembra ¾")
+          cg.add(at(cylY(rBody - 0.001, 0.002, mFace), 0, 0.001, 0));
+          // Cuerpo cilíndrico forjado grueso pintado blanco/gris claro
+          cg.add(at(cylY(rBody, hBody - 0.002, mBody), 0, 0.002 + (hBody - 0.002) / 2, 0));
+          // Hombro superior soldado SW: ancho abajo (rBody) → angosto arriba (rPipe)
+          cg.add(at(cylY(rBody, hWeld, mWeld, rPipe), 0, hBody + hWeld / 2, 0));
+          // Cuello superior 1½" empalmando con el caño vertical
+          cg.add(at(cylY(rPipe, hNeck, mWeld), 0, hBody + hWeld + hNeck / 2, 0));
+          cg.position.copy(pBot);
+          cg.quaternion.setFromUnitVectors(UP, ax.normalize());
+          cg.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+          put(sg, cg, info(`Cupla reducción ¾" roscada × 1½" SW ${pre}-${c.l}`, {
+            dn: '1½" SW × ¾" NPT hembra',
+            mat: 'Acero forjado A105 CL3000 · SW 1½" arriba / rosca hembra ¾" abajo (foto real 16/12)'
+          }), 'pip');
+        } else {
+          reducer(sg, E[0], E[1], pdn(c.b), pdn(c.b2), mat, info(
+            `Reducción ${PCF_IN[pdn(c.b)]} × ${PCF_IN[pdn(c.b2)]} ${pre}-${c.l}`,
+            { dn: `${PCF_IN[pdn(c.b)]} × ${PCF_IN[pdn(c.b2)]}` }
+          ));
+        }
       } else if (t === 'FLANGE' || t === 'FLANGE-BLIND') {
         const d = new V().subVectors(E[1], E[0]); const L = Math.min(Math.max(d.length(), 0.018), 0.06);
         const flMat = S.isSoda && /lado bomba, entrada/i.test(c.d)
