@@ -5874,6 +5874,92 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       // 14/12 (decisión del usuario): se sacaron la tee con niple y el spool pendiente al canal dibujados por la foto del
       // 10/12; quedaban encima del tramo de 2" del PCF de la salida de soda, que los reemplaza.
       label(obraG, 'Aislación + tracing: lleva, falta colocar (provee e instala Atelstam) · alimentación eléctrica de terceros', wS(3000, v.R + 250, 200), 'lbl sup', 'ais');
+
+      // 16/12 (fotos reales): modificación en línea L06 (colector de vaciado Skid Soda) — se cortó L06 y se intercaló
+      // una tee 1½" SW A105 de acero al carbono (pintado aluminio), bridas 1½" CL150, válvula diafragma 1½" Saunders/VALAM,
+      // codo 90° SW horizontal hacia el resumidero y codo 90° SW hacia abajo descargando directo en el resumidero de batea.
+      {
+        const pRef = wS(3242, 128, -200);
+        const pTee = new V(pRef.x, pRef.y, 5.58);                            // entre tee L03 (5,386) y tee L12 (5,705)
+        const xSum = 4.00 + 2.55;                                            // eje del resumidero batea soda (6,55 m)
+        const zSum = 5.38;                                                   // centro resumidero batea soda
+        const mCS  = M(0xbcc3ca, { metalness: 0.68, roughness: 0.34 });      // acero al carbono pintado aluminio/plata
+        const mB   = M(0x3a3e44, { metalness: 0.65, roughness: 0.45 });      // bulones brida 1½"
+        const dInfo = OBRA_INFO('Descarga L06 a resumidero (Skid Soda · Acero al carbono)',
+          'Modificación en obra sobre colector de vaciado SKS-L06 (fotos reales 16/12/2026): se cortó la línea L06 y se agregó tee 1½" SW A105, bridas 1½" CL150, válvula diafragma 1½" Saunders/VALAM, tramo en acero al carbono A53 con 2 codos 90° SW 3000 descargando directo en el resumidero de la batea de soda.',
+          area, { tag: 'OBRA-VAC-SUM-S', svc: SVC.vac.n, dn: '1½" A53 / A105 SW', mat: 'Acero al carbono A53 / A105' });
+
+        const gD = new THREE.Group();
+        const addFl4 = (xPos, boltXOff) => {
+          gD.add(at(cylX(FL[40] / 2, 0.018, mCS), xPos, pTee.y, pTee.z));
+          for (let i = 0; i < 4; i++) {
+            const a = i * Math.PI / 2 + Math.PI / 4, by = Math.sin(a) * 0.049, bz = Math.cos(a) * 0.049;
+            gD.add(at(cylX(0.0058, 0.062, mB), xPos + boltXOff, pTee.y + by, pTee.z + bz));
+            gD.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.0098, 0.0098, 0.010, 6), mCS).rotateZ(Math.PI / 2), xPos + boltXOff - 0.024, pTee.y + by, pTee.z + bz));
+            gD.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.0098, 0.0098, 0.010, 6), mCS).rotateZ(Math.PI / 2), xPos + boltXOff + 0.024, pTee.y + by, pTee.z + bz));
+          }
+        };
+
+        // 1) Tee 1½" SW 3000 forjada A105 intercalada en SKS-L06 + tramos nuevos soldados a ambos lados
+        gD.add(at(cylZ(0.032, 0.130, mCS), pTee.x, pTee.y, pTee.z));
+        gD.add(at(cylZ(0.036, 0.030, mCS), pTee.x, pTee.y, pTee.z - 0.050));
+        gD.add(at(cylZ(0.036, 0.030, mCS), pTee.x, pTee.y, pTee.z + 0.050));
+        gD.add(at(cylX(0.032, 0.070, mCS), pTee.x + 0.035, pTee.y, pTee.z));
+        gD.add(at(cylX(0.036, 0.026, mCS), pTee.x + 0.056, pTee.y, pTee.z));
+        // Tramo plateado del recorte de L06 a ambos lados de la tee nueva
+        gD.add(at(cylZ(OD[40] / 2 + 0.0005, 0.34, mCS), pTee.x, pTee.y, pTee.z));
+
+        // 2) Niple A53 + brida 1½" CL150 entrada a válvula (x = +0.068..+0.205)
+        gD.add(at(cylX(OD[40] / 2, 0.136, mCS), pTee.x + 0.136, pTee.y, pTee.z));
+        addFl4(pTee.x + 0.205, 0.010);
+
+        // 3) Válvula diafragma 1½" Saunders / VALAM negra con volante hacia arriba (+Y)
+        comp(obraG, 'diaph', new V(pTee.x + 0.316, pTee.y, pTee.z), new V(1, 0, 0), 40,
+          OBRA_INFO('Válvula diafragma 1½" descarga L06 a resumidero (Soda)',
+            'Válvula diafragma 1½" Saunders/VALAM en la derivación en acero al carbono de la línea L06 hacia el resumidero de la batea de soda (fotos reales 16/12/2026).',
+            area, { tag: 'OBRA-HV-VAC-SUM-S', svc: SVC.vac.n, dn: '1½"', mat: 'VALAM / Saunders CL150' }),
+          { len: 0.202, layer: 'obra' });
+
+        // 4) Brida 1½" CL150 salida de válvula + niple hasta codo 90° SW horizontal (x = +0.427..xSum)
+        addFl4(pTee.x + 0.427, -0.010);
+        const elbR = 0.046;
+        const xPipe0 = pTee.x + 0.436, pipeL1 = Math.max(0.06, xSum - xPipe0 - elbR);
+        gD.add(at(cylX(OD[40] / 2, pipeL1, mCS), xPipe0 + pipeL1 / 2, pTee.y, pTee.z));
+
+        // 5) Codo 90° SW 3000 horizontal girando hacia -Z (resumidero) + niple horizontal (Z = 5,58 → 5,38 m)
+        const elb1 = new THREE.Mesh(new THREE.TorusGeometry(elbR, OD[40] / 2, 12, 16, Math.PI / 2), mCS);
+        elb1.rotation.x = Math.PI / 2;
+        elb1.position.set(xSum - elbR, pTee.y, pTee.z - elbR);
+        gD.add(elb1);
+        gD.add(at(cylX(0.034, 0.028, mCS), xSum - elbR, pTee.y, pTee.z));
+        gD.add(at(cylZ(0.034, 0.028, mCS), xSum, pTee.y, pTee.z - elbR));
+        const zRunL = Math.max(0.04, (pTee.z - elbR) - (zSum + elbR));
+        gD.add(at(cylZ(OD[40] / 2, zRunL, mCS), xSum, pTee.y, zSum + elbR + zRunL / 2));
+
+        // 6) Codo 90° SW 3000 vertical girando hacia abajo (-Y) + bajada dentro del resumidero
+        const elb2 = new THREE.Mesh(new THREE.TorusGeometry(elbR, OD[40] / 2, 12, 16, Math.PI / 2), mCS);
+        elb2.rotation.y = Math.PI / 2;
+        elb2.position.set(xSum, pTee.y - elbR, zSum + elbR);
+        gD.add(elb2);
+        gD.add(at(cylZ(0.034, 0.028, mCS), xSum, pTee.y, zSum + elbR));
+        gD.add(at(cylY(0.034, 0.028, mCS), xSum, pTee.y - elbR, zSum));
+        const yEnd = BASE_SODA + 0.06, dropL = Math.max(0.08, (pTee.y - elbR) - yEnd);
+        gD.add(at(cylY(OD[40] / 2, dropL, mCS), xSum, yEnd + dropL / 2, zSum));
+
+        gD.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.layer = 'obra'; } });
+        registerTag(gD, dInfo);
+        obraG.add(gD);
+        addSnap(obraG, new V(xSum, yEnd, zSum), 'Descarga L06 Soda en resumidero (Acero al carbono)');
+        label(obraG, 'Descarga L06 a resumidero (A53 + válv. 1½")', new V(pTee.x + 0.34, pTee.y + 0.28, pTee.z), 'lbl obra', 'obra');
+
+        // Flujo animado P&ID de vaciado hacia el resumidero de soda (controlado por OBRA-HV-VAC-SUM-S)
+        pendingFlows.push({
+          id: 'vac_sump_soda', group: scene, direct: true, r: OD[40] / 2,
+          mode: 'vac', chem: 'soda', color: SVC.vac.c,
+          pts: [pTee.clone(), new V(xSum, pTee.y, pTee.z), new V(xSum, pTee.y, zSum), new V(xSum, yEnd, zSum)],
+          speed: 0.65
+        });
+      }
     } else {
       // Foto 10/12 18:36 (dato del usuario): el ácido descarga al canal embebido de la batea (X 2,64..2,84),
       // cubierto con tablones: sale de la línea de piso con tee, válvula diafragma, bridas y codo hacia abajo.
