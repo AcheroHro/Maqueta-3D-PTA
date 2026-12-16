@@ -3843,23 +3843,28 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       }
     }
 
-    // --- Alimentación del tanque de ácido (foto 10/12 18:27): se cortó la cañería existente que corre
-    //     en la canaleta junto al muro de cabecera y se conectó al tanque desde el codo.
-    if (!S.isSoda) {
+    // --- Alimentación del tanque de ácido (PCF del usuario 16/12/2026: "Alimentación acido-CS150-2in (1)", 1" ASTM A53 + SW 3000)
+    //     Reemplaza el recorrido estimado anterior: arranca en codo inferior 90° 1" SW 3000, sube 1,82 m por detrás del
+    //     tanque y entra a 45° con brida 1" SO CL150 RF contra la boquilla A de llenado del tanque de ácido.
+    if (!S.isSoda && OBRA_SPOOLS.alimentacion_acido) {
       const dA = tdir(135);
-      const nA = wT(dA.clone().multiplyScalar(0.75).setY(1.590));
-      const a1 = nA.clone().addScaledVector(dA, 0.08);
-      const zTr = -0.62, yTr = 0.02;         // canaleta existente junto al muro de cabecera (posición y fondo estimados)
-      const a2 = new V(a1.x, a1.y, zTr);
-      const a3 = new V(a1.x, yTr, zTr);
-      const a4 = new V(a1.x - 0.80, yTr, zTr);
+      const nA = wT(dA.clone().multiplyScalar(0.75).setY(1.590));          // cara brida boquilla A (1" 150# RF)
+      const uxA = new V(1, 0, 0), uzA = new V(0, 1, 0), uyA = new V(0, 0, -1);
+      const OAcid = nA.clone()
+        .addScaledVector(uxA, -1.5821773)
+        .addScaledVector(uyA, -0.5121773)
+        .addScaledVector(uzA, -1.8247040);
       const mFeed = obraMat(M(SVC.a98.c), SVC.a98.c, GALV_HEX, 0.6, 0.35);
-      run(obraG, [nA, a1, a2, a3, a4], 25, mFeed, OBRA_INFO('Alimentación tanque de ácido (obra)',
-        'Se cortó la cañería existente de ácido que corre en la canaleta junto al muro de cabecera y se conectó al tanque desde el codo (dicho por el usuario y foto 10/12/2026). Entra por la brida de llenado (boquilla A); posición de la canaleta y diámetro estimados.',
-        area, { tag: 'OBRA-ALIM-A', svc: SVC.a98.n, dn: '1" (a verificar)' }), 'obra');
-      label(obraG, 'Alimentación ácido desde cañería existente (obra)', a2.clone().add(new V(0, 0.14, 0)), 'lbl obra', 'obra');
-      label(obraG, 'Corte en codo existente', a4.clone().add(new V(0, 0.16, 0)), 'lbl sup', 'obra');
-      addSnap(obraG, a3, 'Alimentación ácido en canaleta');
+      const feedInfo = OBRA_INFO('Alimentación tanque de ácido 1" (PCF 16/12)',
+        'Spool del usuario (PCF "Alimentación acido-CS150-2in"): cañería 1" ASTM A53 sin costura (tramo vertical 1780 mm + tramo 45° 260 mm), 2 codos 90° SW 3000 ASME B16.11 y brida 1" SO CL150 RF conectada a la boquilla A de llenado del tanque de ácido.',
+        area, { tag: 'OBRA-ALIM-A', svc: SVC.a98.n, dn: '1" SCH40 · SW 3000', mat: 'ASTM A53 / A105 (AES-CS150-A53)' });
+      placeSpool(obraG, 'alimentacion_acido', OAcid, uxA, uzA, mFeed, feedInfo, 'obra');
+      const pBot = OAcid.clone().addScaledVector(uxA, 1.762352).addScaledVector(uyA, 0.714704);
+      const pTop = OAcid.clone().addScaledVector(uxA, 1.784704).addScaledVector(uyA, 0.714704).addScaledVector(uzA, 1.824704);
+      label(obraG, 'Alimentación tanque de ácido 1" (PCF 16/12)', pTop.clone().add(new V(0, 0.18, 0)), 'lbl obra', 'obra');
+      label(obraG, 'Codo 1" SW arranque alimentación ácido', pBot.clone().add(new V(0, 0.16, 0)), 'lbl obra', 'obra');
+      addSnap(obraG, pBot, 'Codo 1" SW alimentación ácido');
+      addSnap(obraG, nA, 'Brida 1" boquilla A alimentación ácido');
     }
 
     // --- Vaciado del tanque al skid (fotos 10/12 18:34 ácido y 18:37 soda): por decisión de L. Stroppiana
