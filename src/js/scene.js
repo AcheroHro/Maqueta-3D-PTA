@@ -924,8 +924,62 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     c.add(at(cylY(0.016, 0.048, STEEL), 0, 0.20, 0));
   };
 
-  /* --- FRL de la línea de aire --- */
-  B.frl = function (c) { frlUnit(c, 0, 0, 0, 1.8); };
+  /* --- FRL de la línea de aire: MICRO FR QBM1 (0.103.002.332) + adaptadores ABAC inox (foto real 15/12/2026) --- */
+  B.frl = function (c) {
+    const mBody = M(0xd8d7d0, { metalness: 0.04, roughness: 0.45 });     // cuerpo y carcasa protectora gris claro
+    const mThd  = M(0xc4c3bc, { metalness: 0.08, roughness: 0.50 });     // cuello roscado gris bajo perilla
+    const mRec  = M(0x363a40, { metalness: 0.10, roughness: 0.55 });     // aro / cuello oscuro entre cuerpo y vaso
+    const mKnob = M(0x1b1e22, { metalness: 0.12, roughness: 0.45 });     // perilla superior negra y purga inferior
+    const mBlue = M(0x2f8ee5, { metalness: 0.05, roughness: 0.35 });     // traba deslizante azul MICRO
+    const mBowl = M(0x1f252c, { metalness: 0.05, roughness: 0.18, transparent: true, opacity: 0.74 }); // vaso oscuro
+
+    // 1) Bloque cabezal rectangular gris claro con marco frontal para manómetro
+    c.add(at(box(0.052, 0.050, 0.048, mBody), 0, 0, 0));
+    c.add(at(box(0.007, 0.048, 0.008, mBody), -0.0225, 0, 0.023));
+    c.add(at(box(0.007, 0.048, 0.008, mBody),  0.0225, 0, 0.023));
+    c.add(at(box(0.040, 0.040, 0.003, mRec), 0, 0, 0.0235));
+    // Manómetro frontal integrado (0–16 bar, carátula blanca hacia +Z)
+    c.add(at(cylZ(0.0175, 0.007, mBody), 0, 0, 0.0245));
+    const f = facePlate(0.0155, dialTex(16, 'bar', 5.0), WHITE);
+    f.position.set(0, 0, 0.0283);
+    c.add(f);
+    const gl = new THREE.Mesh(new THREE.CircleGeometry(0.016, 24), GLASS);
+    gl.position.set(0, 0, 0.029);
+    c.add(gl);
+
+    // 2) Cuello roscado gris + perilla cilíndrica negra acanalada de regulación superior
+    c.add(at(box(0.040, 0.008, 0.040, mBody), 0, 0.029, 0));
+    c.add(at(cylY(0.016, 0.022, mThd), 0, 0.044, 0));
+    c.add(at(cylY(0.0185, 0.054, mKnob), 0, 0.082, 0));
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      const rib = box(0.0035, 0.048, 0.0035, mKnob);
+      rib.position.set(Math.cos(a) * 0.0185, 0.082, Math.sin(a) * 0.0185);
+      rib.rotation.y = -a;
+      c.add(rib);
+    }
+
+    // 3) Vaso filtrante oscuro con carcasa protectora gris claro, ventanas laterales, traba azul MICRO y purga
+    c.add(at(box(0.044, 0.008, 0.044, mRec), 0, -0.029, 0));
+    c.add(at(cylY(0.018, 0.090, mBowl), 0, -0.079, 0));
+    c.add(at(box(0.044, 0.012, 0.044, mBody), 0, -0.039, 0));             // borde superior de la carcasa
+    c.add(at(box(0.042, 0.018, 0.042, mBody), 0, -0.120, 0));             // base inferior de la carcasa
+    c.add(at(box(0.018, 0.078, 0.008, mBody), 0, -0.080, 0.019));         // nervio frontal central
+    c.add(at(box(0.022, 0.028, 0.009, mBody), 0, -0.058, 0.021));         // alojamiento de traba frontal
+    c.add(at(box(0.042, 0.078, 0.010, mBody), 0, -0.080, -0.017));        // espalda de la carcasa
+    c.add(at(box(0.007, 0.078, 0.014, mBody), -0.019, -0.080, 0.014));    // pilar delantero izq (deja ventana al vaso)
+    c.add(at(box(0.007, 0.078, 0.014, mBody),  0.019, -0.080, 0.014));    // pilar delantero der (deja ventana al vaso)
+    c.add(at(box(0.015, 0.013, 0.007, mBlue), 0, -0.041, 0.0235));        // traba azul deslizante MICRO
+    c.add(at(box(0.016, 0.0035, 0.001, mBlue), 0, -0.120, 0.0216));       // marca azul MICRO inferior
+    c.add(at(cylY(0.005, 0.016, mKnob), 0, -0.135, 0));                   // purga roscada inferior
+
+    // 4) Adaptadores hexagonales inox ABAC a ambos lados (pos.59 + pos.60, cubriendo L=148,3 mm hasta el caño ½")
+    [-1, 1].forEach(s => {
+      c.add(at(hexY(0.024, 0.018, INOX).rotateZ(Math.PI / 2), s * 0.035, 0, 0));   // adaptador interior G1/4→G1/2
+      c.add(at(cylX(0.0085, 0.012, INOX), s * 0.048, 0, 0));                        // tramo roscado intermedio
+      c.add(at(hexY(0.032, 0.024, INOX).rotateZ(Math.PI / 2), s * 0.062, 0, 0));   // adaptador exterior ABAC inox
+    });
+  };
 
   /* --- Unión de mallas por material dentro de cada equipo (menos llamadas de dibujo, mejor en el celular) --- */
   function detMerge(g) {
@@ -2361,7 +2415,6 @@ window.initMaquetaScene = function initMaquetaScene(container) {
           fl.position.copy(mid); fl.quaternion.setFromUnitVectors(UP, ax.clone().normalize());
           put(sg, fl, info(`Te de dilución ${v.td} · vaina + brida ciega`, { tag: v.td }), 'val');
         } else if (/FILTRO/.test(d)) {
-          pipe(sg, E[0], E[1], 15, mat, null, 'val');
           comp(sg, 'frl', mid, ax, dn, info(`Filtro regulador ${v.frl}`, { tag: v.frl }));
         } else if (/MANOMETRO/.test(d)) {
           pipe(sg, E[0], E[1], 15, STEEL, null, 'val');
