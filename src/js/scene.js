@@ -2430,11 +2430,12 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         list.push(Object.assign({}, c, { d: 'VALV. ESFERICA 2" CL150 RF B16.10 pos.5 (conexion skid, movida en obra)', obra: OBRA_CV }));
         return;
       }
-      // Obra (dato del usuario 12/12/2026): las válvulas de 3" de la salida diluida no se montaron en los skids porque
-      // se salían de la batea. El colector de 3" termina en la brida; la posición de las válvulas la define L. Stroppiana.
-      if (/^L01-/.test(c.l) && Math.min(...c.e.map(e => e[0])) >= 5240) return;
-      if (c.l === 'L14' && Math.min(...(c.e.length ? c.e : [c.c]).map(e => e[0])) >= 5240) return;   // venteo ½" del tramo que no está
-      if (/^L01-/.test(c.l) && c.t === 'FLANGE' && Math.max(...c.e.map(e => e[0])) >= 5240) {
+      // Obra (dato del usuario 12/12/2026 + modif. 16/12 en Ácido: +296 mm por 2 pares bridas 4" + niples 100 mm):
+      // las válvulas de 3" de la salida diluida no se montaron en los skids porque se salían de la batea.
+      const cutX = S.isSoda ? 5240 : 5535;
+      if (/^L01-/.test(c.l) && Math.min(...c.e.map(e => e[0])) >= cutX) return;
+      if (c.l === 'L14' && Math.min(...(c.e.length ? c.e : [c.c]).map(e => e[0])) >= cutX) return;   // venteo ½" del tramo que no está
+      if (/^L01-/.test(c.l) && c.t === 'FLANGE' && Math.max(...c.e.map(e => e[0])) >= cutX) {
         list.push(Object.assign({}, c, { obra: ' · OBRA 12/12: el colector de 3" termina en esta brida; las válvulas de 3" de salida no están montadas (se salían de la batea) y su nueva posición la define Luciano Stroppiana (dato del usuario).' }));
         return;
       }
@@ -3467,9 +3468,9 @@ window.initMaquetaScene = function initMaquetaScene(container) {
 
     // --- Bajada de la salida diluida al piso en el extremo del skid
     // 12/12: el colector de 3" termina en la brida (PCF x 5245 → local 5463); las válvulas de 3" no están montadas.
-    const tiO = wS(5463, 2067, 200);
-    const o1 = wS(5558, 2067, 200);
-    const o2 = new V(o1.x, wS(5558, 110, 200).y, o1.z);
+    const tiO = wS(S.isSoda ? 5463 : 5758, 2067, 200);
+    const o1 = wS(S.isSoda ? 5558 : 5853, 2067, 200);
+    const o2 = new V(o1.x, wS(S.isSoda ? 5558 : 5853, 110, 200).y, o1.z);
     const o3 = o2.clone().add(new V(0.90, 0, 0));
     const outInfo = OBRA_INFO(`Bajada salida diluida al piso (${pfx})`,
       `Desde la brida de salida 3" baja junto al muro de fondo de la batea y sigue a nivel de piso. ${S.isSoda ? 'Acero al carbono pintado de blanco' : 'CPVC gris'} en fotos 10/12/2026. SUPUESTO: dirección y destino del tramo de piso.`,
