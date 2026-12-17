@@ -983,7 +983,7 @@
       curTab = t;
       tabs.forEach(b => { const on = b.dataset.tab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
       document.querySelectorAll('.tabp').forEach(p => { p.hidden = p.id !== 'tab-' + t; });
-      if (t === 'mto') renderMTO();
+      if (t === 'mto') { renderMTO(); renderMQ(); }
       updatePins();
       comisTab(t);
     }
@@ -1334,6 +1334,125 @@
       }
     });
 
+
+    /* =================== 2b. CONSULTA RÁPIDA DE MATERIALES =================== */
+    // Totales por skid, por línea o generales, con buscador. Lee el mismo MTO automático (sin margen de desperdicio).
+    const MQ = { v: 'gen', q: '', pen: false, open: new Set() };
+    const mqAll = () => { if (!MTO) MTO = buildMTO(); return MTO; };
+    const mqNum = (x, d) => x.toFixed(d).replace('.', ',');
+    const mqNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/½/g, '1/2').replace(/¼/g, '1/4').replace(/¾/g, '3/4').replace(/⅝/g, '5/8');
+    const mqScope = r => MQ.v === 'A' ? (r.area === 'Ácido' && r.origen === 'Skid PCF')
+      : MQ.v === 'S' ? (r.area === 'Soda' && r.origen === 'Skid PCF')
+      : MQ.v === 'obra' ? r.origen === 'Interconexión obra' : true;
+    // Reparte cada renglón del MTO por elemento de avance (línea del skid o conjunto de obra)
+    function mqByItem() {
+      const m = new Map();
+      mqAll().forEach(r => Object.entries(r.ids || {}).forEach(([id, q]) => {
+        if (MQ.pen && !stMatch('pen', id)) return;
+        const k = id || '(sin asignar)';
+        const L = m.get(k) || []; L.push({ cat: r.cat, desc: r.desc, dn: r.dn, unit: r.unit, area: r.area, origen: r.origen, qty: q }); m.set(k, L);
+      }));
+      return m;
+    }
+    function mqRowsScoped() {
+      const out = new Map();
+      mqAll().filter(mqScope).forEach(r => {
+        const q = MQ.pen ? Object.entries(r.ids || {}).reduce((s, [id, v]) => s + (stMatch('pen', id) ? v : 0), 0) : r.qty;
+        if (q < 1e-9) return;
+        const k = [r.cat, r.desc, r.dn, r.unit].join('|');
+        const x = out.get(k) || { cat: r.cat, desc: r.desc, dn: r.dn, unit: r.unit, qty: 0 };
+        x.qty += q; out.set(k, x);
+      });
+      return [...out.values()];
+    }
+    function mqTotals(rows) {
+      const t = { can: 0, acc: 0, val: 0, ins: 0, esp: 0, dn: new Map() };
+      rows.forEach(r => {
+        if (r.cat === 'Cañería') { t.can += r.qty; t.dn.set(r.dn, (t.dn.get(r.dn) || 0) + r.qty); }
+        else if (r.cat === 'Válvulas') t.val += r.qty;
+        else if (r.cat === 'Instrumentos') t.ins += r.qty;
+        else if (r.cat === 'Bulonería B16.5') { if (/^Espárrago/.test(r.desc)) t.esp += r.qty; }
+        else t.acc += r.qty;
+      });
+      return t;
+    }
+    const mqShort = t => [t.can > 0 ? `${mqNum(t.can, 1)} m caño` : '', t.acc ? `${Math.round(t.acc)} acc.` : '', t.val ? `${Math.round(t.val)} válv.` : '', t.ins ? `${Math.round(t.ins)} instr.` : '', t.esp ? `${Math.round(t.esp)} esp.` : ''].filter(Boolean).join(' · ') || 'sin material';
+    function mqCards(t) {
+      const dn = [...t.dn.entries()].sort((a, b) => a[0].localeCompare(b[0], 'es', { numeric: true }))
+        .map(([d, m]) => `<span>${esc(d || 's/d')}: <b>${mqNum(m, 1)} m</b></span>`).join('');
+      return `<div class="mq-cards">
+        <div><b>${mqNum(t.can, 1)}</b><span>m de caño</span></div>
+        <div><b>${Math.round(t.acc)}</b><span>accesorios y bridas</span></div>
+        <div><b>${Math.round(t.val)}</b><span>válvulas</span></div>
+        <div><b>${Math.round(t.esp)}</b><span>espárragos</span></div>
+      </div>${dn ? `<div class="mq-dn">${dn}</div>` : ''}`;
+    }
+    const mqRowHtml = r => `<div class="mto-r"><span class="mto-d">${esc(r.desc)}<small>${esc(r.dn || '')}${r.cat ? ' · ' + esc(r.cat) : ''}</small></span><b>${r.unit === 'm' ? mqNum(r.qty, 2) : Math.round(r.qty)} ${r.unit}</b></div>`;
+    const mqSort = (a, b) => (CAT_ORDER.indexOf(a.cat) - CAT_ORDER.indexOf(b.cat)) || a.desc.localeCompare(b.desc, 'es') || String(a.dn).localeCompare(String(b.dn), 'es', { numeric: true });
+    function renderMQ() {
+      const box = $('mqList'); if (!box) return;
+      document.querySelectorAll('#mqChips button').forEach(b => b.classList.toggle('on', b.dataset.v === MQ.v));
+      const q = mqNorm(MQ.q.trim());
+      const hit = s => !q || q.split(/\s+/).every(w => mqNorm(s).includes(w));
+      if (MQ.v !== 'lin') {
+        const rows = mqRowsScoped().filter(r => hit(`${r.desc} ${r.dn} ${r.cat}`)).sort(mqSort);
+        $('mqCards').innerHTML = mqCards(mqTotals(rows));
+        if (!rows.length) { box.innerHTML = '<div class="mto-empty">Sin materiales para esta consulta.</div>'; return; }
+        let html = '', cat = '';
+        rows.forEach(r => { if (r.cat !== cat) { cat = r.cat; html += `<div class="mto-c">${esc(cat)}</div>`; } html += mqRowHtml(Object.assign({}, r, { cat: '' })); });
+        box.innerHTML = html;
+        return;
+      }
+      // Por línea
+      const by = mqByItem();
+      const ids = [...by.keys()].sort((a, b) => {
+        const A = items.get(a), B = items.get(b);
+        return ((A ? A.area + A.grp : 'zz') + a).localeCompare((B ? B.area + B.grp : 'zz') + b, 'es', { numeric: true });
+      });
+      let all = [];
+      let html = '', grp = '';
+      ids.forEach(id => {
+        const it = items.get(id), name = it ? it.name : id;
+        let L = by.get(id);
+        const lineHit = hit(`${id} ${name}`);
+        if (!lineHit) L = L.filter(r => hit(`${r.desc} ${r.dn} ${r.cat}`));
+        if (!L.length) return;
+        all = all.concat(L);
+        const g = it ? `${it.grp}` : 'Sin asignar';
+        if (g !== grp) { grp = g; html += `<div class="mto-c">${esc(g)}</div>`; }
+        const t = mqTotals(L), open = MQ.open.has(id) || (!!q && !lineHit);
+        const merged = new Map();
+        L.forEach(r => { const k = [r.cat, r.desc, r.dn, r.unit].join('|'); const x = merged.get(k) || Object.assign({}, r, { qty: 0 }); x.qty += r.qty; merged.set(k, x); });
+        html += `<div class="mq-ln${open ? ' open' : ''}" data-id="${esc(id)}">
+          <button type="button" class="mq-lh" data-act="tg"><b>${esc(id)}</b><span>${esc(name !== id ? name : '')}</span><small>${esc(mqShort(t))}</small></button>
+          <div class="mq-lb">${[...merged.values()].sort(mqSort).map(mqRowHtml).join('')}
+          ${it ? `<div class="row-btn"><button type="button" class="sm" data-act="ver">Ver en 3D</button></div>` : ''}</div></div>`;
+      });
+      $('mqCards').innerHTML = mqCards(mqTotals(all));
+      box.innerHTML = html || '<div class="mto-empty">Ninguna línea coincide.</div>';
+    }
+    if ($('mqChips')) {
+      $('mqChips').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; MQ.v = b.dataset.v; renderMQ(); });
+      $('mqQ').addEventListener('input', () => { MQ.q = $('mqQ').value; renderMQ(); });
+      $('mqPen').addEventListener('change', () => { MQ.pen = $('mqPen').checked; renderMQ(); });
+      $('mqList').addEventListener('click', e => {
+        const ln = e.target.closest('.mq-ln'); if (!ln) return;
+        const id = ln.dataset.id, act = e.target.closest('[data-act]');
+        if (!act) return;
+        if (act.dataset.act === 'tg') { MQ.open.has(id) ? MQ.open.delete(id) : MQ.open.add(id); ln.classList.toggle('open'); }
+        if (act.dataset.act === 'ver') { const it = items.get(id); if (it) flyToObjs(it.meshes); }
+      });
+    }
+    // Resumen para el inspector: «Materiales: 3,2 m caño · 6 acc. · 2 válv.» del elemento tocado
+    function mqItemShort(id) { const L = mqByItem().get(id); return L ? mqShort(mqTotals(L)) : ''; }
+    function mqOpenItem(id) {
+      MQ.v = 'lin'; MQ.q = ''; MQ.pen = false; MQ.open = new Set([id]);
+      if ($('mqQ')) $('mqQ').value = ''; if ($('mqPen')) $('mqPen').checked = false;
+      setTab('mto');
+      const el = document.querySelector(`.mq-ln[data-id="${CSS.escape(id)}"]`);
+      if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+
     /* =================== 3. PUNCH LIST =================== */
     const findBy = pred => { const r = []; scene.traverse(o => { const i = o.userData && o.userData.info; if (i && pred(i, o)) r.push(o); }); return r; };
     const byTag = tag => findBy(i => i.tag === tag);
@@ -1511,12 +1630,15 @@
         const st = stateOf(id), it = items.get(id);
         box.innerHTML = `<span title="${esc(it ? it.name : id)}"><i class="i-dot" style="background:#${ST[st].c.toString(16).padStart(6, '0')}"></i>Avance</span>` +
           `<select data-id="${esc(id)}" aria-label="Estado de avance">${ST_KEYS.map(k => `<option value="${k}"${k === st ? ' selected' : ''}>${ST[k].n}</option>`).join('')}</select>`;
+        const ms = mqItemShort(id);
+        if (ms) box.insertAdjacentHTML('beforeend', `<button type="button" class="sm mq-ib" data-act="mq" title="Ver materiales de ${esc(id)}">Materiales: ${esc(ms)}</button>`);
       }
       comisInspector(box, top, inf);
       box.insertAdjacentHTML('beforeend', `<button type="button" class="sm" data-act="np">+ Crear pendiente aquí</button>`);
       infoBox.appendChild(box);
       const sel = box.querySelector('select');
       if (sel) sel.addEventListener('change', () => setState(sel.dataset.id, sel.value));
+      const mqB = box.querySelector('[data-act="mq"]'); if (mqB) mqB.addEventListener('click', () => mqOpenItem(id));
       box.querySelector('[data-act="np"]').addEventListener('click', () => {
         if (box.querySelector('.i-pf')) return;
         const f = document.createElement('div');

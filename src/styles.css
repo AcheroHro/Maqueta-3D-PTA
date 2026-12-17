@@ -345,3 +345,21 @@ label.chk.sm{font-size:11px;margin:0}
 .sim-btn.to-open{background:#16a34a;border-color:#15803d;color:#fff}
 
 
+
+/* Consulta rápida de materiales */
+.mq-chips{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
+.mq-chips button{font:inherit;font-size:11.5px;padding:3px 8px;border:1px solid var(--line);border-radius:12px;background:var(--panel-solid);color:var(--ink);cursor:pointer}
+.mq-chips button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.mq-f{display:flex;flex-direction:column;gap:4px;margin:4px 0}
+.mq-f input[type=search]{font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel-solid);color:var(--ink)}
+.mq-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:6px 0 2px}
+.mq-cards>div{background:var(--acc-soft);border-radius:6px;padding:4px;text-align:center}
+.mq-cards b{display:block;font-size:15px}.mq-cards span{font-size:10px;color:var(--mute)}
+.mq-dn{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:11px;color:var(--mute);margin:2px 0 6px}
+.mq-ln{border-bottom:1px solid var(--line-soft)}
+.mq-lh{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;width:100%;text-align:left;background:none;border:0;padding:4px 0;font:inherit;font-size:12px;color:var(--ink);cursor:pointer}
+.mq-lh span{color:var(--mute);font-size:11px}.mq-lh small{flex-basis:100%;color:var(--mute);font-size:10.5px}
+.mq-lb{display:none;padding:0 0 6px 8px}.mq-ln.open .mq-lb{display:block}
+.mq-ln.open .mq-lh b{color:var(--acc)}
+.mq-ib{display:block;margin-top:4px;text-align:left}
+#mqList{margin-bottom:10px}

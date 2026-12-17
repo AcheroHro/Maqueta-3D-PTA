@@ -193,6 +193,11 @@
     </details>
     </div>
     <div class="tabp" id="tab-mto" hidden>
+      <div class="sec-h">Consulta rápida de materiales</div>
+      <div class="mq-chips" id="mqChips"><button type="button" data-v="gen" class="on">General</button><button type="button" data-v="A">Skid ácido</button><button type="button" data-v="S">Skid soda</button><button type="button" data-v="obra">Interconexión</button><button type="button" data-v="lin">Por línea</button></div>
+      <div class="mq-f"><input type="search" id="mqQ" placeholder="Buscar línea o material (ej.: L07, brida 2, caño 1 1/2)" autocomplete="off"><label class="chk"><input type="checkbox" id="mqPen"> Solo lo que falta montar</label></div>
+      <div id="mqCards"></div>
+      <div id="mqList"></div>
       <div class="sec-h">MTO automático (en vivo desde el modelo)</div>
       <div class="mto-f">
         <label>Área <select id="mtoArea"><option value="all">Todas</option><option value="Ácido">Ácido</option><option value="Soda">Soda</option><option value="Común">Común</option></select></label>
