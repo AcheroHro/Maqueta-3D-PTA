@@ -5434,10 +5434,11 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         } else if (c.skey === 'VBSC') {
           // Válvula esférica roscada ½" 3 piezas (tipo GENEBRE) en spools de aire
           const vm = M(0xc2c8ce, { metalness: 0.80, roughness: 0.28 });
-          const side = new V().crossVectors(d, st).normalize();
+          const vSt = key.startsWith('manifold_aire_soda') ? ux.clone().negate() : st; // manija hacia costado libre de la batea (+X)
+          const side = new V().crossVectors(d, vSt).normalize();
           const vg = new THREE.Group();
           vg.position.copy(mid);
-          vg.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(d, st, side));
+          vg.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(d, vSt, side));
           const bCyl = new THREE.Mesh(new THREE.CylinderGeometry(od * 0.78, od * 0.78, L, 16), vm);
           bCyl.rotation.z = Math.PI / 2;
           vg.add(bCyl);
@@ -6802,11 +6803,23 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     const wV2 = SETS[1].sg.localToWorld(mm(395, 1435, -100));                 // salida superior válvula SKS-L13-V2
     const OM = wV2.clone().addScaledVector(uzM, -1.160);                      // (0, 0, 1160) en PCF = wV2
     const pM = (x, y, z) => OM.clone().addScaledVector(uxM, x / 1000).addScaledVector(uyM, y / 1000).addScaledVector(uzM, z / 1000);
+    // Girar 180° las 4 tees ½" SW + sus 4 niples y válvulas esféricas (y -> -y) para que las salidas libres
+    // miren hacia las válvulas 2" de la salida de soda diluida (+Z mundo).
+    const manAdjKey = 'manifold_aire_soda_aj';
+    if (!OBRA_SPOOLS[manAdjKey]) {
+      const C = JSON.parse(JSON.stringify(OBRA_SPOOLS.manifold_aire_soda.comps));
+      const flipY = pt => { if (pt && pt[1]) pt[1] = -pt[1]; };
+      C.forEach(c => {
+        if (c.e) c.e.forEach(flipY);
+        flipY(c.c); flipY(c.b);
+      });
+      OBRA_SPOOLS[manAdjKey] = Object.assign({}, OBRA_SPOOLS.manifold_aire_soda, { comps: C });
+    }
     const mAirMan = obraMat(M(SVC.air.c), SVC.air.c, 0x2a6fb8, 0.45, 0.42);   // azul aire de instrumentos
     const manInfo = OBRA_INFO('Manifold alimentación aire ½" salida soda (PCF 18/12)',
-      'Spool del usuario (PCF "Manifold aire soda-CS150-1/2\""): conectado a la válvula esférica ½" SKS-L13-V2 del colector L13 del Skid de Soda; sube 565 mm, cruza 861,5 mm y baja con 4 tees ½" SW 3000 + 4 válvulas esféricas ½" de alimentación a válvulas 2" de salida de soda diluida + 1 válvula esférica ½" de purga inferior.',
+      'Spool del usuario (PCF "Manifold aire soda-CS150-1/2\""): conectado a la válvula esférica ½" SKS-L13-V2 del colector L13 del Skid de Soda; sube 565 mm, cruza 861,5 mm y baja con 4 tees ½" SW 3000 + 4 válvulas esféricas ½" orientadas hacia la salida de soda diluida (manijas hacia el costado libre) + 1 válvula esférica ½" de purga inferior.',
       'Batea 2 · Soda', { tag: 'OBRA-MANIF-AIRE-S', svc: SVC.air.n, dn: '½" SW 3000 · AES-THD3000', mat: 'ASTM A53 sin costura · codos/tees SW 3000 · 5 válvulas esféricas ½" roscadas' });
-    placeSpool(obraG, 'manifold_aire_soda', OM, uxM, uzM, mAirMan, manInfo, 'obra');
+    placeSpool(obraG, manAdjKey, OM, uxM, uzM, mAirMan, manInfo, 'obra');
 
     const pTopM = pM(-861.496, 0, 1740.748);
     const pBotM = pM(-861.496, 0, 565.272);
