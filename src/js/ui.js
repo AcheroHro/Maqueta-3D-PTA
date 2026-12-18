@@ -928,7 +928,14 @@
     const META = window.__MODEL_META || {};
     const isoHoy = () => new Date().toISOString().slice(0, 10);
     const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-    const areaKey = a => (/soda/i.test(a || '') ? 'Soda' : /[áa]cido/i.test(a || '') ? 'Ácido' : 'Común');
+    const areaKey = a => {
+      const s = a || '';
+      if (/com[uú]n/i.test(s) || (/soda/i.test(s) && /[áa]cido/i.test(s))) return 'Común';
+      if (/soda/i.test(s)) return 'Soda';
+      if (/[áa]cido/i.test(s)) return 'Ácido';
+      return 'Común';
+    };
+    const isExistId = id => /^EXIST-/i.test(id || '');
     const hoy = () => new Date().toLocaleDateString('es-AR');
     function download(name, text, type) {
       const blob = new Blob([text], { type });
@@ -1023,11 +1030,12 @@
       it.meshes.push(mesh);
     }
     function classify(m) {
-      let p = m, ln = null, obraT = null, obraTag = null, av = null, area = null, ais = false, layer = null;
+      let p = m, ln = null, obraT = null, obraTag = null, spTag = null, spT = null, spArea = null, av = null, area = null, ais = false, layer = null;
       while (p && p !== scene) {
         const u = p.userData || {}, i = u.info;
         if (!layer && u.layer) layer = u.layer;
         if (u.layer === 'ais') ais = true;
+        if (!spTag && u.spoolTag) { spTag = u.spoolTag; spT = u.spoolTitle || u.spoolTag; spArea = u.spoolArea || ''; }
         if (i) {
           if (!area && i.area) area = i.area;
           if (!ln && i.ln) ln = i.ln;
@@ -1039,7 +1047,13 @@
       if (layer === 'erg' || layer === 'tie' || layer === 'flow') return;
       if (ais) { addItem('AIS-S', 'Aislación y tracing del skid de soda', 'Soda', 'Skid soda', m); return; }   // solo la soda lleva aislación + tracing
       if (ln) { const k = areaKey(area); addItem(ln, `${ln}${lineDesc(ln) ? ' · ' + lineDesc(ln) : ''}`, k, 'Skid ' + k.toLowerCase(), m); return; }
-      if ((layer === 'obra' || layer === 'bpc') && obraTag) { const k = areaKey(area); addItem(obraTag, obraT, k, 'Interconexiones ' + k.toLowerCase(), m); return; }
+      const tag = spTag || obraTag, title = spTag ? spT : obraT;
+      if ((layer === 'obra' || layer === 'bpc') && tag) {
+        const k = areaKey(spArea || area);
+        const grp = isExistId(tag) ? 'Cañería existente' : (k === 'Común' ? 'Interconexiones comunes' : 'Interconexiones ' + k.toLowerCase());
+        addItem(tag, title || tag, k, grp, m);
+        return;
+      }
       if (av) { addItem(av.id, av.name, av.area, av.grp, m); }
     }
     scene.traverse(m => { if (m.isMesh && !m.isInstancedMesh && !(m.userData && m.userData.bolts)) classify(m); });
@@ -1193,15 +1207,18 @@
       });
       // b) Interconexiones con spool PCF del usuario (cada vez que se colocó en la maqueta)
       const spoolTitles = new Set();
+      const hasSpoolAncestor = o => { for (let p = o; p && p !== scene; p = p.parent) if (p.userData && p.userData.spoolTag) return true; return false; };
       (CTL.SPOOL_USE || []).forEach(u => {
         const sp = CTL.OBRA_SPOOLS[u.key]; if (!sp) return;
         if (u.t) spoolTitles.add(u.t);
         const area = areaKey(u.area);
-        const it = u.tag || titleTag[u.t] || '';
+        const it = u.tag || titleTag[u.t] || ('SPOOL-' + u.key.toUpperCase());
+        const origen = (isExistId(it) || /\(existente\)/i.test(u.t || '')) ? 'Existente' : 'Interconexión obra';
         sp.comps.forEach(c => {
-          const dn = inch(c.e[0][3]);
-          if (c.t === 'PIPE') add(area, 'Interconexión obra', 'PCF', 'Cañería', `Caño ${c.spec || sp.spec}`, dn, len3(c.e[0], c.e[1]) / 1000, 'm', it);
-          else add(area, 'Interconexión obra', 'PCF', catOf(c.t), clean(c.desc), dn, 1, 'u', it);
+          const bore = (c.e && c.e[0] && c.e[0][3]) || (c.b && c.b[3]) || c.pb || 0;
+          const dn = inch(bore);
+          if (c.t === 'PIPE' && c.e && c.e.length >= 2) add(area, origen, 'PCF', 'Cañería', `Caño ${c.spec || sp.spec}`, dn, len3(c.e[0], c.e[1]) / 1000, 'm', it);
+          else add(area, origen, 'PCF', catOf(c.t), clean(c.desc), dn, 1, 'u', it);
         });
       });
       // c) Interconexiones relevadas en obra (sin PCF): caño y codos medidos sobre el modelo
@@ -1209,28 +1226,29 @@
       const odList = Object.keys(OD).map(Number);
       const relev = new Map();
       scene.traverse(o => {
-        if (layerOf(o) !== 'obra') return;
+        if (layerOf(o) !== 'obra' || hasSpoolAncestor(o)) return;
         const i = o.userData && o.userData.info;
         if (!i || !i.tag || !i.t) return;
         if (spoolTitles.has(i.t) || /^PEND-SAL/.test(i.tag) || /^Boquilla|Bandeja/.test(i.t)) return;
         if (!relev.has(i.t)) relev.set(i.t, { t: i.t, area: areaKey(i.area), dn: i.dn || '', tag: i.tag });
       });
       relev.forEach(r => {
-        if (/^Válvula/.test(r.t)) { add(r.area, 'Interconexión obra', 'relevado', 'Válvulas', r.t, r.dn, 1, 'u', r.tag); return; }
-        if (/Radar|Sensor/.test(r.t)) { add(r.area, 'Interconexión obra', 'relevado', 'Instrumentos', r.t, r.dn, 1, 'u', r.tag); return; }
-        if (/^Brida ciega|^Cupla/.test(r.t)) { add(r.area, 'Interconexión obra', 'relevado', 'Accesorios y bridas', r.t, r.dn, 1, 'u', r.tag); return; }
+        const origen = isExistId(r.tag) ? 'Existente' : 'Interconexión obra';
+        if (/^Válvula/.test(r.t)) { add(r.area, origen, 'relevado', 'Válvulas', r.t, r.dn, 1, 'u', r.tag); return; }
+        if (/Radar|Sensor/.test(r.t)) { add(r.area, origen, 'relevado', 'Instrumentos', r.t, r.dn, 1, 'u', r.tag); return; }
+        if (/^Brida ciega|^Cupla/.test(r.t)) { add(r.area, origen, 'relevado', 'Accesorios y bridas', r.t, r.dn, 1, 'u', r.tag); return; }
         // caño y codos de todas las piezas con ese título
         scene.traverse(m => {
-          if (!m.isMesh || !m.geometry) return;
+          if (!m.isMesh || !m.geometry || hasSpoolAncestor(m)) return;
           let p = m, t = null; while (p && !t) { const i = p.userData && p.userData.info; if (i && i.t) t = i.t; p = p.parent; }
           if (t !== r.t) return;
           const g = m.geometry, pr = g.parameters || {};
           if (g.type === 'CylinderGeometry' && Math.abs(pr.radiusTop - pr.radiusBottom) < 1e-6 && pr.height > 0.03) {
             const b = odList.find(b => Math.abs(OD[b] / 2 - pr.radiusTop) < 0.0015);
-            if (b) add(r.area, 'Interconexión obra', 'estimado del modelo', 'Cañería', `Caño · ${r.t}`, inch(b), pr.height, 'm', r.tag);
+            if (b) add(r.area, origen, 'estimado del modelo', 'Cañería', `Caño · ${r.t}`, inch(b), pr.height, 'm', r.tag);
           } else if (g.type === 'TorusGeometry') {
             const b = odList.find(b => Math.abs(OD[b] / 2 - pr.tube) < 0.0015);
-            if (b) add(r.area, 'Interconexión obra', 'estimado del modelo', 'Accesorios y bridas', `Codo · ${r.t}`, inch(b), 1, 'u', r.tag);
+            if (b) add(r.area, origen, 'estimado del modelo', 'Accesorios y bridas', `Codo · ${r.t}`, inch(b), 1, 'u', r.tag);
           }
         });
       });
@@ -1239,11 +1257,15 @@
       const DIA = { 0.0127: '½"', 0.0159: '⅝"' };
       const FLDN = { 0.089: '½"', 0.099: '¾"', 0.108: '1"', 0.117: '1¼"', 0.127: '1½"', 0.152: '2"', 0.190: '3"', 0.229: '4"' };
       B.forEach(j => {
-        const area = j.x < 3.4 ? 'Ácido' : 'Soda';
-        const origen = j.layer === 'obra' || j.layer === 'tk' ? 'Interconexión obra' : 'Skid PCF';
+        const meshes = (j.ms && j.ms.length) ? j.ms : (j.m ? [j.m] : []);
+        const candIds = meshes.map(m => meshItem.get(m) || itemOfObj(m)).filter(Boolean);
+        let it = candIds.find(id => isExistId(id)) || candIds.find(id => !/^TK-/.test(id)) || candIds[0] || '';
+        if (!it) it = j.layer === 'tk' ? (j.x < 3.4 ? 'TK-A' : 'TK-S') : (j.x < 3.4 ? 'SKID-A' : 'SKID-S');
+        const itObj = items.get(it);
+        const area = itObj ? itObj.area : (j.x < 3.4 ? 'Ácido' : 'Soda');
+        const origen = isExistId(it) ? 'Existente' : (j.layer === 'obra' || j.layer === 'tk' ? 'Interconexión obra' : 'Skid PCF');
         const Lmm = Math.ceil(j.L * 1000 / 5) * 5, dia = DIA[j.d] || '';
         const dn = FLDN[Object.keys(FLDN).map(Number).find(k => Math.abs(k - j.od) < 0.002)] || '';
-        const it = j.m ? (meshItem.get(j.m) || itemOfObj(j.m)) : '';
         add(area, origen, 'ASME B16.5', 'Bulonería B16.5', `Espárrago A193 B7 ${dia} × ${Lmm} mm (brida ${dn})`, dia, j.n, 'u', it);
         add(area, origen, 'ASME B16.5', 'Bulonería B16.5', `Tuerca hexagonal A194 2H ${dia}`, dia, 2 * j.n, 'u', it);
       });
@@ -1252,11 +1274,11 @@
     }
     // Filtro por estado de avance: «Solo pendientes» = pendiente, presentado o sin relevar; «Solo montados» = montado.
     // Lo que no se puede asignar a un elemento de avance queda solo en «Todos».
-    const stMatch = (f, id) => { if (!id) return false; const s = stateOf(id); return f === 'mon' ? s === 'mon' : (s === 'pen' || s === 'pre' || s === 'sr'); };
+    const stMatch = (f, id) => { if (!id || isExistId(id)) return false; const s = stateOf(id); return f === 'mon' ? s === 'mon' : (s === 'pen' || s === 'pre' || s === 'sr'); };
     function mtoRows() {
       if (!MTO) MTO = buildMTO();
       const fa = $('mtoArea').value, fo = $('mtoOrigen').value, fe = ($('mtoEstado') && $('mtoEstado').value) || 'all';
-      let rows = MTO.filter(r => (fa === 'all' || r.area === fa) && (fo === 'all' || r.origen === fo));
+      let rows = MTO.filter(r => (fa === 'all' || r.area === fa) && (fo === 'all' ? r.origen !== 'Existente' : r.origen === fo));
       if (fe !== 'all') rows = rows.map(r => {
         const q = Object.entries(r.ids || {}).reduce((s, [id, v]) => s + (stMatch(fe, id) ? v : 0), 0);
         return Object.assign({}, r, { qty: q });
@@ -1341,7 +1363,8 @@
     const mqAll = () => { if (!MTO) MTO = buildMTO(); return MTO; };
     const mqNum = (x, d) => x.toFixed(d).replace('.', ',');
     const mqNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/½/g, '1/2').replace(/¼/g, '1/4').replace(/¾/g, '3/4').replace(/⅝/g, '5/8');
-    const mqScope = r => MQ.v === 'A' ? (r.area === 'Ácido' && r.origen === 'Skid PCF')
+    const mqScope = r => r.origen === 'Existente' ? false
+      : MQ.v === 'A' ? (r.area === 'Ácido' && r.origen === 'Skid PCF')
       : MQ.v === 'S' ? (r.area === 'Soda' && r.origen === 'Skid PCF')
       : MQ.v === 'obra' ? r.origen === 'Interconexión obra' : true;
     // Reparte cada renglón del MTO por elemento de avance (línea del skid o conjunto de obra)
@@ -1362,6 +1385,15 @@
         const k = [r.cat, r.desc, r.dn, r.unit].join('|');
         const x = out.get(k) || { cat: r.cat, desc: r.desc, dn: r.dn, unit: r.unit, qty: 0 };
         x.qty += q; out.set(k, x);
+      });
+      return [...out.values()];
+    }
+    function mqRowsExist() {
+      const out = new Map();
+      mqAll().filter(r => r.origen === 'Existente').forEach(r => {
+        const k = [r.cat, r.desc, r.dn, r.unit].join('|');
+        const x = out.get(k) || { cat: r.cat, desc: r.desc, dn: r.dn, unit: r.unit, qty: 0 };
+        x.qty += r.qty; out.set(k, x);
       });
       return [...out.values()];
     }
@@ -1397,37 +1429,57 @@
       if (MQ.v !== 'lin') {
         const rows = mqRowsScoped().filter(r => hit(`${r.desc} ${r.dn} ${r.cat}`)).sort(mqSort);
         $('mqCards').innerHTML = mqCards(mqTotals(rows));
-        if (!rows.length) { box.innerHTML = '<div class="mto-empty">Sin materiales para esta consulta.</div>'; return; }
         let html = '', cat = '';
         rows.forEach(r => { if (r.cat !== cat) { cat = r.cat; html += `<div class="mto-c">${esc(cat)}</div>`; } html += mqRowHtml(Object.assign({}, r, { cat: '' })); });
-        box.innerHTML = html;
+        // Mostrar cañería existente aparte en General / Interconexión (sin sumar a los totales)
+        if ((MQ.v === 'gen' || MQ.v === 'obra') && !MQ.pen) {
+          const exRows = mqRowsExist().filter(r => hit(`existente ${r.desc} ${r.dn} ${r.cat}`)).sort(mqSort);
+          if (exRows.length) {
+            html += `<div class="mto-c mq-ex-h">Cañería existente (no suma a totales)</div><div class="mq-ex">${exRows.map(mqRowHtml).join('')}</div>`;
+          }
+        }
+        box.innerHTML = html || '<div class="mto-empty">Sin materiales para esta consulta.</div>';
         return;
       }
       // Por línea
       const by = mqByItem();
-      const ids = [...by.keys()].sort((a, b) => {
+      const sortId = (a, b) => {
         const A = items.get(a), B = items.get(b);
         return ((A ? A.area + A.grp : 'zz') + a).localeCompare((B ? B.area + B.grp : 'zz') + b, 'es', { numeric: true });
-      });
+      };
+      const allIds = [...by.keys()];
+      const normIds = allIds.filter(id => !isExistId(id)).sort(sortId);
+      const exIds = MQ.pen ? [] : allIds.filter(id => isExistId(id)).sort(sortId);
       let all = [];
       let html = '', grp = '';
-      ids.forEach(id => {
+      const renderLine = (id, isEx) => {
         const it = items.get(id), name = it ? it.name : id;
         let L = by.get(id);
-        const lineHit = hit(`${id} ${name}`);
+        const lineHit = hit(`${id} ${name}${isEx ? ' existente' : ''}`);
         if (!lineHit) L = L.filter(r => hit(`${r.desc} ${r.dn} ${r.cat}`));
-        if (!L.length) return;
-        all = all.concat(L);
-        const g = it ? `${it.grp}` : 'Sin asignar';
-        if (g !== grp) { grp = g; html += `<div class="mto-c">${esc(g)}</div>`; }
+        if (!L.length) return '';
+        if (!isEx) all = all.concat(L);
         const t = mqTotals(L), open = MQ.open.has(id) || (!!q && !lineHit);
         const merged = new Map();
         L.forEach(r => { const k = [r.cat, r.desc, r.dn, r.unit].join('|'); const x = merged.get(k) || Object.assign({}, r, { qty: 0 }); x.qty += r.qty; merged.set(k, x); });
-        html += `<div class="mq-ln${open ? ' open' : ''}" data-id="${esc(id)}">
-          <button type="button" class="mq-lh" data-act="tg"><b>${esc(id)}</b><span>${esc(name !== id ? name : '')}</span><small>${esc(mqShort(t))}</small></button>
+        return `<div class="mq-ln${open ? ' open' : ''}${isEx ? ' mq-ex' : ''}" data-id="${esc(id)}">
+          <button type="button" class="mq-lh" data-act="tg"><b>${esc(id)}</b><span>${esc(name !== id ? name : '')}</span><small>${esc((isEx ? 'Existente (no suma) · ' : '') + mqShort(t))}</small></button>
           <div class="mq-lb">${[...merged.values()].sort(mqSort).map(mqRowHtml).join('')}
           ${it ? `<div class="row-btn"><button type="button" class="sm" data-act="ver">Ver en 3D</button></div>` : ''}</div></div>`;
+      };
+      normIds.forEach(id => {
+        const it = items.get(id);
+        const block = renderLine(id, false);
+        if (!block) return;
+        const g = it ? `${it.grp}` : 'Sin asignar';
+        if (g !== grp) { grp = g; html += `<div class="mto-c">${esc(g)}</div>`; }
+        html += block;
       });
+      if (exIds.length) {
+        let exHtml = '';
+        exIds.forEach(id => { exHtml += renderLine(id, true); });
+        if (exHtml) html += `<div class="mto-c mq-ex-h">Cañería existente (no suma a totales)</div>` + exHtml;
+      }
       $('mqCards').innerHTML = mqCards(mqTotals(all));
       box.innerHTML = html || '<div class="mto-empty">Ninguna línea coincide.</div>';
     }

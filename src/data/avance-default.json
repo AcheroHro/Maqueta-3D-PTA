@@ -1,4 +1,6 @@
 {
+  "EXIST-AD-3IN": "ter",
+  "OBRA-AD-A": "pen",
   "OBRA-ALIM-A": "mon",
   "OBRA-BC-H-A": "pen",
   "OBRA-BPC-A": "ter",
@@ -34,6 +36,7 @@
   "BASE-A": "mon",
   "SKID-A": "mon",
   "TK-A": "mon",
+  "OBRA-AD-S": "pen",
   "OBRA-ALIM-S": "mon",
   "OBRA-BC-H-S": "pre",
   "OBRA-E-S": "mon",

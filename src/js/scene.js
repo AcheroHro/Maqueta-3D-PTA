@@ -2914,7 +2914,15 @@ window.initMaquetaScene = function initMaquetaScene(container) {
   const SPOOL_USE = [];   // spools PCF colocados en la maqueta (para el MTO)
   function placeSpool(g, key, O, ux, uz, mat, info, layer) {
     const sp = OBRA_SPOOLS[key];
-    SPOOL_USE.push({ key, area: info && info.area, t: info && info.t, tag: info && info.tag });
+    const spTag = (info && info.tag) || ('SPOOL-' + key.toUpperCase());
+    SPOOL_USE.push({ key, area: info && info.area, t: info && info.t, tag: spTag });
+    const spg = new THREE.Group();
+    spg.userData.layer = layer;
+    spg.userData.spoolTag = spTag;
+    spg.userData.spoolTitle = (info && info.t) || (sp && sp.ref) || key;
+    spg.userData.spoolArea = (info && info.area) || '';
+    g.add(spg);
+    g = spg;
     const uy = new V().crossVectors(uz, ux).normalize();
     const P = a => O.clone().addScaledVector(ux, a[0] / 1000).addScaledVector(uy, a[1] / 1000).addScaledVector(uz, a[2] / 1000);
     let first = true;
@@ -5264,7 +5272,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       const e1 = ref.addScaledVector(ax, -ref.dot(ax)).normalize(), e2 = new V().crossVectors(ax, e1);
       const span = hi - lo, studL = span + 2 * (nh + 0.4 * d), mid = lat.clone().addScaledVector(ax, (lo + hi) / 2);
       const L = byLayer[layer] || (byLayer[layer] = { studs: [], nuts: [] });
-      JOINTS.push(Object.defineProperties({ od: spec[0], n, d, L: studL, x: mid.x, layer }, { m: { value: (gr.find(f => f.layer === layer) || gr[0]).m, enumerable: false }, p: { value: mid.clone(), enumerable: false }, ax: { value: ax.clone(), enumerable: false } }));
+      JOINTS.push(Object.defineProperties({ od: spec[0], n, d, L: studL, x: mid.x, layer }, { m: { value: (gr.find(f => f.layer === layer) || gr[0]).m, enumerable: false }, ms: { value: gr.map(f => f.m), enumerable: false }, p: { value: mid.clone(), enumerable: false }, ax: { value: ax.clone(), enumerable: false } }));
       for (let k = 0; k < n; k++) {
         const a = (k + 0.5) * Math.PI * 2 / n;
         const off = e1.clone().multiplyScalar(Math.cos(a) * bc / 2).addScaledVector(e2, Math.sin(a) * bc / 2);

@@ -362,4 +362,6 @@ label.chk.sm{font-size:11px;margin:0}
 .mq-lb{display:none;padding:0 0 6px 8px}.mq-ln.open .mq-lb{display:block}
 .mq-ln.open .mq-lh b{color:var(--acc)}
 .mq-ib{display:block;margin-top:4px;text-align:left}
+.mq-ex-h{margin-top:8px;color:var(--mute);border-top:1px dashed var(--line);padding-top:6px}
+.mq-ex{opacity:.78}
 #mqList{margin-bottom:10px}
