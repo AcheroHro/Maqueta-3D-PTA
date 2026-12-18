@@ -1235,7 +1235,7 @@
       relev.forEach(r => {
         const origen = isExistId(r.tag) ? 'Existente' : 'Interconexión obra';
         if (/^Válvula/.test(r.t)) { add(r.area, origen, 'relevado', 'Válvulas', r.t, r.dn, 1, 'u', r.tag); return; }
-        if (/Radar|Sensor/.test(r.t)) { add(r.area, origen, 'relevado', 'Instrumentos', r.t, r.dn, 1, 'u', r.tag); return; }
+        if (/Radar|Sensor|Man[oó]metro/.test(r.t)) { add(r.area, origen, 'relevado', 'Instrumentos', r.t, r.dn, 1, 'u', r.tag); return; }
         if (/^Brida ciega|^Cupla/.test(r.t)) { add(r.area, origen, 'relevado', 'Accesorios y bridas', r.t, r.dn, 1, 'u', r.tag); return; }
         // caño y codos de todas las piezas con ese título
         scene.traverse(m => {

@@ -4300,10 +4300,109 @@ window.initMaquetaScene = function initMaquetaScene(container) {
 
     label(obraG, 'Ramal principal Agua Demi 3" inox (PCF)', pTap.clone().add(new V(1.4, 0.22, 0)), 'lbl obra', 'obra');
     label(obraG, 'Boca de pescado 2" s/ 3" inox', pTap.clone().add(new V(0, 0.18, 0.12)), 'lbl obra', 'obra');
-    label(obraG, 'Cupla ½" (toma manómetro)', pCpl.clone().add(new V(0, 0.15, 0)), 'lbl obra', 'obra');
     addSnap(obraG, pTap, 'Boca de pescado Agua Demi 2" s/ 3"');
-    addSnap(obraG, pCpl, 'Cupla roscada ½" manómetro Agua Demi');
     addSnap(obraG, wAdF, 'Brida 2" entrada Agua Demi Skid Ácido');
+
+    // --- Manifold 2 vías ABAC VI550M-CT (½" NPT) + Manómetro ASHCROFT 0–10 kgf/cm² sobre cupla ½" (foto 18/12/2026) ---
+    {
+      const mg = new THREE.Group();
+      mg.position.copy(pCpl);
+      const mManif = M(0xb6bcc2, { metalness: 0.62, roughness: 0.42 });        // acero forjado gris mate ABAC
+      const mHex   = M(0x9ca3aa, { metalness: 0.78, roughness: 0.30 });        // tuercas / bonetes / tapón
+      const mRed   = M(0xc62828, { metalness: 0.12, roughness: 0.40 });        // anillo purga PUR (rojo)
+      const mBlu   = M(0x1e5cb3, { metalness: 0.12, roughness: 0.40 });        // anillo bloqueo BLOQ (azul)
+      const mInoxG = M(0xd2d8de, { metalness: 0.85, roughness: 0.22 });        // caja inox ASHCROFT
+
+      // 1) Base hexagonal ½" NPT enroscada en la cupla
+      mg.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.014, 6), mHex), 0, 0.007, 0));
+      // 2) Cuerpo prismático vertical ABAC VI550M-CT (34 × 34 × 122 mm)
+      mg.add(at(box(0.034, 0.122, 0.034, mManif), 0, 0.075, 0));
+      // Tapón hexagonal frontal en la cara de operación (−X)
+      const plug = new THREE.Mesh(new THREE.CylinderGeometry(0.0115, 0.0115, 0.012, 6), mHex);
+      plug.rotation.z = Math.PI / 2;
+      mg.add(at(plug, -0.022, 0.104, 0));
+
+      // Helper de válvula lateral con bonete hexagonal, anillo de color y manija en T
+      const addSideValv = (dirZ, yPos, ringMat) => {
+        const vg = new THREE.Group();
+        vg.position.set(0, yPos, dirZ * 0.017);
+        const h1 = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.016, 6), mHex);
+        h1.rotation.x = Math.PI / 2;
+        vg.add(at(h1, 0, 0, dirZ * 0.008));
+        vg.add(at(cylZ(0.008, 0.012, mHex), 0, 0, dirZ * 0.022));
+        const h2 = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.010, 6), mHex);
+        h2.rotation.x = Math.PI / 2;
+        vg.add(at(h2, 0, 0, dirZ * 0.033));
+        vg.add(at(cylZ(0.0085, 0.009, ringMat), 0, 0, dirZ * 0.0425));         // anillo rojo PUR / azul BLOQ
+        vg.add(at(cylZ(0.0045, 0.018, mInoxG), 0, 0, dirZ * 0.055));           // vástago
+        const tBar = cylY(0.0045, 0.048, mInoxG);                              // manija en T metálica
+        tBar.rotation.z = dirZ > 0 ? 0.25 : -0.35;
+        vg.add(at(tBar, 0, 0, dirZ * 0.064));
+        mg.add(vg);
+      };
+      addSideValv(-1, 0.082, mRed);                                            // PUR (rojo) hacia lado codo (−Z)
+      addSideValv(1,  0.056, mBlu);                                            // BLOQ (azul) hacia lado brida (+Z)
+
+      // 3) Tuerca superior del manifold + cuello roscado ½" NPT hacia el manómetro
+      mg.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.0125, 0.0125, 0.012, 6), mHex), 0, 0.142, 0));
+      mg.add(at(cylY(0.0085, 0.018, mHex), 0, 0.157, 0));
+      mg.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.0105, 0.0105, 0.012, 6), mInoxG), 0, 0.168, 0));
+
+      // 4) Manómetro ASHCROFT Ø108 mm (0–10 kgf/cm² · AISI 316) mirando hacia lado operación (−X)
+      const gY = 0.224, gR = 0.054, gD = 0.038;
+      mg.add(at(cylX(gR, gD, mInoxG), 0, gY, 0));
+      const bezel = new THREE.Mesh(new THREE.TorusGeometry(gR - 0.002, 0.0045, 10, 32), mInoxG);
+      bezel.rotation.y = Math.PI / 2;
+      mg.add(at(bezel, -gD / 2, gY, 0));
+
+      // Carátula 0–10 kgf/cm² ASHCROFT en CanvasTexture
+      const cv = document.createElement('canvas');
+      cv.width = 256; cv.height = 256;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#f8f9fa';
+      ctx.beginPath(); ctx.arc(128, 128, 124, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#1e242b';
+      for (let i = 0; i <= 50; i++) {
+        const a = (135 + (270 * i) / 50) * Math.PI / 180;
+        const maj = i % 5 === 0;
+        ctx.lineWidth = maj ? 3 : 1.4;
+        ctx.beginPath();
+        ctx.moveTo(128 + Math.cos(a) * (maj ? 88 : 96), 128 + Math.sin(a) * (maj ? 88 : 96));
+        ctx.lineTo(128 + Math.cos(a) * 108, 128 + Math.sin(a) * 108);
+        ctx.stroke();
+        if (maj) {
+          ctx.fillStyle = '#11161b';
+          ctx.font = 'bold 17px sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(String(i / 5), 128 + Math.cos(a) * 70, 128 + Math.sin(a) * 70);
+        }
+      }
+      ctx.fillStyle = '#1b2430'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('ASHCROFT', 128, 198);
+      ctx.fillStyle = '#4a5562'; ctx.font = '11px sans-serif';
+      ctx.fillText('kgf/cm²', 166, 174);
+      ctx.fillText('AISI 316', 128, 174);
+      // Aguja negra
+      const aN = (135 + 270 * 0.02) * Math.PI / 180;
+      ctx.strokeStyle = '#111'; ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(128 - Math.cos(aN) * 24, 128 - Math.sin(aN) * 24);
+      ctx.lineTo(128 + Math.cos(aN) * 90, 128 + Math.sin(aN) * 90);
+      ctx.stroke();
+      ctx.fillStyle = '#555'; ctx.beginPath(); ctx.arc(128, 128, 8, 0, Math.PI * 2); ctx.fill();
+      const dialTex = new THREE.CanvasTexture(cv);
+      const dial = new THREE.Mesh(new THREE.CircleGeometry(gR - 0.004, 32), new THREE.MeshBasicMaterial({ map: dialTex }));
+      dial.rotation.y = -Math.PI / 2;
+      mg.add(at(dial, -gD / 2 - 0.0008, gY, 0));
+
+      mg.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+      const piAdInfo = OBRA_INFO('Manómetro ASHCROFT 0–10 kgf/cm² + Manifold ABAC VI550M-CT (Agua Demi Ácido)',
+        'Manifold vertical de 2 vías ABAC SRL VI550M-CT ½" NPT MH (6000 psi, bloqueo azul + purga roja + tapón frontal) con manómetro ASHCROFT Ø100 mm rango 0–10 kgf/cm² (tubo y conexión AISI 316) montado sobre la cupla ½" del spool de alimentación Agua Demi 2" del Skid de Ácido (foto real 18/12/2026).',
+        'Batea 1 · Ácido', { tag: 'OBRA-PI-AD-A', svc: SVC.dem.n, dn: '½" NPT', mat: 'Manifold acero carbono ABAC · Manómetro AISI 316 ASHCROFT' });
+      put(obraG, mg, piAdInfo, 'obra');
+      label(obraG, 'PI Agua Demi Ácido · ASHCROFT 0–10 + ABAC', pCpl.clone().add(new V(0, 0.34, 0)), 'lbl obra', 'obra');
+      addSnap(obraG, pCpl.clone().add(new V(0, 0.224, 0)), 'Manómetro Agua Demi Ácido (ASHCROFT)');
+    }
 
     // Flujo P&ID Agua Demi desde el ramal principal 3" hacia la entrada 2" del Skid de Ácido
     pendingFlows.push({
