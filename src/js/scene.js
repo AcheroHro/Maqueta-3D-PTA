@@ -2299,7 +2299,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     // Flujos P&ID Agua Demi (con bypass 2" L02 paralelo a FV) -> Mezcla Diluida y Aire
     const chSk = v.soda ? 'soda' : 'acid';
     const xT1 = v.soda ? 776 : 758, xT2 = v.soda ? 1881 : 1878; // Tees 2" inicio y fin de bypass L02
-    pendingFlows.push({ id: `dem_in_${chSk}`, group: s, mode: 'dil', chem: chSk, color: SVC.dem.c, pts: [pm(8), pm(xT1)], speed: 1.15 });
+    pendingFlows.push({ id: `dem_in_${chSk}`, parentId: chSk === 'acid' ? 'dem_feed_acid' : null, group: s, mode: 'dil', chem: chSk, color: SVC.dem.c, pts: [pm(8), pm(xT1)], speed: 1.15 });
     pendingFlows.push({ id: `dem_reg_${chSk}`, parentId: `dem_in_${chSk}`, group: s, mode: 'dil', chem: chSk, color: SVC.dem.c, pts: [pm(xT1), pm(xT2)], speed: 1.15 });
     pendingFlows.push({
       id: `dem_byp_${chSk}`, parentId: `dem_in_${chSk}`,
@@ -3147,14 +3147,21 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         } else {
           // 14/12: válvula esclusa bridada (PCF del usuario): cuerpo, bonete y volante
           const vm = M(0x3d4247, { metalness: 0.5, roughness: 0.5 });
+          const vg = new THREE.Group();
           const bd = new THREE.Mesh(new THREE.CylinderGeometry(od * 0.95, od * 0.95, L * 0.55, 20), vm);
-          bd.position.copy(mid); bd.quaternion.setFromUnitVectors(UP, d); put(g, bd, ii, layer);
+          bd.position.copy(mid); bd.quaternion.setFromUnitVectors(UP, d); vg.add(bd);
           [a, b].forEach((p, k) => { const f = new THREE.Mesh(new THREE.CylinderGeometry((SP_FL[dn] || od * 2.6) / 2, (SP_FL[dn] || od * 2.6) / 2, 0.02, 24), vm);
-            f.position.copy(p).addScaledVector(d, k ? -0.01 : 0.01); f.quaternion.setFromUnitVectors(UP, d); put(g, f, null, layer); });
+            f.position.copy(p).addScaledVector(d, k ? -0.01 : 0.01); f.quaternion.setFromUnitVectors(UP, d); vg.add(f); });
           const hL = L * 1.1, bn = new THREE.Mesh(new THREE.CylinderGeometry(od * 0.35, od * 0.5, hL, 14), vm);
-          bn.position.copy(mid).addScaledVector(st, hL / 2); bn.quaternion.setFromUnitVectors(UP, st); put(g, bn, null, layer);
+          bn.position.copy(mid).addScaledVector(st, hL / 2); bn.quaternion.setFromUnitVectors(UP, st); vg.add(bn);
           const hw = new THREE.Mesh(new THREE.TorusGeometry(od * 1.3, od * 0.12, 8, 24), M(0xd2302a, { roughness: 0.42 }));
-          hw.position.copy(mid).addScaledVector(st, hL); hw.quaternion.setFromUnitVectors(new V(0, 0, 1), st); put(g, hw, null, layer);
+          hw.position.copy(mid).addScaledVector(st, hL); hw.quaternion.setFromUnitVectors(new V(0, 0, 1), st); vg.add(hw);
+          vg.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.layer = layer; } });
+          if (key === 'ad_main_3in') {
+            ii.t = 'Válvula esclusa 3" CL150 RF · Agua Demi existente';
+            ii.tag = 'HV-AD-3IN';
+          }
+          put(g, vg, ii, layer);
         }
       } else if (c.t === 'CAP' && c.e.length >= 2) {
         const d = b.clone().sub(a), L = Math.max(d.length(), 0.022);
@@ -4226,22 +4233,46 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       'Batea 1 · Ácido', { tag: 'OBRA-AD-A', svc: SVC.dem.n, dn: '2" Sch.40S · SS150', mat: 'ASTM A312 TP304 / A182 F304 (acero inoxidable)' });
     placeSpool(obraG, 'alimentacion_ad_acido', OAd, uxAd, uzAd, mAdAcid, adInfo, 'obra');
 
-    // Ramal principal existente de Agua Demi 3" acero inoxidable (pinchado con boca de pescado en pTap)
+    // Ramal principal existente de Agua Demi 3" acero inoxidable (PCF "AD-SS150-3\"", 18/12/2026)
+    // La pinchadura boca de pescado 2" del Skid de Ácido (pTap) cae a 1800 mm de la boca libre (5154.3 - 1800 = 3354.3 mm).
     const pTap = pAd(0, -1475.0, 3241.0);
     const pCpl = pAd(0, 743.7, 2134.9625);
-    const pMain0 = pTap.clone().add(new V(-1.20, 0, 0));
-    const pMain1 = pTap.clone().add(new V(4.60, 0, 0));
     const mMainInox = obraMat(M(SVC.dem.c), SVC.dem.c, 0xd4dbe2, 0.80, 0.24);
-    const mainInfo = OBRA_INFO('Ramal principal Agua Demi 3" existente (acero inox.)',
-      'Cañería principal existente de alimentación de Agua Demi 3" acero inoxidable donde pincha con boca de pescado el spool de 2" hacia el Skid de Ácido (dato del usuario 18/12/2026).',
-      'Común (Ácido + Soda)', { tag: 'EXIST-AD-3IN', svc: SVC.dem.n, dn: '3" Sch.40S', mat: 'Acero inoxidable AISI 304 (existente)' });
-    pipe(obraG, pMain0, pMain1, OD[80], mMainInox, mainInfo, 'obra');
+    const mainInfo = OBRA_INFO('Cañería existente Agua Demi 3" inox (PCF AD-SS150-3")',
+      'Cañería principal existente de alimentación de Agua Demi 3" Sch.40S ASTM A312 TP304 (codos 90° LR BW WP304, brida WN 3" 150# RF y válvula esclusa 3" CL150 RF). La alimentación 2" del Skid de Ácido pincha con boca de pescado a 1800 mm de la boca libre.',
+      'Común (Ácido + Soda)', { tag: 'EXIST-AD-3IN', svc: SVC.dem.n, dn: '3" Sch.40S · SS150', mat: 'ASTM A312 TP304 / A403 WP304 / A182 F304 (existente)' });
+    if (OBRA_SPOOLS.ad_main_3in) {
+      const OMain = pTap.clone()
+        .addScaledVector(uxAd, -3.354300)
+        .addScaledVector(uzAd, -3.241000);
+      const pMain = (x, y, z) => OMain.clone().addScaledVector(uxAd, x / 1000).addScaledVector(uyAd, y / 1000).addScaledVector(uzAd, z / 1000);
+      placeSpool(obraG, 'ad_main_3in', OMain, uxAd, uzAd, mMainInox, mainInfo, 'obra');
+      const pOpen = pMain(5154.3, 0, 3241.0);
+      const pValv3 = pMain(-3018.925, -228.6, 2427.4);
+      label(obraG, 'Boca libre 3" inox (1800 mm de pinchadura)', pOpen.clone().add(new V(0, 0.20, 0)), 'lbl obra', 'obra');
+      label(obraG, 'Válvula esclusa 3" Agua Demi (existente)', pValv3.clone().add(new V(0, 0.34, 0)), 'lbl obra', 'obra');
+      addSnap(obraG, pOpen, 'Boca libre cañería Agua Demi 3"');
+      addSnap(obraG, pValv3, 'Válvula esclusa 3" Agua Demi existente');
+
+      // Flujo P&ID en el ramal principal 3" desde la válvula esclusa hasta la pinchadura 2" del Skid de Ácido
+      pendingFlows.push({
+        id: 'dem_main_3in',
+        group: scene, direct: true, r: OD[80] / 2, mode: 'dil', chem: 'acid', color: SVC.dem.c,
+        pts: [
+          pMain(-3120.525, -228.6, 2427.4),
+          pMain(-300.0, -228.6, 2427.4),
+          pMain(-300.0, 0.0, 2427.4),
+          pMain(-300.0, 0.0, 3241.0),
+          pTap.clone()
+        ], speed: 1.05
+      });
+    }
     // Cordón de soldadura boca de pescado 2" sobre 3"
     const fishWeld = new THREE.Mesh(new THREE.TorusGeometry(OD[50] * 0.56, 0.0055, 10, 22), M(0x9aa4ae, { metalness: 0.75, roughness: 0.35 }));
     fishWeld.position.copy(pTap).addScaledVector(uyAd, OD[80] * 0.44);
     put(obraG, fishWeld, null, 'obra');
 
-    label(obraG, 'Ramal principal Agua Demi 3" inox (existente)', pTap.clone().add(new V(1.3, 0.22, 0)), 'lbl obra', 'obra');
+    label(obraG, 'Ramal principal Agua Demi 3" inox (PCF)', pTap.clone().add(new V(1.4, 0.22, 0)), 'lbl obra', 'obra');
     label(obraG, 'Boca de pescado 2" s/ 3" inox', pTap.clone().add(new V(0, 0.18, 0.12)), 'lbl obra', 'obra');
     label(obraG, 'Cupla ½" (toma manómetro)', pCpl.clone().add(new V(0, 0.15, 0)), 'lbl obra', 'obra');
     addSnap(obraG, pTap, 'Boca de pescado Agua Demi 2" s/ 3"');
@@ -4250,7 +4281,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
 
     // Flujo P&ID Agua Demi desde el ramal principal 3" hacia la entrada 2" del Skid de Ácido
     pendingFlows.push({
-      id: 'dem_feed_acid',
+      id: 'dem_feed_acid', parentId: OBRA_SPOOLS.ad_main_3in ? 'dem_main_3in' : null,
       group: scene, direct: true, r: OD[50] / 2, mode: 'dil', chem: 'acid', color: SVC.dem.c,
       pts: [
         pTap.clone(),
