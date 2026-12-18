@@ -5367,17 +5367,24 @@ window.initMaquetaScene = function initMaquetaScene(container) {
           }
           vg.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.layer = layer; } });
           put(g, vg, ii, layer);
-        } else if (key === 'salida_soda' && Math.abs(dn - 3) < 0.05) {
-          // 15/12 (fotos reales del usuario): válvula 3" de salida de soda diluida — diafragma VALAM negra
-          // epoxi con bonete nervado abulonado, camisa indicadora amarilla, volante negro de 3 rayos y precinto azul.
-          ii.d = (ii.d || '') + ' · Apariencia según fotos reales de obra 15/12/2026 (válvula diafragma VALAM 3" negra con indicador amarillo y volante de 3 rayos).';
-          const vBlk = BODY;                                                  // fundición pintada epoxi negra brillante
-          const vYlw = M(0xe6b817, { roughness: 0.36, metalness: 0.08 });     // camisa indicadora amarilla VALAM
+        } else if ((key === 'salida_soda' || key.startsWith('ad_main_3in')) && Math.abs(dn - 3) < 0.05) {
+          const isSaunders = key.startsWith('ad_main_3in');
+          // 15/12 y 18/12 (fotos reales del usuario): válvula diafragma 3" CL150 RF (VALAM en salida soda / SAUNDERS en Agua Demi existente)
+          if (isSaunders) {
+            ii.t = 'Válvula diafragma 3" CL150 RF SAUNDERS · Agua Demi existente';
+            ii.tag = 'HV-AD-3IN';
+            ii.d = (ii.d || '') + ' · Apariencia según foto real 18/12/2026 (válvula a diafragma SAUNDERS 3" CL150 RF en fundición oscura con bonete nervado y volante de 3 rayos).';
+          } else {
+            ii.d = (ii.d || '') + ' · Apariencia según fotos reales de obra 15/12/2026 (válvula diafragma VALAM 3" negra con indicador amarillo y volante de 3 rayos).';
+          }
+          const vBlk = isSaunders ? M(0x2f3338, { metalness: 0.45, roughness: 0.62 }) : BODY;
+          const vYlw = isSaunders ? M(0x3a3f45, { metalness: 0.48, roughness: 0.58 }) : M(0xe6b817, { roughness: 0.36, metalness: 0.08 });
           const vGsk = M(0x23262a, { roughness: 0.85, metalness: 0.02 });     // goma del diafragma entre cuerpo y bonete
-          const side = new V().crossVectors(d, st).normalize();
+          const vSt = isSaunders ? uy.clone() : st;                           // SAUNDERS en Agua Demi: volante horizontal mirando hacia las bateas (+Z)
+          const side = new V().crossVectors(d, vSt).normalize();
           const vg = new THREE.Group();
           vg.position.copy(mid);
-          vg.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(d, st, side));
+          vg.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(d, vSt, side));
 
           // 1) Bridas extremas 3" Cl.150 (190 mm OD, 22 mm esp.) y cuerpo pasaje tipo diafragma
           const flR = (SP_FL[dn] || od * 2.14) / 2;
@@ -5409,11 +5416,11 @@ window.initMaquetaScene = function initMaquetaScene(container) {
             vg.add(rib);
           }
 
-          // 3) Camisa indicadora amarilla + maza cilíndrica negra del volante
+          // 3) Camisa / cuello superior + maza cilíndrica del volante
           vg.add(at(cylY(0.031, 0.054, vYlw), 0, 0.184, 0));
           vg.add(at(cylY(0.034, 0.060, vBlk), 0, 0.240, 0));
 
-          // 4) Volante VALAM negro brillante de 3 rayos + precinto azul con tarjeta
+          // 4) Volante de 3 rayos en fundición oscura
           const yW = 0.272, rW = 0.138;
           const rim = new THREE.Mesh(new THREE.TorusGeometry(rW, 0.016, 12, 32), vBlk);
           rim.rotation.x = Math.PI / 2;
@@ -5426,8 +5433,8 @@ window.initMaquetaScene = function initMaquetaScene(container) {
             spk.rotation.y = -ang;
             vg.add(spk);
           }
-          // Precinto azul VALAM colgando del volante
-          blueTag(vg, 0.095, yW - 0.025, 0.085);
+          // Precinto azul VALAM colgando del volante (solo en salida de soda)
+          if (!isSaunders) blueTag(vg, 0.095, yW - 0.025, 0.085);
 
           vg.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.layer = layer; } });
           put(g, vg, ii, layer);
@@ -6587,9 +6594,9 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       const pOpen = pMain(5154.3, 0, 3241.0);
       const pValv3 = pMain(-3018.925, -228.6, 2427.4);
       label(obraG, 'Boca libre 3" inox (1800 mm de pinchadura)', pOpen.clone().add(new V(0, 0.20, 0)), 'lbl obra', 'obra');
-      label(obraG, 'Válvula esclusa 3" Agua Demi (existente)', pValv3.clone().add(new V(0, 0.34, 0)), 'lbl obra', 'obra');
+      label(obraG, 'Válvula diafragma 3" SAUNDERS Agua Demi (existente)', pValv3.clone().add(new V(0, 0.34, 0)), 'lbl obra', 'obra');
       addSnap(obraG, pOpen, 'Boca libre cañería Agua Demi 3"');
-      addSnap(obraG, pValv3, 'Válvula esclusa 3" Agua Demi existente');
+      addSnap(obraG, pValv3, 'Válvula diafragma 3" SAUNDERS Agua Demi existente');
 
       // Flujo P&ID en el ramal principal 3" desde la válvula esclusa hasta la pinchadura 2" del Skid de Ácido
       pendingFlows.push({
