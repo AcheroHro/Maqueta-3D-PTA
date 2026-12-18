@@ -5450,7 +5450,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
           const hw = new THREE.Mesh(new THREE.TorusGeometry(od * 1.3, od * 0.12, 8, 24), M(0xd2302a, { roughness: 0.42 }));
           hw.position.copy(mid).addScaledVector(st, hL); hw.quaternion.setFromUnitVectors(new V(0, 0, 1), st); vg.add(hw);
           vg.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.layer = layer; } });
-          if (key === 'ad_main_3in') {
+          if (key.startsWith('ad_main_3in')) {
             ii.t = 'Válvula esclusa 3" CL150 RF · Agua Demi existente';
             ii.tag = 'HV-AD-3IN';
           }
@@ -6534,12 +6534,29 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     const mainInfo = OBRA_INFO('Cañería existente Agua Demi 3" inox (PCF AD-SS150-3")',
       'Cañería principal existente de alimentación de Agua Demi 3" Sch.40S ASTM A312 TP304 (codos 90° LR BW WP304, brida WN 3" 150# RF y válvula esclusa 3" CL150 RF). La alimentación 2" del Skid de Ácido pincha con boca de pescado a 1800 mm de la boca libre.',
       'Común (Ácido + Soda)', { tag: 'EXIST-AD-3IN', svc: SVC.dem.n, dn: '3" Sch.40S · SS150', mat: 'ASTM A312 TP304 / A403 WP304 / A182 F304 (existente)' });
+    const xPasillo = W + TW + GAP / 2;                                        // centro exacto del pasillo entre bateas (3,420 m)
     if (OBRA_SPOOLS.ad_main_3in) {
       const OMain = pTap.clone()
         .addScaledVector(uxAd, -3.354300)
         .addScaledVector(uzAd, -3.241000);
       const pMain = (x, y, z) => OMain.clone().addScaledVector(uxAd, x / 1000).addScaledVector(uyAd, y / 1000).addScaledVector(uzAd, z / 1000);
-      placeSpool(obraG, 'ad_main_3in', OMain, uxAd, uzAd, mMainInox, mainInfo, 'obra');
+      // Trasladar el cambio de nivel (codos [1,3,4] + niple vertical [2]) al centro del pasillo (xPasillo):
+      // conserva boca libre (5154.3), pinchadura Ácido (3354.3) y válvula esclusa 3" (-3018.9) en sus posiciones.
+      const xDropPcf = 3354.3 - (xPasillo - pTap.x) * 1000;
+      const dxDrop = xDropPcf - (-300.0);
+      const mainAdjKey = 'ad_main_3in_aj';
+      if (!OBRA_SPOOLS[mainAdjKey]) {
+        const C = JSON.parse(JSON.stringify(OBRA_SPOOLS.ad_main_3in.comps));
+        const shX = (pt, dx) => { if (pt) pt[0] += dx; };
+        C[0].e[1][0] += dxDrop;                                               // acortar tramo superior 3" hasta el pasillo
+        [1, 2, 3, 4].forEach(i => {
+          if (C[i].e) C[i].e.forEach(p => shX(p, dxDrop));
+          shX(C[i].c, dxDrop);
+        });
+        C[5].e[0][0] += dxDrop;                                               // alargar tramo inferior 3" desde el pasillo
+        OBRA_SPOOLS[mainAdjKey] = Object.assign({}, OBRA_SPOOLS.ad_main_3in, { comps: C });
+      }
+      placeSpool(obraG, mainAdjKey, OMain, uxAd, uzAd, mMainInox, mainInfo, 'obra');
       const pOpen = pMain(5154.3, 0, 3241.0);
       const pValv3 = pMain(-3018.925, -228.6, 2427.4);
       label(obraG, 'Boca libre 3" inox (1800 mm de pinchadura)', pOpen.clone().add(new V(0, 0.20, 0)), 'lbl obra', 'obra');
@@ -6553,9 +6570,9 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         group: scene, direct: true, r: OD[80] / 2, mode: 'dil', chem: 'acid', color: SVC.dem.c,
         pts: [
           pMain(-3120.525, -228.6, 2427.4),
-          pMain(-300.0, -228.6, 2427.4),
-          pMain(-300.0, 0.0, 2427.4),
-          pMain(-300.0, 0.0, 3241.0),
+          pMain(xDropPcf, -228.6, 2427.4),
+          pMain(xDropPcf, 0.0, 2427.4),
+          pMain(xDropPcf, 0.0, 3241.0),
           pTap.clone()
         ], speed: 1.05
       });
@@ -6587,13 +6604,13 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     // --- Alimentación de Agua Demi 2" SS304 al Skid de Soda (PCF del usuario 18/12/2026: "Alim AD Soda -SS150-2\"") ---
     // Brida 2" SW CL150 RF conectada a la brida de entrada Agua Demi del Skid de Soda (L01, x=196, y=2067, z=+200),
     // cupla roscada ½" superior (toma manómetro), sube 270 mm (exacto del PCF), el 2º codo sale hacia el lado del
-    // Skid de Ácido (−X mundo), gira hacia atrás (−Z) y pincha con boca de pescado el niple vertical de cambio de
-    // nivel de la cañería existente de Agua Demi 3" acero inoxidable.
+    // Skid de Ácido (−X mundo), alarga el 2º niple hasta el centro del pasillo y pincha con boca de pescado el niple
+    // vertical de cambio de nivel de la cañería existente de Agua Demi 3" acero inoxidable.
     if (OBRA_SPOOLS.alimentacion_ad_soda) {
       const wAdS = SETS[1].sg.localToWorld(mm(196, 2067, 200));               // cara brida 2" entrada Agua Demi Skid Soda
       const spS0 = OBRA_SPOOLS.alimentacion_ad_soda;
-      // Niple vertical de cambio de nivel del caño 3" (X_pcf_main = -300, Y_pcf_main = 0):
-      const pDropX = pTap.x + (3.3543 - (-0.300));                            // X mundo del niple vertical 3"
+      // Niple vertical de cambio de nivel del caño 3" en el centro del pasillo (xPasillo = 3,420 m):
+      const pDropX = xPasillo;                                                // X mundo del niple vertical 3"
       const pDropZ = pTap.z;                                                  // Z mundo del niple vertical 3"
       // En ejes del spool Soda (uxAd = -X, uyAd = +Z, uzAd = +Y) con la brida en (-786.2, 627.974, 2076.8):
       const OAdS = wAdS.clone()
