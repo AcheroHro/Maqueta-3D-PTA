@@ -2299,7 +2299,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     // Flujos P&ID Agua Demi (con bypass 2" L02 paralelo a FV) -> Mezcla Diluida y Aire
     const chSk = v.soda ? 'soda' : 'acid';
     const xT1 = v.soda ? 776 : 758, xT2 = v.soda ? 1881 : 1878; // Tees 2" inicio y fin de bypass L02
-    pendingFlows.push({ id: `dem_in_${chSk}`, parentId: chSk === 'acid' ? 'dem_feed_acid' : null, group: s, mode: 'dil', chem: chSk, color: SVC.dem.c, pts: [pm(8), pm(xT1)], speed: 1.15 });
+    pendingFlows.push({ id: `dem_in_${chSk}`, parentId: `dem_feed_${chSk}`, group: s, mode: 'dil', chem: chSk, color: SVC.dem.c, pts: [pm(8), pm(xT1)], speed: 1.15 });
     pendingFlows.push({ id: `dem_reg_${chSk}`, parentId: `dem_in_${chSk}`, group: s, mode: 'dil', chem: chSk, color: SVC.dem.c, pts: [pm(xT1), pm(xT2)], speed: 1.15 });
     pendingFlows.push({
       id: `dem_byp_${chSk}`, parentId: `dem_in_${chSk}`,
@@ -4290,6 +4290,77 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         wAdF.clone()
       ], speed: 1.15
     });
+
+    // --- Alimentación de Agua Demi 2" SS304 al Skid de Soda (PCF del usuario 18/12/2026: "Alim AD Soda -SS150-2\"") ---
+    // Brida 2" SW CL150 RF conectada a la brida de entrada Agua Demi del Skid de Soda (L01, x=196, y=2067, z=+200),
+    // cupla roscada ½" superior (toma manómetro), 3 codos 90° 2" SW 3000 F304 y pinchadura boca de pescado sobre
+    // el tramo inferior del ramal principal existente de Agua Demi 3" acero inoxidable.
+    if (OBRA_SPOOLS.alimentacion_ad_soda) {
+      const wAdS = SETS[1].sg.localToWorld(mm(196, 2067, 200));               // cara brida 2" entrada Agua Demi Skid Soda
+      const spS0 = OBRA_SPOOLS.alimentacion_ad_soda;
+      const zMainLo = pTap.z - 0.2286;                                        // Z del tramo inferior del caño 3" (Y_pcf = -228.6)
+      const yMainLo = pTap.y - (3.241 - 2.4274);                              // Y del tramo inferior del caño 3" (Z_pcf = 2427.4)
+      // Ajustar copia de trabajo: espejar X para que el desvío de 786,2 mm caiga sobre el tramo inferior de 3" (+X mundo),
+      // absorber la diferencia de cota de batea (+280 mm de Soda) en el tramo vertical [4] y cerrar exacto sobre Z_main_lo.
+      const adjSKey = 'alimentacion_ad_soda_aj';
+      const yTapAdj = 627.974 - (wAdS.z - zMainLo) * 1000;
+      const dzDrop = Math.max(0, (2423.0 - 2076.8) - Math.max(76.2, (yMainLo - wAdS.y) * 1000));
+      if (!OBRA_SPOOLS[adjSKey]) {
+        const C = JSON.parse(JSON.stringify(spS0.comps));
+        const mirX = pt => { if (pt) pt[0] = -pt[0]; };
+        C.forEach(c => {
+          if (c.e) c.e.forEach(mirX);
+          mirX(c.c); mirX(c.b);
+        });
+        // Bajar el tramo superior ([0..3] y extremo superior de [4]) en dzDrop para llegar a la cota del caño 3"
+        const shZ = (pt, dz) => { if (pt) pt[2] -= dz; };
+        [0, 1, 2, 3].forEach(i => {
+          if (C[i].e) C[i].e.forEach(p => shZ(p, dzDrop));
+          shZ(C[i].c, dzDrop);
+        });
+        shZ(C[4].e[0], dzDrop);
+        if (C[4].e[0][2] <= C[4].e[1][2] + 1) C[4].e[0][2] = C[4].e[1][2] + 1; // mínimo 1 mm entre ambos codos 90°
+        // Extender extremo de pinchadura [0].e[0] exactamente hasta el eje Z del caño 3"
+        C[0].e[0][1] = yTapAdj;
+        OBRA_SPOOLS[adjSKey] = Object.assign({}, spS0, { comps: C });
+      }
+      const OAdS = wAdS.clone()
+        .addScaledVector(uxAd, -0.786200)
+        .addScaledVector(uyAd, -0.627974)
+        .addScaledVector(uzAd, -2.076800);
+      const pAdS = (x, y, z) => OAdS.clone().addScaledVector(uxAd, x / 1000).addScaledVector(uyAd, y / 1000).addScaledVector(uzAd, z / 1000);
+      const adSInfo = OBRA_INFO('Alimentación Agua Demi 2" Skid Soda (PCF 18/12)',
+        'Spool del usuario (PCF "Alim AD Soda -SS150-2\""): cañería 2" Sch.40S ASTM A312 TP304, 3 codos 90° 2" SW 3000 F304, brida 2" SW CL150 RF a entrada Skid Soda y cupla roscada ½" para manómetro. Pincha con boca de pescado el tramo inferior del ramal principal existente de Agua Demi 3" acero inoxidable.',
+        'Batea 2 · Soda', { tag: 'OBRA-AD-S', svc: SVC.dem.n, dn: '2" Sch.40S · SS150', mat: 'ASTM A312 TP304 / A182 F304 (acero inoxidable)' });
+      placeSpool(obraG, adjSKey, OAdS, uxAd, uzAd, mAdAcid, adSInfo, 'obra');
+
+      const zTopS = 2423.0 - dzDrop;
+      const pTapS = pAdS(0, yTapAdj, zTopS);
+      const pCplS = pAdS(786.2, 510.1, 2131.9625);
+      // Cordón de soldadura boca de pescado 2" sobre 3" (Soda)
+      const fishWeldS = new THREE.Mesh(new THREE.TorusGeometry(OD[50] * 0.56, 0.0055, 10, 22), M(0x9aa4ae, { metalness: 0.75, roughness: 0.35 }));
+      fishWeldS.position.copy(pTapS).addScaledVector(uyAd, OD[80] * 0.44);
+      put(obraG, fishWeldS, null, 'obra');
+
+      label(obraG, 'Boca de pescado 2" Soda s/ 3" inox', pTapS.clone().add(new V(0, 0.18, 0.12)), 'lbl obra', 'obra');
+      label(obraG, 'Cupla ½" (toma manómetro Soda)', pCplS.clone().add(new V(0, 0.15, 0)), 'lbl obra', 'obra');
+      addSnap(obraG, pTapS, 'Boca de pescado Agua Demi 2" Soda s/ 3"');
+      addSnap(obraG, pCplS, 'Cupla roscada ½" manómetro Agua Demi Soda');
+      addSnap(obraG, wAdS, 'Brida 2" entrada Agua Demi Skid Soda');
+
+      // Flujo P&ID Agua Demi desde la pinchadura 3" hacia la entrada 2" del Skid de Soda
+      pendingFlows.push({
+        id: 'dem_feed_soda', parentId: OBRA_SPOOLS.ad_main_3in ? 'dem_main_3in' : null,
+        group: scene, direct: true, r: OD[50] / 2, mode: 'dil', chem: 'soda', color: SVC.dem.c,
+        pts: [
+          pTapS.clone(),
+          pAdS(0, 362.0, zTopS),
+          pAdS(786.2, 362.0, zTopS),
+          pAdS(786.2, 362.0, 2076.8),
+          wAdS.clone()
+        ], speed: 1.15
+      });
+    }
   }
 
   setObraColors(true);
