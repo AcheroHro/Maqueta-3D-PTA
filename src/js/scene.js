@@ -3136,6 +3136,21 @@ window.initMaquetaScene = function initMaquetaScene(container) {
 
           vg.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.layer = layer; } });
           put(g, vg, ii, layer);
+        } else if (c.skey === 'VBSC') {
+          // Válvula esférica roscada ½" 3 piezas (tipo GENEBRE) en spools de aire
+          const vm = M(0xc2c8ce, { metalness: 0.80, roughness: 0.28 });
+          const side = new V().crossVectors(d, st).normalize();
+          const vg = new THREE.Group();
+          vg.position.copy(mid);
+          vg.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(d, st, side));
+          const bCyl = new THREE.Mesh(new THREE.CylinderGeometry(od * 0.78, od * 0.78, L, 16), vm);
+          bCyl.rotation.z = Math.PI / 2;
+          vg.add(bCyl);
+          vg.add(new THREE.Mesh(new THREE.SphereGeometry(od * 0.90, 14, 10), vm));
+          vg.add(at(cylY(0.0045, 0.022, INOX), 0, od * 0.85, 0));
+          vg.add(at(box(0.068, 0.006, 0.011, M(0x1d4ed8, { roughness: 0.40 })), 0.028, od * 1.18, 0));
+          vg.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.layer = layer; } });
+          put(g, vg, ii, layer);
         } else if (c.skey === 'VTSC' || key === 'alimentacion_aire') {
           // 15/12 (dato del usuario): válvula esférica roscada ¾" existente de donde nace la alimentación de aire
           ii.d = (ii.d || '') + ' · Válvula esférica ¾" existente (origen alimentación de aire a los skids, dato del usuario 15/12/2026).';
@@ -4481,6 +4496,40 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         ], speed: 1.15
       });
     }
+  }
+
+  // --- Manifold de alimentación de aire ½" para válvulas 2" de salida de soda diluida (PCF 18/12/2026) ---
+  // Nace en la salida superior de la válvula esférica ½" SKS-L13-V2 (colector L13 Skid Soda, x=395, y=1435, z=-100),
+  // sube 565 mm, cruza 861,5 mm hacia el costado derecho (+X) libre de la batea y baja con 4 derivaciones ½"
+  // con válvulas esféricas + 1 válvula de purga inferior.
+  if (OBRA_SPOOLS.manifold_aire_soda) {
+    const uxM = new V(-1, 0, 0), uzM = new V(0, 1, 0), uyM = new V(0, 0, 1);
+    const wV2 = SETS[1].sg.localToWorld(mm(395, 1435, -100));                 // salida superior válvula SKS-L13-V2
+    const OM = wV2.clone().addScaledVector(uzM, -1.160);                      // (0, 0, 1160) en PCF = wV2
+    const pM = (x, y, z) => OM.clone().addScaledVector(uxM, x / 1000).addScaledVector(uyM, y / 1000).addScaledVector(uzM, z / 1000);
+    const mAirMan = obraMat(M(SVC.air.c), SVC.air.c, 0x2a6fb8, 0.45, 0.42);   // azul aire de instrumentos
+    const manInfo = OBRA_INFO('Manifold alimentación aire ½" salida soda (PCF 18/12)',
+      'Spool del usuario (PCF "Manifold aire soda-CS150-1/2\""): conectado a la válvula esférica ½" SKS-L13-V2 del colector L13 del Skid de Soda; sube 565 mm, cruza 861,5 mm y baja con 4 tees ½" SW 3000 + 4 válvulas esféricas ½" de alimentación a válvulas 2" de salida de soda diluida + 1 válvula esférica ½" de purga inferior.',
+      'Batea 2 · Soda', { tag: 'OBRA-MANIF-AIRE-S', svc: SVC.air.n, dn: '½" SW 3000 · AES-THD3000', mat: 'ASTM A53 sin costura · codos/tees SW 3000 · 5 válvulas esféricas ½" roscadas' });
+    placeSpool(obraG, 'manifold_aire_soda', OM, uxM, uzM, mAirMan, manInfo, 'obra');
+
+    const pTopM = pM(-861.496, 0, 1740.748);
+    const pBotM = pM(-861.496, 0, 565.272);
+    label(obraG, 'Manifold aire ½" válv. salida soda (PCF 18/12)', pTopM.clone().add(new V(0, 0.18, 0)), 'lbl obra', 'obra');
+    addSnap(obraG, wV2, 'Conexión manifold aire a SKS-L13-V2');
+    addSnap(obraG, pBotM, 'Purga inferior manifold aire salida soda');
+
+    // Flujo P&ID de aire ½" desde SKS-L13-V2 hacia el manifold de salida de soda
+    pendingFlows.push({
+      id: 'air_manif_soda', parentId: 'air_skid_soda_L',
+      group: scene, direct: true, r: OD[15] / 2, mode: 'air', chem: 'soda', color: SVC.air.c,
+      pts: [
+        wV2.clone(),
+        pM(0, 0, 1740.748),
+        pM(-861.496, 0, 1740.748),
+        pM(-861.496, 0, 674.764)
+      ], speed: 1.30
+    });
   }
 
   setObraColors(true);
