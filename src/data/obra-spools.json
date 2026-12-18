@@ -3398,5 +3398,169 @@
         "spec": "AES-CS150-A53"
       }
     ]
+  },
+  "alimentacion_ad_acido": {
+    "ref": "alimentacion AD Acido-CS150-2\"",
+    "spec": "SS150",
+    "comps": [
+      {
+        "t": "PIPE",
+        "e": [
+          [
+            0.0,
+            -1475.0,
+            3241.0,
+            2.0
+          ],
+          [
+            0.0,
+            540.0,
+            3241.0,
+            2.0
+          ]
+        ],
+        "c": null,
+        "b": null,
+        "desc": "PIPE, SEAMLESS, 2\" ND, PE, ASME B36.19, ASTM A312 GR TP 304, SCH 40S",
+        "skey": "",
+        "spec": "SS150"
+      },
+      {
+        "t": "ELBOW",
+        "e": [
+          [
+            0.0,
+            540.0,
+            3241.0,
+            2.0
+          ],
+          [
+            0.0,
+            578.1,
+            3202.9,
+            2.0
+          ]
+        ],
+        "c": [
+          0.0,
+          578.1,
+          3241.0
+        ],
+        "b": null,
+        "desc": "ELL 90, 2\" ND, 3000 LB, SW, ASME B16.11, ASTM A182 GR F304",
+        "skey": "ELSW",
+        "spec": "SS150"
+      },
+      {
+        "t": "PIPE",
+        "e": [
+          [
+            0.0,
+            578.1,
+            3202.9,
+            2.0
+          ],
+          [
+            0.0,
+            578.1,
+            2117.9,
+            2.0
+          ]
+        ],
+        "c": null,
+        "b": null,
+        "desc": "PIPE, SEAMLESS, 2\" ND, PE, ASME B36.19, ASTM A312 GR TP 304, SCH 40S",
+        "skey": "",
+        "spec": "SS150"
+      },
+      {
+        "t": "ELBOW",
+        "e": [
+          [
+            0.0,
+            578.1,
+            2117.9,
+            2.0
+          ],
+          [
+            0.0,
+            616.2,
+            2079.8,
+            2.0
+          ]
+        ],
+        "c": [
+          0.0,
+          578.1,
+          2079.8
+        ],
+        "b": null,
+        "desc": "ELL 90, 2\" ND, 3000 LB, SW, ASME B16.11, ASTM A182 GR F304",
+        "skey": "ELSW",
+        "spec": "SS150"
+      },
+      {
+        "t": "PIPE",
+        "e": [
+          [
+            0.0,
+            616.2,
+            2079.8,
+            2.0
+          ],
+          [
+            0.0,
+            871.2,
+            2079.8,
+            2.0
+          ]
+        ],
+        "c": null,
+        "b": null,
+        "desc": "PIPE, SEAMLESS, 2\" ND, PE, ASME B36.19, ASTM A312 GR TP 304, SCH 40S",
+        "skey": "",
+        "spec": "SS150"
+      },
+      {
+        "t": "FLANGE",
+        "e": [
+          [
+            0.0,
+            871.2,
+            2079.8,
+            2.0
+          ],
+          [
+            0.0,
+            879.074,
+            2079.8,
+            2.0
+          ]
+        ],
+        "c": null,
+        "b": null,
+        "desc": "FLANGE SW, 2\" ND, 150 LB, RF, ASME B16.5, ASTM A182 GR F304",
+        "skey": "FLSI",
+        "spec": "SS150"
+      },
+      {
+        "t": "OLET",
+        "e": [],
+        "c": [
+          0.0,
+          743.7,
+          2079.8
+        ],
+        "b": [
+          0.0,
+          743.7,
+          2134.9625,
+          0.5
+        ],
+        "desc": "SOCKOLET, 2\"X1/2\" ND, 3000 LB, BWXSW, 5/8\" LG, ASME B16.11, ASTM A182 GR F304",
+        "skey": "SKSW",
+        "spec": "SS150"
+      }
+    ]
   }
 }

@@ -2922,6 +2922,27 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       return { ...base, d: (base.d || '') + ' · Pieza: ' + c.desc }; };
     const pts = { lo: null, end: null };
     sp.comps.forEach(c => {
+      if (c.t === 'OLET' && c.c && c.b) {
+        const C = P(c.c), Bp = P(c.b);
+        const bdn = c.b[3] || 0.5, bod = SP_OD[bdn] || bdn * 0.0254 * 1.2;
+        const d = Bp.clone().sub(C), L = d.length(), dir = d.clone().normalize();
+        const og = new THREE.Group();
+        const rBase = bod * 0.92, rCoupl = bod * 0.72;
+        og.add(at(cylY(rBase, L * 0.42, mat, rCoupl), 0, L * 0.21, 0));           // base forjada soldada sobre caño principal
+        og.add(at(cylY(rCoupl, L * 0.58, mat), 0, L * 0.71, 0));                 // cuerpo cupla roscada ½"
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(rCoupl * 0.85, 0.0022, 8, 18), M(0x3a4046, { metalness: 0.7, roughness: 0.4 }));
+        rim.rotation.x = Math.PI / 2;
+        og.add(at(rim, 0, L, 0));                                                // boca superior roscada ½" lista para manómetro
+        og.position.copy(C);
+        og.quaternion.setFromUnitVectors(UP, dir);
+        og.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+        put(g, og, Object.assign({}, inf(c), {
+          t: `Cupla roscada ${bdn === 0.5 ? '½"' : bdn + '"'} (toma manómetro)`,
+          d: 'Cupla roscada ½" soldada sobre el spool de alimentación Agua Demi 2" (pendiente colocación de manómetro) · ' + c.desc
+        }), layer);
+        return;
+      }
+      if (!c.e || !c.e.length) return;
       const dn = c.e[0][3], od = SP_OD[dn] || dn * 0.0254 * 1.2;
       const a = P(c.e[0]), b = c.e[1] ? P(c.e[1]) : a;
       [a, b].forEach(p => { if (!pts.lo || p.y < pts.lo.y) pts.lo = p; });
@@ -4185,6 +4206,58 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         pAir(165.748 + dxS, 1831.496 + dyS, 2624.152), pAir(165.748 + dxS, 1831.496 + dyS, 2150.656 + dzS),
         wS.clone()
       ], speed: 1.30
+    });
+  }
+
+  // --- Alimentación de Agua Demi 2" SS304 al Skid de Ácido (PCF del usuario 18/12/2026: "alimentacion AD Acido-CS150-2\"") ---
+  // Brida 2" SW CL150 RF conectada a la brida de entrada Agua Demi del Skid de Ácido (L01, x=195, y=2067, z=+200),
+  // cupla roscada ½" superior (toma para manómetro), sube 1,16 m con codos 90° 2" SW 3000 SS304, corre 2,015 m hacia
+  // atrás y pincha con boca de pescado el ramal principal existente de Agua Demi 3" acero inoxidable.
+  if (OBRA_SPOOLS.alimentacion_ad_acido) {
+    const uxAd = new V(-1, 0, 0), uzAd = new V(0, 1, 0), uyAd = new V(0, 0, 1); // uy = uz × ux = +Z mundo (hacia skid)
+    const wAdF = SETS[0].sg.localToWorld(mm(195, 2067, 200));                 // cara brida 2" entrada Agua Demi Skid Ácido
+    const OAd = wAdF.clone()
+      .addScaledVector(uyAd, -0.879074)
+      .addScaledVector(uzAd, -2.079800);
+    const pAd = (x, y, z) => OAd.clone().addScaledVector(uxAd, x / 1000).addScaledVector(uyAd, y / 1000).addScaledVector(uzAd, z / 1000);
+    const mAdAcid = obraMat(M(SVC.dem.c), SVC.dem.c, 0xcad2d9, 0.76, 0.28);   // AISI 304 acero inoxidable
+    const adInfo = OBRA_INFO('Alimentación Agua Demi 2" Skid Ácido (PCF 18/12)',
+      'Spool del usuario (PCF "alimentacion AD Acido-CS150-2\""): cañería 2" Sch.40S ASTM A312 TP304, 2 codos 90° 2" SW 3000 F304, brida 2" SW CL150 RF a entrada Skid Ácido y cupla roscada ½" para manómetro. En el extremo superior pincha con boca de pescado al ramal principal existente de Agua Demi 3" acero inoxidable.',
+      'Batea 1 · Ácido', { tag: 'OBRA-AD-A', svc: SVC.dem.n, dn: '2" Sch.40S · SS150', mat: 'ASTM A312 TP304 / A182 F304 (acero inoxidable)' });
+    placeSpool(obraG, 'alimentacion_ad_acido', OAd, uxAd, uzAd, mAdAcid, adInfo, 'obra');
+
+    // Ramal principal existente de Agua Demi 3" acero inoxidable (pinchado con boca de pescado en pTap)
+    const pTap = pAd(0, -1475.0, 3241.0);
+    const pCpl = pAd(0, 743.7, 2134.9625);
+    const pMain0 = pTap.clone().add(new V(-1.20, 0, 0));
+    const pMain1 = pTap.clone().add(new V(4.60, 0, 0));
+    const mMainInox = obraMat(M(SVC.dem.c), SVC.dem.c, 0xd4dbe2, 0.80, 0.24);
+    const mainInfo = OBRA_INFO('Ramal principal Agua Demi 3" existente (acero inox.)',
+      'Cañería principal existente de alimentación de Agua Demi 3" acero inoxidable donde pincha con boca de pescado el spool de 2" hacia el Skid de Ácido (dato del usuario 18/12/2026).',
+      'Común (Ácido + Soda)', { tag: 'EXIST-AD-3IN', svc: SVC.dem.n, dn: '3" Sch.40S', mat: 'Acero inoxidable AISI 304 (existente)' });
+    pipe(obraG, pMain0, pMain1, OD[80], mMainInox, mainInfo, 'obra');
+    // Cordón de soldadura boca de pescado 2" sobre 3"
+    const fishWeld = new THREE.Mesh(new THREE.TorusGeometry(OD[50] * 0.56, 0.0055, 10, 22), M(0x9aa4ae, { metalness: 0.75, roughness: 0.35 }));
+    fishWeld.position.copy(pTap).addScaledVector(uyAd, OD[80] * 0.44);
+    put(obraG, fishWeld, null, 'obra');
+
+    label(obraG, 'Ramal principal Agua Demi 3" inox (existente)', pTap.clone().add(new V(1.3, 0.22, 0)), 'lbl obra', 'obra');
+    label(obraG, 'Boca de pescado 2" s/ 3" inox', pTap.clone().add(new V(0, 0.18, 0.12)), 'lbl obra', 'obra');
+    label(obraG, 'Cupla ½" (toma manómetro)', pCpl.clone().add(new V(0, 0.15, 0)), 'lbl obra', 'obra');
+    addSnap(obraG, pTap, 'Boca de pescado Agua Demi 2" s/ 3"');
+    addSnap(obraG, pCpl, 'Cupla roscada ½" manómetro Agua Demi');
+    addSnap(obraG, wAdF, 'Brida 2" entrada Agua Demi Skid Ácido');
+
+    // Flujo P&ID Agua Demi desde el ramal principal 3" hacia la entrada 2" del Skid de Ácido
+    pendingFlows.push({
+      id: 'dem_feed_acid',
+      group: scene, direct: true, r: OD[50] / 2, mode: 'dil', chem: 'acid', color: SVC.dem.c,
+      pts: [
+        pTap.clone(),
+        pAd(0, 578.1, 3241.0),
+        pAd(0, 578.1, 2079.8),
+        wAdF.clone()
+      ], speed: 1.15
     });
   }
 
