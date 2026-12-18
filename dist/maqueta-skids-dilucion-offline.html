@@ -6545,14 +6545,15 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       'Cañería principal existente de alimentación de Agua Demi 3" Sch.40S ASTM A312 TP304 (codos 90° LR BW WP304, brida WN 3" 150# RF y válvula esclusa 3" CL150 RF). La alimentación 2" del Skid de Ácido pincha con boca de pescado a 1800 mm de la boca libre.',
       'Común (Ácido + Soda)', { tag: 'EXIST-AD-3IN', svc: SVC.dem.n, dn: '3" Sch.40S · SS150', mat: 'ASTM A312 TP304 / A403 WP304 / A182 F304 (existente)' });
     const xPasillo = W + TW + GAP / 2;                                        // centro exacto del pasillo entre bateas (3,420 m)
+    const xDropMain = xPasillo + 1.100;                                       // cambio de nivel 1100 mm hacia el lado del tanque de soda (4,520 m)
     if (OBRA_SPOOLS.ad_main_3in) {
       const OMain = pTap.clone()
         .addScaledVector(uxAd, -3.354300)
         .addScaledVector(uzAd, -3.241000);
       const pMain = (x, y, z) => OMain.clone().addScaledVector(uxAd, x / 1000).addScaledVector(uyAd, y / 1000).addScaledVector(uzAd, z / 1000);
-      // Trasladar el cambio de nivel (codos [1,3,4] + niple vertical [2]) al centro del pasillo (xPasillo):
+      // Trasladar el cambio de nivel (codos [1,3,4] + niple vertical [2]) a xDropMain (pasillo + 1100 mm hacia Soda):
       // conserva boca libre (5154.3), pinchadura Ácido (3354.3) y válvula esclusa 3" (-3018.9) en sus posiciones.
-      const xDropPcf = 3354.3 - (xPasillo - pTap.x) * 1000;
+      const xDropPcf = 3354.3 - (xDropMain - pTap.x) * 1000;
       const dxDrop = xDropPcf - (-300.0);
       const mainAdjKey = 'ad_main_3in_aj';
       if (!OBRA_SPOOLS[mainAdjKey]) {
@@ -6619,8 +6620,8 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     if (OBRA_SPOOLS.alimentacion_ad_soda) {
       const wAdS = SETS[1].sg.localToWorld(mm(196, 2067, 200));               // cara brida 2" entrada Agua Demi Skid Soda
       const spS0 = OBRA_SPOOLS.alimentacion_ad_soda;
-      // Niple vertical de cambio de nivel del caño 3" en el centro del pasillo (xPasillo = 3,420 m):
-      const pDropX = xPasillo;                                                // X mundo del niple vertical 3"
+      // Niple vertical de cambio de nivel del caño 3" (1100 mm del centro del pasillo hacia tanque de soda, X = 4,520 m):
+      const pDropX = xDropMain;                                               // X mundo del niple vertical 3"
       const pDropZ = pTap.z;                                                  // Z mundo del niple vertical 3"
       // En ejes del spool Soda (uxAd = -X, uyAd = +Z, uzAd = +Y) con la brida en (-786.2, 627.974, 2076.8):
       const OAdS = wAdS.clone()
