@@ -248,6 +248,77 @@ let zipNote = '';
   }
 }
 
+// Fase 3: uniones entre líneas (connections) y control.txt con avance, filtro y uniones.
+// Cada skid por separado: en coordenadas originales los dos skids caen uno encima del otro.
+let connNote = '';
+{
+  // Uniones esperadas de cada skid (mismo armado en ácido y soda), sacadas de la geometría y revisadas una por una: tes de los cabezales,
+  // juntas bridadas entre líneas y los sockolets de L14 sobre el tramo de salida
+  const EXPECT = ['01-HRL~14:olet:3', '01~01-HRL:extremo:1', '01~02:extremo:2', '01~03:extremo:1', '01~11:extremo:1', '02~06:extremo:1',
+    '03~06:extremo:1', '04~07:extremo:1', '04~08:extremo:1', '04~11:extremo:1', '04~12:extremo:1', '05~07:extremo:1', '05~08:extremo:1',
+    '06~09:extremo:2', '06~10:extremo:1', '06~11:extremo:1', '06~12:extremo:1', '07~09:extremo:1', '07~10:extremo:1', '08~09:extremo:1', '08~10:extremo:1'];
+  let nJ = 0;
+  ['SKA', 'SKS'].forEach(pre => {
+    const sk = lines.filter(l => l.id.startsWith(pre + '-'));
+    const r = PCF.connections(sk, 'original');
+    nJ += r.joints.length;
+    const salida = pre === 'SKS' ? '01-B' : '01-HRL';
+    const want = EXPECT.map(e => e.replace(/01-HRL/g, salida).replace(/(^|~)(\d[\w-]*)/g, (m, a, n) => `${a}${pre}-L${n}`));
+    const cnt = {};
+    r.joints.forEach(j => { const k = [j.a, j.b].sort().join('~') + ':' + j.kind; cnt[k] = (cnt[k] || 0) + 1; });
+    const got = Object.entries(cnt).map(([k, n]) => `${k}:${n}`).sort();
+    const norm = a => a.map(x => x.split(':')).map(([pr, k, n]) => [pr.split('~').sort().join('~'), k, n].join(':')).sort();
+    const w = norm(want), g = norm(got);
+    w.filter(x => !g.includes(x)).forEach(x => fail('UNIONES', `${pre}: falta ${x}`));
+    g.filter(x => !w.includes(x)).forEach(x => fail('UNIONES', `${pre}: sobra ${x}`));
+    // Cada unión tiene que estar en los dos lados: el punto cae sobre un extremo (o el eje de un caño) de las dos líneas
+    const byId = new Map(sk.map(l => [l.id, PCF.prepare(l, 'original', [])]));
+    const onEnd = (cs, p) => cs.some(c => c.e.concat(c.br ? [c.br] : [], c.t === 'OLET' && c.c ? [c.c] : []).some(q => q && Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) < PCF.TOL));
+    const onPipe = (cs, p) => cs.some(c => {
+      if (c.t !== 'PIPE' || c.e.length < 2) return false;
+      const [a, b] = c.e, ab = [0, 1, 2].map(i => b[i] - a[i]), L2 = ab.reduce((t, v) => t + v * v, 0);
+      const t = Math.max(0, Math.min(1, [0, 1, 2].reduce((u, i) => u + (p[i] - a[i]) * ab[i], 0) / L2));
+      return Math.hypot(...[0, 1, 2].map(i => a[i] + ab[i] * t - p[i])) < PCF.TOL;
+    });
+    r.joints.forEach(j => {
+      if (j.a === j.b) fail('UNIONES', `${j.a} unida consigo misma`);
+      if (!onEnd(byId.get(j.a), j.p)) fail('UNIONES', `${j.a}~${j.b}: el punto no es de ${j.a}`);
+      if (!(j.kind === 'extremo' ? onEnd : onPipe)(byId.get(j.b), j.p)) fail('UNIONES', `${j.a}~${j.b}: el punto no cae en ${j.b}`);
+    });
+    r.adj.forEach((m, a) => m.forEach((n, b) => { if (r.adj.get(b).get(a) !== n) fail('UNIONES', `${a}~${b} no es simétrica`); }));
+    // Una línea corrida 5 m no se une con nada
+    const lejos = { id: 'LEJOS', comps: sk[0].comps.map(c => Object.assign({}, c, { e: c.e.map(q => [q[0] + 5000, q[1], q[2], q[3]]), c: c.c && [c.c[0] + 5000, c.c[1], c.c[2]], br: c.br && [c.br[0] + 5000, c.br[1], c.br[2], c.br[3]] })) };
+    if (PCF.connections(sk.concat([lejos]), 'original').adj.get('LEJOS').size) fail('UNIONES', 'una línea lejos aparece unida');
+    // Derivación sobre caño: un caño que nace en el eje de otro se une; a 30 mm del eje, no
+    const host = sk[0].comps.find(c => c.t === 'PIPE' && c.e.length === 2 && Math.hypot(...[0, 1, 2].map(i => c.e[1][i] - c.e[0][i])) > 200);
+    const [a, b] = host.e, u = [0, 1, 2].map(i => b[i] - a[i]), mid = [0, 1, 2].map(i => (a[i] + b[i]) / 2);
+    const any = Math.abs(u[0]) < Math.abs(u[1]) ? [1, 0, 0] : [0, 1, 0];
+    let n = [u[1] * any[2] - u[2] * any[1], u[2] * any[0] - u[0] * any[2], u[0] * any[1] - u[1] * any[0]];
+    const nl = Math.hypot(...n); n = n.map(v => v / nl);
+    const stub = off => ({ id: 'STUB', comps: [{ t: 'PIPE', d: 'stub', spec: 'X', e: [mid.map((v, i) => v + n[i] * off).concat([1]), mid.map((v, i) => v + n[i] * (off + 500)).concat([1])] }] });
+    const j0 = PCF.connections([sk[0], stub(0)], 'original').joints;
+    if (j0.length !== 1 || j0[0].kind !== 'sobre caño') fail('UNIONES', `derivación sobre el eje: ${j0.map(j => j.kind).join(',') || 'sin unión'}`);
+    if (PCF.connections([sk[0], stub(30)], 'original').joints.length) fail('UNIONES', 'un caño a 30 mm del eje aparece unido');
+  });
+  // control.txt con avance, filtro y uniones: medio skid de ácido, para que haya uniones adentro y afuera del ZIP
+  const ska = lines.filter(l => l.id.startsWith('SKA-')), r = PCF.connections(ska, 'original');
+  const parte = ska.filter(l => /-L0[1-6]$/.test(l.id));
+  const avance = Object.fromEntries(parte.map((l, i) => [l.id, i % 2 ? 'Pendiente' : 'Montado']));
+  const set = PCF.exportSet(parte, { mode: 'original', skeyCfg: SKEY_CFG, date: '2000-01-01', joints: r.joints, avance, filtro: { tag: 'pendientes', label: 'solo pendientes (para fabricar)' } });
+  const ids = new Set(parte.map(l => l.id)), inner = r.joints.filter(j => ids.has(j.a) && ids.has(j.b));
+  const ctl = set.control;
+  if (set.zipName !== `PCF_${parte.length}_lineas_pendientes_original_2000-01-01.zip`) fail('CONTROL', `nombre ${set.zipName}`);
+  if (set.tot.joints !== inner.length || !inner.length) fail('CONTROL', `${set.tot.joints} uniones adentro en vez de ${inner.length}`);
+  if (!ctl.includes('Filtro de avance: solo pendientes (para fabricar)')) fail('CONTROL', 'no dice el filtro de avance');
+  parte.forEach(l => { if (!ctl.includes(`  ${l.id}: ${set.items.find(x => x.id === l.id).exp.comps.length} piezas`) || !ctl.includes(`, avance: ${avance[l.id]}`)) fail('CONTROL', `${l.id} sin su avance`); });
+  if (!ctl.includes(`Uniones entre lineas de este ZIP (${inner.length})`)) fail('CONTROL', 'falta la lista de uniones');
+  if ((ctl.match(/^  SKA-\S+ <-> SKA-/gm) || []).length !== inner.length) fail('CONTROL', 'la lista de uniones no tiene una fila por unión');
+  if (!/Se une con: .*SKA-L11 \[no va en este ZIP\]/.test(ctl)) fail('CONTROL', 'no avisa las líneas unidas que no van en el ZIP');
+  if (/ en X -?\d/.test(ctl)) fail('CONTROL', 'con coordenadas originales no tiene que dar la posición de las uniones');
+  if (!/^[\t\r\n\x20-\x7E]*$/.test(ctl)) fail('CONTROL', 'control.txt tiene caracteres que no son ASCII');
+  connNote = `Uniones: ${nJ} entre líneas de los skids, las esperadas; control.txt con avance, filtro y ${inner.length} uniones a conectar en Plant 3D`;
+}
+
 // Controles puntuales de las reglas de SKEY y del texto ASCII
 const { rules } = PCF.compileRules(SKEY_CFG);
 const expect = [
@@ -278,5 +349,6 @@ console.log(`SKEY: ${tot.pcf} del PCF original · ${tot.regla} deducidos por reg
   (tot.falta ? ` (${Object.entries(missing).map(([t, n]) => `${n} ${t}`).join(', ')})` : ''));
 if (pyNote) console.log(pyNote);
 if (zipNote) console.log(zipNote);
+if (connNote) console.log(connNote);
 if (fails) { console.log(`FALLARON ${fails} controles`); process.exit(1); }
 console.log('OK · ida y vuelta sin diferencias');

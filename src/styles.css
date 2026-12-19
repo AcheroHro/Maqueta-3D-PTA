@@ -421,6 +421,14 @@ body.pcf-open #info{display:none}
 .pcf-it.on b{color:#c026d3}
 .pcf-it.fo{background:rgba(217,70,239,.09)}
 .pcf-it .icon-btn{flex:none;min-height:24px;min-width:28px;padding:0 6px}
+.pcf-tools select{flex:1;min-width:0;width:auto}
+.pcf-tools button{flex:none}
+.pcf-st{flex:none;font-style:normal;font-size:10.5px;font-weight:600;line-height:1;padding:2px 5px;border-radius:9px;color:var(--ink);background:color-mix(in srgb,var(--s) 22%,transparent);border:1px solid color-mix(in srgb,var(--s) 70%,transparent);white-space:nowrap}
+.pcf-nbs{display:flex;flex-wrap:wrap;gap:4px}
+.pcf-nb{min-height:24px;padding:0 7px;font:600 11.5px var(--mono);gap:5px;border-radius:12px}
+.pcf-nb i{width:8px;height:8px;border-radius:2px;flex:none}
+.pcf-nb.on{background:#d946ef;border-color:#a21caf;color:#fff}
+.pcf-nb.off{opacity:.5}
 .pcf-view{display:flex;flex-wrap:wrap;gap:4px 12px}
 .pcf-rows{display:flex;flex-direction:column;gap:1px}
 #pcfRep{flex:1 1 auto;min-height:120px;overflow-y:auto}

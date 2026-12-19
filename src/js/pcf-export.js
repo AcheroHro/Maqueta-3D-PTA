@@ -139,6 +139,59 @@
   }
   const fmtBore = b => String(Math.round((+b || 0) * 1000) / 1000);
 
+  /* ---------- Uniones entre líneas ----------
+     Para «sumar lo conectado» y para la lista de uniones que hay que conectar a mano en Plant 3D (el PCF to Pipe
+     solo une piezas del mismo archivo). Dos líneas se unen cuando, en el mismo sistema de coordenadas:
+       · un extremo libre de una coincide con un extremo libre de la otra (junta de brida, socket, rosca), o
+       · un extremo libre o el centro de un OLET cae sobre el eje de un caño de la otra (derivación sobre caño).
+     En la maqueta, en coordenadas de planta, las uniones reales quedan a 0 mm y lo más cercano que no es unión
+     está a más de 60 mm: alcanza con la tolerancia de siempre (TOL). */
+  function segPoint(p, a, b) {
+    const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L2 = ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2];
+    if (!L2) return { d: dist(p, a), t: 0 };
+    const t = ((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1] + (p[2] - a[2]) * ab[2]) / L2;
+    const k = Math.max(0, Math.min(1, t));
+    return { d: Math.hypot(p[0] - a[0] - ab[0] * k, p[1] - a[1] - ab[1] * k, p[2] - a[2] - ab[2] * k), t };
+  }
+  // lines: [{ id, comps }] · mode: el sistema común ('planta' en la maqueta) → { joints, adj: Map id → Map(id → n) }
+  function connections(lines, mode) {
+    const geo = lines.map(line => {
+      const comps = prepare(line, mode, []);
+      const ends = [];
+      comps.forEach((c, i) => {
+        c.e.forEach(p => { if (finite(p)) ends.push({ p, i }); });
+        if (c.br && finite(c.br)) ends.push({ p: c.br, i });
+      });
+      const loose = ends.filter(a => !ends.some(b => b.i !== a.i && dist(a.p, b.p) < TOL));
+      const olets = comps.map((c, i) => ({ c, i })).filter(x => x.c.t === 'OLET' && x.c.c && finite(x.c.c)).map(x => ({ p: x.c.c, i: x.i }));
+      const pipes = comps.map((c, i) => ({ c, i })).filter(x => x.c.t === 'PIPE' && x.c.e.length >= 2 && finite(x.c.e[0]) && finite(x.c.e[1]));
+      return { id: line.id, comps, loose, olets, pipes };
+    });
+    const joints = [], seen = new Set(), adj = new Map(lines.map(l => [l.id, new Map()]));
+    const add = (A, ia, B, ib, kind, p) => {
+      const key = [A.id < B.id ? A.id + '|' + B.id : B.id + '|' + A.id, Math.round(p[0]), Math.round(p[1]), Math.round(p[2])].join('|');
+      if (seen.has(key)) return;
+      seen.add(key);
+      const ca = A.comps[ia], cb = B.comps[ib];
+      joints.push({ a: A.id, b: B.id, kind, p: p.slice(0, 3).map(v => Math.round(v * 10) / 10), bore: +p[3] || 0, ta: ca.t, da: ca.d, tb: cb.t, db: cb.d });
+      adj.get(A.id).set(B.id, (adj.get(A.id).get(B.id) || 0) + 1);
+      adj.get(B.id).set(A.id, (adj.get(B.id).get(A.id) || 0) + 1);
+    };
+    geo.forEach((A, ai) => geo.forEach((B, bi) => {
+      if (ai === bi) return;
+      A.loose.forEach(x => {
+        if (bi > ai) { const y = B.loose.find(q => dist(x.p, q.p) < TOL); if (y) return add(A, x.i, B, y.i, 'extremo', x.p); }
+        const s = B.pipes.find(q => { const r = segPoint(x.p, q.c.e[0], q.c.e[1]); return r.d < TOL && r.t > 1e-3 && r.t < 1 - 1e-3; });
+        if (s) add(A, x.i, B, s.i, 'sobre caño', x.p);
+      });
+      A.olets.forEach(x => {
+        const s = B.pipes.find(q => segPoint(x.p, q.c.e[0], q.c.e[1]).d < TOL);
+        if (s) add(A, x.i, B, s.i, 'olet', x.p.concat([B.comps[s.i].e[0][3]]));
+      });
+    }));
+    return { joints, adj };
+  }
+
   function validate(comps) {
     const errors = [], warnings = [];
     const byType = {}, pipeMm = {}, skeyCount = { pcf: 0, regla: 0, falta: 0 }, missingSkey = {};
@@ -286,13 +339,20 @@
   /* ---------- Varias líneas a la vez (fase 2) ----------
      Exporta cada línea por separado (un PCF por línea, con su número de línea) y arma el resumen del conjunto.
      Las líneas con errores quedan afuera de la descarga y se informan. */
+  // Varias líneas juntas. opts además de los de exportLine:
+  //   joints: uniones de connections() (en coordenadas de planta) · avance: { id: 'Montado' } ·
+  //   filtro: { tag: 'pendientes', label: 'solo pendientes (para fabricar)' } si se eligió por avance
   function exportSet(lines, opts) {
     const o = opts || {};
     const mode = o.mode === 'original' ? 'original' : 'planta';
     const date = o.date || new Date().toISOString().slice(0, 10);
-    const items = lines.map(line => ({ id: line.id, title: line.title || '', exp: exportLine(line, Object.assign({}, o, { mode, date })) }));
+    const av = o.avance || {};
+    const items = lines.map(line => ({ id: line.id, title: line.title || '', avance: av[line.id] || '', exp: exportLine(line, Object.assign({}, o, { mode, date })) }));
     const ok = items.filter(it => !it.exp.report.errors.length), bad = items.filter(it => it.exp.report.errors.length);
-    const tot = { lines: items.length, pieces: 0, pipeMm: {}, skey: { pcf: 0, regla: 0, falta: 0 }, loose: 0, warnings: 0, plantFit: 0 };
+    const inSet = new Set(ok.map(it => it.id));
+    const joints = (o.joints || []).filter(j => inSet.has(j.a) || inSet.has(j.b));
+    const inner = joints.filter(j => inSet.has(j.a) && inSet.has(j.b));
+    const tot = { lines: items.length, pieces: 0, pipeMm: {}, skey: { pcf: 0, regla: 0, falta: 0 }, loose: 0, warnings: 0, plantFit: 0, joints: inner.length };
     ok.forEach(({ exp }) => {
       const S = exp.report.stats;
       tot.pieces += exp.comps.length;
@@ -304,30 +364,48 @@
     });
     const files = [];
     ok.forEach(({ exp }) => exp.files.forEach(f => files.push(f)));
-    const zipName = `PCF_${ok.length}_lineas_${mode}_${date}.zip`;
-    return { mode, date, items, ok, bad, tot, files, zipName, control: controlText({ mode, date, ok, bad, tot }) };
+    const tag = o.filtro && o.filtro.tag ? safeName(o.filtro.tag) + '_' : '';
+    const zipName = `PCF_${ok.length}_lineas_${tag}${mode}_${date}.zip`;
+    const s = { mode, date, items, ok, bad, tot, files, zipName, joints, inner, filtro: o.filtro || null };
+    s.control = controlText(s);
+    return s;
   }
 
-  // control.txt dentro del ZIP: qué archivos van, con el control de cada línea (solo ASCII, como los PCF)
+  // control.txt dentro del ZIP: qué archivos van, con el control de cada línea y las uniones a conectar en Plant 3D
+  // (solo ASCII, como los PCF)
+  const KIND_TXT = { extremo: '', 'sobre caño': ' (derivacion sobre el cano)', olet: ' (olet sobre el cano)' };
   function controlText(s) {
+    const inSet = new Set(s.ok.map(it => it.id));
     const L = [
       'Exportacion PCF desde la maqueta 3D',
       `Fecha: ${s.date}`,
-      `Coordenadas: ${s.mode === 'planta' ? 'de planta (mm, Z arriba, origen de la maqueta)' : 'originales del PCF de cada linea'}`,
+      `Coordenadas: ${s.mode === 'planta' ? 'de planta (mm, Z arriba, origen de la maqueta)' : 'originales del PCF de cada linea'}`
+    ];
+    if (s.filtro) L.push(`Filtro de avance: ${s.filtro.label || s.filtro.tag}`);
+    L.push(
       `Lineas: ${s.ok.length}${s.bad.length ? ` (${s.bad.length} afuera por errores)` : ''} - piezas: ${s.tot.pieces}`,
       `Cano: ${Object.entries(s.tot.pipeMm).sort((a, b) => +b[0] - +a[0]).map(([b, mm]) => `${b}" ${(mm / 1000).toFixed(2)} m`).join(', ') || '-'}`,
       `SKEY: ${s.tot.skey.pcf} del PCF original, ${s.tot.skey.regla} deducidos por regla, ${s.tot.skey.falta} sin SKEY`,
-      'Las uniones entre lineas distintas quedan abiertas al importar en Plant 3D: se conectan en el modelo.',
+      'Las uniones entre lineas distintas quedan abiertas al importar en Plant 3D: se conectan en el modelo (lista al final).',
       ''
-    ];
-    s.ok.forEach(({ id, title, exp }) => {
+    );
+    s.ok.forEach(({ id, title, avance, exp }) => {
       const S = exp.report.stats;
       L.push(`${exp.files.map(f => f.name).join(', ')}`);
-      L.push(`  ${id}${title ? ' - ' + title : ''}: ${exp.comps.length} piezas, ${S.loose.length} extremos libres`);
+      L.push(`  ${id}${title ? ' - ' + title : ''}: ${exp.comps.length} piezas, ${S.loose.length} extremos libres${avance ? `, avance: ${avance}` : ''}`);
+      const nb = new Map();
+      s.joints.forEach(j => { if (j.a === id || j.b === id) { const k = j.a === id ? j.b : j.a; nb.set(k, (nb.get(k) || 0) + 1); } });
+      if (nb.size) L.push(`  Se une con: ${[...nb].map(([k, n]) => `${k}${n > 1 ? ` (${n} uniones)` : ''}${inSet.has(k) ? '' : ' [no va en este ZIP]'}`).join(', ')}`);
       exp.report.warnings.forEach(w => L.push(`  Aviso: ${w}`));
       L.push('');
     });
     s.bad.forEach(({ id, exp }) => L.push(`AFUERA ${id}: ${exp.report.errors.join(' | ')}`));
+    if (s.inner.length) {
+      if (s.bad.length) L.push('');
+      L.push(`Uniones entre lineas de este ZIP (${s.inner.length}): conectarlas en Plant 3D despues de importar`);
+      s.inner.forEach(j => L.push(`  ${j.a} <-> ${j.b}: ${j.ta} / ${j.tb} ${fmtBore(j.bore)}"${KIND_TXT[j.kind] || ''}` +
+        (s.mode === 'planta' ? ` en X ${j.p[0].toFixed(1)} Y ${j.p[1].toFixed(1)} Z ${j.p[2].toFixed(1)}` : '')));
+    }
     // toAscii junta los espacios: la sangría se pone aparte
     return L.map(l => { const m = /^( *)(.*)$/.exec(l); return m[1] + toAscii(m[2]); }).join('\r\n') + '\r\n';
   }
@@ -381,7 +459,7 @@
     return out;
   }
 
-  const api = { TOL, PIPE_MIN, toAscii, fromSkid, fromSpool, compileRules, skeyFor, prepare, compilePlant, fitPlant, validate, writePcf, exportLine, exportSet, zip, crc32, parse };
+  const api = { TOL, PIPE_MIN, toAscii, fromSkid, fromSpool, compileRules, skeyFor, prepare, compilePlant, fitPlant, validate, connections, writePcf, exportLine, exportSet, zip, crc32, parse };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.MaquetaPCF = api;
 })();

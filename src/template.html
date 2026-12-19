@@ -47,6 +47,10 @@
     <input type="search" id="pcfFilter" placeholder="Buscar: L04, rebalse, soda…" aria-label="Buscar línea o spool" autocomplete="off">
     <button type="button" id="pcfNone" class="sm" title="Sacar todas las líneas elegidas">Ninguna</button>
   </div>
+  <div class="pcf-tools">
+    <select id="pcfAv" aria-label="Filtro por avance de obra"></select>
+    <button type="button" id="pcfConn" class="sm" disabled title="Suma las líneas que se unen con las elegidas (sigue la cañería de un skid a sus spools). Cada toque avanza un tramo más.">+ Conectadas</button>
+  </div>
   <div id="pcfList" class="pcf-list" role="group" aria-label="Líneas y spools a exportar"></div>
   <div class="pcf-opts" role="radiogroup" aria-label="Coordenadas del PCF">
     <span>Coordenadas:</span>

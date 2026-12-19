@@ -68,6 +68,17 @@ fila por línea y el detalle de la que se toca.
 - **Una línea** baja como `.pcf`. **Varias** bajan en un solo `.zip` (sin compresión, armado en la maqueta, funciona sin
   conexión) con un PCF por línea y un `control.txt` con el resumen y los avisos de cada una. Las líneas con errores
   quedan afuera del ZIP y el panel y el `control.txt` dicen cuáles.
+- **Filtro por avance** (el estado de cada línea en el semáforo de avance del Control de Obra): *Solo pendientes*
+  para mandar a fabricar, *Solo montadas* como as-built, o presentadas, sin relevar y de terceros. La lista, los colores
+  y los rótulos muestran solo las líneas que pasan el filtro, cada una con su estado; las que no pasan no se pueden
+  elegir, y si una cambia de estado con el panel abierto sale de la selección. El ZIP lleva el filtro en el nombre
+  (`PCF_4_lineas_pendientes_planta_…zip`) y el `control.txt` el estado de cada línea.
+- **+ Conectadas** suma las líneas que se unen con las elegidas: de un spool a la línea del skid donde llega, y de ahí a
+  sus ramales. Cada toque avanza un tramo (dentro de un skid casi todo se une, así no se elige el skid entero de golpe).
+  El control de cada línea muestra con qué otras se une; tocando una se suma o se saca.
+- Dos líneas se unen cuando, en coordenadas de planta, un extremo libre de una coincide con uno de la otra (brida,
+  socket, rosca) o cae sobre el eje de un caño de la otra (olets y derivaciones). El `control.txt` lista las uniones
+  entre las líneas del ZIP, con diámetro, tipo de pieza y posición: son las que hay que conectar a mano en Plant 3D.
 
 - Sale **tal como está en la maqueta**, con los ajustes de obra aplicados (válvula L05 de 160 mm, tes giradas, spools reajustados).
 - **Coordenadas de planta**: todas las líneas en un mismo sistema (mm, Z arriba, origen de la maqueta), para juntar skids y spools.
@@ -86,7 +97,7 @@ fila por línea y el detalle de la que se toca.
   Los deducidos hay que confirmarlos con una **importación piloto de una sola línea** en Plant 3D; si alguno no se reconoce,
   se corrige la regla y se vuelve a correr `python3 scripts/build.py`.
 
-Prueba de ida y vuelta del exportador (exporta todas las líneas y spools, los vuelve a leer y compara con el origen; si hay `python3`, también controla que `scripts/import_pcf.py` lea los archivos igual que la maqueta y que el ZIP de todas las líneas se abra con `zipfile` sin diferencias):
+Prueba de ida y vuelta del exportador (exporta todas las líneas y spools, los vuelve a leer y compara con el origen; si hay `python3`, también controla que `scripts/import_pcf.py` lea los archivos igual que la maqueta y que el ZIP de todas las líneas se abra con `zipfile` sin diferencias; además compara las uniones entre líneas de cada skid con las esperadas):
 ```bash
 node scripts/test_pcf_export.js
 ```
