@@ -65,6 +65,7 @@
     <label class="chk" hidden><input type="checkbox" id="obraCol" checked> Colores como en obra (fotos 10/12)</label>
     <label class="chk"><input type="checkbox" id="pbrOn" checked> Materiales realistas (reflejos)</label>
     <label class="chk"><input type="checkbox" id="ghost"> Tanques translúcidos (ver internos)</label>
+    <label class="chk"><input type="checkbox" id="xrayOn"> Modo Rayos X (muros/skids translúcidos)</label>
 
     <div class="sec-h">Semáforo de avance</div>
     <div class="chips" id="colMode">
@@ -128,6 +129,13 @@
     <div class="row">
       <input type="range" id="secPos" min="0" max="1000" value="500" aria-label="Posición del corte" disabled>
       <button id="btnSecFlip" class="sm" style="flex:0 0 auto" disabled>Invertir</button>
+    </div>
+    <label class="chk" style="margin-top:4px"><input type="checkbox" id="secGuideOn" checked> Mostrar plano guía 3D</label>
+
+    <div class="sec-h">Vista explosionada <span id="expVal" class="mono-val">0 %</span></div>
+    <div class="row">
+      <input type="range" id="expSlider" min="0" max="100" value="0" aria-label="Despiece escalonado de la maqueta">
+      <button id="btnExpReset" class="sm" style="flex:0 0 auto" disabled>Armar</button>
     </div>
 
     <div class="sec-h">Servicios</div>

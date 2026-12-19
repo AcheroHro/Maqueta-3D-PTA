@@ -38,3 +38,17 @@ python3 scripts/import_pcf.py ruta/al/spool.pcf --key salida_acido --ref "Salida
 python3 scripts/build.py
 ```
 También podés arrastrar cualquier `.pcf` directamente dentro del panel **Capas → Previsualizar spool .pcf en 3D** en la maqueta abierta para chequear interferencias antes de integrarlo.
+
+### 4. Grabar recorridos en video a 60 fps reales (`frame-capture`)
+```bash
+# Vista previa rápida (8 fps)
+python3 scripts/capture_video.py --preset showcase --seconds 10 --fps 8 --out /tmp/preview.mp4
+
+# Video final 1080p 60 fps (órbita + Rayos X + vista explosionada + plano de corte)
+python3 scripts/capture_video.py --preset showcase --seconds 14 --fps 60 --size 1920x1080 --out showcase_60fps.mp4
+
+# Comparativa lado a lado (antes vs. después de obra)
+python3 scripts/capture_video.py --compare sem1.mp4 sem2.mp4 --labels "Obra 12/12" "Obra 18/12" --out comparativa.mp4
+```
+Presets disponibles: `showcase`, `orbit`, `flows` (flujos P&ID animados) y `avance` (`En obra → Avance → As-Built`). También se pueden compartir enlaces con estado inicial, por ejemplo `?cut=z&cutPos=0.5&xray=1&explode=0.6`.
+

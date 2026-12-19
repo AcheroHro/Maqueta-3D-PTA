@@ -6,7 +6,7 @@
     THREE, renderer, labelRenderer, scene,
     perspCam, getActiveCam,
     controls, SVC, TAG_INDEX, SNAP_POINTS, ghostMats, allLabels,
-    setFlowMode, updateFlows, dims, setObraColors, simApi
+    setFlowMode, updateFlows, dims, setObraColors, simApi, explodeApi, xrayApi
   } = app;
   const CSS2DObject = window.CSS2DObject;
   const V = THREE.Vector3;
@@ -89,19 +89,46 @@
     updateGhostMaterials();
     applyVis();
   });
+  const xrayChk = document.getElementById('xrayOn');
+  if (xrayChk && xrayApi) {
+    xrayChk.addEventListener('change', e => xrayApi.set(e.target.checked));
+  }
 
   document.getElementById('legend').innerHTML = Object.values(SVC).map(s =>
     `<span class="sw" style="background:#${s.c.toString(16).padStart(6, '0')}"></span><span>${s.n}</span>`
   ).join('') + '<span></span><span style="font-size:11.5px">Colores de servicio P&amp;ID: se ven en los flujos animados y al destildar «Colores como en obra».</span>';
   applyVis();
 
-  /* ---------- Cortes X / Y / Z calibrados a ejes reales ---------- */
+  /* ---------- Cortes X / Y / Z calibrados a ejes reales + plano guía visual 3D ---------- */
   const clipPlane = new THREE.Plane();
   const secMode = document.getElementById('secMode');
   const secPos = document.getElementById('secPos');
   const secVal = document.getElementById('secVal');
   const btnFlip = document.getElementById('btnSecFlip');
+  const secGuideChk = document.getElementById('secGuideOn');
   let secFlip = 1;
+
+  // Plano guía translúcido con marco perimetral (excluido de raycast y classify)
+  const sectionGuide = new THREE.Group();
+  sectionGuide.visible = false;
+  sectionGuide.userData.isSectionGuide = true;
+  sectionGuide.userData.bolts = 1;
+  const sgPlaneGeo = new THREE.PlaneGeometry(1, 1);
+  const sgPlaneMat = new THREE.MeshBasicMaterial({
+    color: 0x0ea5e9, transparent: true, opacity: 0.11, side: THREE.DoubleSide, depthWrite: false
+  });
+  const sgPlaneMesh = new THREE.Mesh(sgPlaneGeo, sgPlaneMat);
+  sgPlaneMesh.userData.isSectionGuide = true;
+  sgPlaneMesh.userData.bolts = 1;
+  sgPlaneMesh.raycast = () => {};
+  const sgEdges = new THREE.LineSegments(
+    new THREE.EdgesGeometry(sgPlaneGeo),
+    new THREE.LineBasicMaterial({ color: 0x0284c7, transparent: true, opacity: 0.72 })
+  );
+  sgEdges.userData.isSectionGuide = true;
+  sgEdges.raycast = () => {};
+  sectionGuide.add(sgPlaneMesh, sgEdges);
+  scene.add(sectionGuide);
 
   function applySec() {
     const m = secMode.value;
@@ -112,24 +139,41 @@
     if (off) {
       renderer.clippingPlanes = [];
       secVal.textContent = '—';
+      sectionGuide.visible = false;
+      if (window.__requestRender) window.__requestRender(2);
       return;
     }
+    const cx = dims.TOT / 2 - dims.TW;
+    const cz = dims.LZ / 2;
+    const cy = 1.45;
+    const Wx = dims.TOT + 0.9, Wz = dims.LZ + 0.9, Hy = 4.1;
     let coord = 0, labelTxt = '';
     if (m === 'z') {
       coord = -0.25 + f * (dims.LZ + 0.50);
       clipPlane.set(new V(0, 0, -secFlip), secFlip * coord);
       labelTxt = `Z = ${Math.round(coord * 1000)} mm`;
+      sectionGuide.rotation.set(0, 0, 0);
+      sectionGuide.scale.set(Wx, Hy, 1);
+      sectionGuide.position.set(cx, cy, coord - secFlip * 0.002);
     } else if (m === 'x_acid' || m === 'x_soda') {
       coord = -0.25 + f * (dims.TOT + 0.50);
       clipPlane.set(new V(-secFlip, 0, 0), secFlip * coord);
       labelTxt = `X = ${Math.round(coord * 1000)} mm`;
+      sectionGuide.rotation.set(0, Math.PI / 2, 0);
+      sectionGuide.scale.set(Wz, Hy, 1);
+      sectionGuide.position.set(coord - secFlip * 0.002, cy, cz);
     } else if (m === 'y') {
       coord = -0.45 + f * 3.85;
       clipPlane.set(new V(0, -secFlip, 0), secFlip * coord);
       labelTxt = `Y = ${coord >= 0 ? '+' : ''}${Math.round(coord * 1000)} mm`;
+      sectionGuide.rotation.set(Math.PI / 2, 0, 0);
+      sectionGuide.scale.set(Wx, Wz, 1);
+      sectionGuide.position.set(cx, coord - secFlip * 0.002, cz);
     }
     secVal.textContent = labelTxt;
     renderer.clippingPlanes = [clipPlane];
+    sectionGuide.visible = !secGuideChk || secGuideChk.checked;
+    if (window.__requestRender) window.__requestRender(2);
   }
 
   secMode.addEventListener('change', () => {
@@ -142,6 +186,22 @@
   });
   secPos.addEventListener('input', applySec);
   btnFlip.addEventListener('click', () => { secFlip *= -1; applySec(); });
+  if (secGuideChk) secGuideChk.addEventListener('change', applySec);
+
+  /* ---------- Vista explosionada escalonada (Exploder) ---------- */
+  const expSlider = document.getElementById('expSlider');
+  const expVal = document.getElementById('expVal');
+  const btnExpReset = document.getElementById('btnExpReset');
+  function setExplodeUI(t) {
+    const clamped = Math.max(0, Math.min(1, Number(t) || 0));
+    if (explodeApi) explodeApi.set(clamped);
+    const pct = Math.round(clamped * 100);
+    if (expSlider) expSlider.value = String(pct);
+    if (expVal) expVal.textContent = `${pct} %`;
+    if (btnExpReset) btnExpReset.disabled = pct === 0;
+  }
+  if (expSlider) expSlider.addEventListener('input', e => setExplodeUI(Number(e.target.value) / 100));
+  if (btnExpReset) btnExpReset.addEventListener('click', () => setExplodeUI(0));
 
   /* ---------- Encuadre inicial + Vuelo suave (flyTo) + Panel desplegable ---------- */
   let flyAnim = null;
@@ -558,28 +618,121 @@
   btnMeasClear.addEventListener('click', clearMeasurements);
   btnMeasExit.addEventListener('click', () => setMeasureMode(false));
 
-  /* ---------- Raycast común (Selección + Medición + Snap preview) ---------- */
+  /* ---------- Raycast común (Selección + Medición + Snap preview · optimizado para táctil) ---------- */
+  if (THREE.TOUCH && controls && controls.touches) {
+    controls.touches.ONE = THREE.TOUCH.ROTATE;
+    controls.touches.TWO = THREE.TOUCH.DOLLY_PAN;
+    controls.rotateSpeed = 0.85;
+  }
+
+  const XRAY_SKIP_LAYERS = new Set(['civ', 'env', 'bas', 'tk', 'est']);
+  const BG_LAYERS = new Set(['civ', 'env']);
+  function hitLayerOf(obj) {
+    for (let o = obj; o; o = o.parent) {
+      if (o.userData && o.userData.layer) return o.userData.layer;
+    }
+    return null;
+  }
+
   function raycastAt(clientX, clientY) {
     const r = renderer.domElement.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return [];
     ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, getActiveCam());
     const cp = renderer.clippingPlanes[0];
+    const xrayOn = !!(xrayApi && xrayApi.isActive());
     return ray.intersectObjects(scene.children, true).filter(h => {
       if (h.object === snapRing) return false;
       let o = h.object;
+      let lyr = null;
       while (o) {
         if (!o.visible || o === measGroup) return false;
-        if (o.userData && (o.userData.noRay || o.userData.layer === 'erg' || o.userData.layer === 'dim')) return false;
+        if (o.userData) {
+          if (o.userData.noRay || o.userData.isSectionGuide || o.userData.layer === 'erg' || o.userData.layer === 'dim') return false;
+          if (!lyr && o.userData.layer) lyr = o.userData.layer;
+        }
         o = o.parent;
       }
+      if (xrayOn && lyr && XRAY_SKIP_LAYERS.has(lyr)) return false;
       return !cp || cp.distanceToPoint(h.point) >= 0;
     });
   }
 
-  let downPos = null;
-  renderer.domElement.addEventListener('pointerdown', e => { downPos = [e.clientX, e.clientY]; });
+  // En pantallas táctiles, un rayo de 1 px suele errar cañerías finas (½"–1") o válvulas chicas:
+  // si el centro falla o cae en hormigón de fondo, muestrea un anillo radial de ±10 px y ±20 px priorizando equipos/cañerías.
+  const TOUCH_RING_DIRS = [
+    [1, 0], [-1, 0], [0, 1], [0, -1],
+    [0.707, 0.707], [-0.707, 0.707], [0.707, -0.707], [-0.707, -0.707]
+  ];
+  function isForegroundHit(h) {
+    if (!h) return false;
+    const lyr = hitLayerOf(h.object);
+    return !lyr || !BG_LAYERS.has(lyr);
+  }
+  function raycastTouchAware(clientX, clientY, isTouch) {
+    const centerHits = raycastAt(clientX, clientY);
+    if (!isTouch) return centerHits;
+    if (centerHits.length && isForegroundHit(centerHits[0])) return centerHits;
+
+    let bestFg = null;
+    let bestAny = centerHits.length ? centerHits : null;
+    for (const rad of [10, 20]) {
+      for (let i = 0; i < TOUCH_RING_DIRS.length; i++) {
+        const [dx, dy] = TOUCH_RING_DIRS[i];
+        const hits = raycastAt(clientX + dx * rad, clientY + dy * rad);
+        if (!hits.length) continue;
+        if (!bestAny) bestAny = hits;
+        if (isForegroundHit(hits[0])) {
+          if (!bestFg || hits[0].distance < bestFg[0].distance) bestFg = hits;
+        }
+      }
+      if (bestFg) return bestFg;
+    }
+    return bestAny || [];
+  }
+
+  function showTapRipple(x, y) {
+    const el = document.createElement('div');
+    el.className = 'tap-ripple';
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 280);
+  }
+
+  function focusObject(obj, hitPt) {
+    const box3 = new THREE.Box3().setFromObject(obj);
+    if (box3.isEmpty()) return;
+    const center = box3.getCenter(new V());
+    const size = box3.getSize(new V());
+    const dist = Math.max(1.35, Math.min(8.5, size.length() * 1.9));
+    const cam = getActiveCam();
+    const dir = cam.position.clone().sub(controls.target);
+    if (dir.lengthSq() < 1e-4) dir.set(1, 0.6, 1);
+    dir.normalize();
+    const target = hitPt && size.length() > 3.5 ? hitPt : center;
+    const newPos = target.clone().addScaledVector(dir, dist);
+    newPos.y = Math.max(0.45, newPos.y);
+    flyTo([newPos.x, newPos.y, newPos.z], [target.x, target.y, target.z], 380);
+  }
+
+  const activePointers = new Map();
+  let gestureMultiTouch = false;
+  let lastTap = { t: 0, x: 0, y: 0, obj: null };
+
+  renderer.domElement.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now(), type: e.pointerType });
+    if (activePointers.size > 1) gestureMultiTouch = true;
+  });
+
+  renderer.domElement.addEventListener('pointercancel', e => {
+    activePointers.delete(e.pointerId);
+    if (activePointers.size === 0) gestureMultiTouch = false;
+  });
+
   renderer.domElement.addEventListener('pointermove', e => {
-    if (!measuring) return;
+    if (!measuring || activePointers.size > 1) return;
     const hits = raycastAt(e.clientX, e.clientY);
     if (!hits.length) { snapRing.visible = false; return; }
     const sn = findSnap(hits[0].point);
@@ -593,8 +746,22 @@
   });
 
   renderer.domElement.addEventListener('pointerup', e => {
-    if (!downPos || Math.hypot(e.clientX - downPos[0], e.clientY - downPos[1]) > 6) return;
-    const hits = raycastAt(e.clientX, e.clientY);
+    const start = activePointers.get(e.pointerId);
+    activePointers.delete(e.pointerId);
+    const wasMulti = gestureMultiTouch;
+    if (activePointers.size === 0) gestureMultiTouch = false;
+    if (!start || wasMulti) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+    const isTouch = e.pointerType === 'touch';
+    const maxMove = isTouch ? 14 : 6;
+    const maxMs = isTouch ? 450 : 600;
+    const moved = Math.hypot(e.clientX - start.x, e.clientY - start.y);
+    const elapsed = performance.now() - start.t;
+    if (moved > maxMove || elapsed > maxMs) return;
+
+    if (isTouch) showTapRipple(e.clientX, e.clientY);
+    const hits = raycastTouchAware(e.clientX, e.clientY, isTouch);
 
     if (measuring) {
       if (!hits.length) return;
@@ -608,7 +775,7 @@
         d1.position.copy(pt);
         d1.renderOrder = 20;
         measGroup.add(d1);
-        measText.textContent = `Punto 1 fijado${sName ? ' (' + sName + ')' : ''} · Click en Punto 2`;
+        measText.textContent = `Punto 1 fijado${sName ? ' (' + sName + ')' : ''} · Tocá el Punto 2`;
       } else {
         addMeasurement(measP1, pt, measP1Name, sName);
         measP1 = null;
@@ -619,7 +786,8 @@
 
     clearSelection();
     if (!hits.length) {
-      infoBox.innerHTML = '<b>Tocá un elemento</b><p>Arrastrá para rotar · rueda/pellizco para zoom · clic derecho o 2 dedos para desplazar.</p>';
+      infoBox.innerHTML = '<b>Tocá un elemento</b><p>Arrastrá para rotar · rueda/pellizco para zoom · doble toque para enfocar · 2 dedos o clic derecho para desplazar.</p>';
+      lastTap = { t: 0, x: 0, y: 0, obj: null };
       return;
     }
     let inf = null, top = null, hitPt = hits[0].point;
@@ -645,6 +813,16 @@
     }
     if (!top) top = hits[0].object;
     selectObject(top, inf, hitPt);
+
+    // Doble toque (en celular o mouse) enfoca suavemente el elemento seleccionado
+    const nowT = performance.now();
+    const isDblTap = lastTap.obj === top && (nowT - lastTap.t) < 340 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 32;
+    if (isDblTap) {
+      focusObject(top, hitPt);
+      lastTap = { t: 0, x: 0, y: 0, obj: null };
+    } else {
+      lastTap = { t: nowT, x: e.clientX, y: e.clientY, obj: top };
+    }
   });
 
   /* ---------- Exportación PNG HD ---------- */
@@ -2382,5 +2560,84 @@
     window.__ctlUI = { items: itemList, PUNCH, pins, buildMTO, setColMode, setTab, stateOf, setState, exportEstado, importEstado, mtoRows, mtoCSV, itemOfObj, TP: () => TP, JNT, LZ, comisExport, comisImport, setPrbSub, STORE, tqSet, lzSet, tpMatOf, abStateOf, pngLegend };
     document.querySelectorAll('#ctlSaved, .ctl-saved').forEach(el => { el.textContent = storageStatusText(); el.classList.toggle('bad', !STORE.ok); });
   })();
+
+  /* ---------- API programática para captura 60 fps (frame-capture) y enlaces con estado (?cut=&xray=&explode=) ---------- */
+  window.__maquetaView = {
+    setCamera(pos, tgt) {
+      flyAnim = null;
+      const cam = getActiveCam();
+      if (pos) cam.position.set(pos[0], pos[1], pos[2]);
+      if (tgt) controls.target.set(tgt[0], tgt[1], tgt[2]);
+      controls.update();
+      requestRender(2);
+    },
+    orbit(angleRad, radius = 9.5, height = 5.4, tgt = [3.5, 1.1, 4.0]) {
+      flyAnim = null;
+      const cam = getActiveCam();
+      cam.position.set(tgt[0] + Math.cos(angleRad) * radius, height, tgt[2] + Math.sin(angleRad) * radius);
+      controls.target.set(tgt[0], tgt[1], tgt[2]);
+      controls.update();
+      requestRender(2);
+    },
+    setExplode(t) { setExplodeUI(t); },
+    setXray(on) {
+      if (xrayChk) xrayChk.checked = !!on;
+      if (xrayApi) xrayApi.set(!!on);
+    },
+    setSection(mode = 'none', pos01 = 0.5, flip = 1, showGuide = true) {
+      secMode.value = mode;
+      secFlip = flip < 0 ? -1 : 1;
+      secPos.value = String(Math.round(Math.max(0, Math.min(1, pos01)) * 1000));
+      if (secGuideChk) secGuideChk.checked = !!showGuide;
+      applySec();
+    },
+    setFlow(mode = 'off') {
+      setFlowMode(mode);
+      document.querySelectorAll('#flowChips button').forEach(b => b.classList.toggle('on', b.dataset.flow === mode));
+    },
+    setColorMode(mode = 'obra') {
+      if (window.__ctlUI && window.__ctlUI.setColMode) window.__ctlUI.setColMode(mode);
+    },
+    setTheme(dark) { applyTheme(!!dark); requestRender(2); },
+    setPanelOpen(open) { if (typeof setSideOpen === 'function') setSideOpen(!!open); },
+    setHudVisible(visible) {
+      const disp = visible ? '' : 'none';
+      const hdr = document.querySelector('header');
+      const side = document.getElementById('side');
+      const infoEl = document.getElementById('info');
+      const bar = document.querySelector('.bar, #bar, .vbar');
+      if (hdr) hdr.style.display = disp;
+      if (side) side.style.display = disp;
+      if (infoEl && !visible) infoEl.style.display = 'none';
+      if (bar) bar.style.display = disp;
+      window.dispatchEvent(new Event('resize'));
+      requestRender(2);
+    },
+    renderNow(dt = 0) {
+      if (dt > 0) updateFlows(dt);
+      controls.update();
+      const cam = getActiveCam();
+      renderer.render(scene, cam);
+      labelRenderer.render(scene, cam);
+    }
+  };
+
+  // Parámetros URL opcionales: ?cut=z&cutPos=0.5&xray=1&explode=0.6&flow=all&mode=av&panel=0&hud=0
+  try {
+    const qp = new URLSearchParams(window.location.search);
+    if (qp.has('hud') && qp.get('hud') === '0') window.__maquetaView.setHudVisible(false);
+    else if (qp.has('panel') && qp.get('panel') === '0') window.__maquetaView.setPanelOpen(false);
+    if (qp.has('theme')) window.__maquetaView.setTheme(qp.get('theme') === 'dark');
+    if (qp.has('mode')) window.__maquetaView.setColorMode(qp.get('mode'));
+    if (qp.has('flow')) window.__maquetaView.setFlow(qp.get('flow'));
+    if (qp.has('xray')) window.__maquetaView.setXray(qp.get('xray') === '1' || qp.get('xray') === 'true');
+    if (qp.has('explode')) window.__maquetaView.setExplode(parseFloat(qp.get('explode')) || 0);
+    if (qp.has('cut') && qp.get('cut') !== 'none') {
+      const cutPos = qp.has('cutPos') ? parseFloat(qp.get('cutPos')) : 0.5;
+      const flip = qp.get('cutFlip') === '-1' ? -1 : 1;
+      window.__maquetaView.setSection(qp.get('cut'), isNaN(cutPos) ? 0.5 : cutPos, flip, qp.get('cutGuide') !== '0');
+    }
+  } catch (e) {}
+  window.__ready = true;
 })();
 
