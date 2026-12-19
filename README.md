@@ -10,7 +10,9 @@ Maqueta 3D CAD interactiva **100% offline** para seguimiento de montaje, control
   - `pcf-skids.json`: cañerías, válvulas e instrumentos PCF de ambos skids.
   - `obra-spools.json`: spools PCF de interconexión (rebalse, retornos, vaciado, salida de soda, etc.).
   - `avance-default.json`: estado de avance base por elemento.
+  - `pcf-skey.json`: reglas para completar el SKEY al exportar PCF (ver punto 5).
 - `src/js/scene.js` — Escena 3D Three.js, geometría, detalle mecánico, bulonería ASME B16.5 y flujos P&ID.
+- `src/js/pcf-export.js` — Exportador PCF (funciones puras, sin DOM): arma el archivo, completa SKEY y verifica la línea.
 - `src/js/ui.js` — Interacción CAD, semáforo de avance, modo As-Built, MTO, Punch List, Comisionado y previsualizador `.pcf`.
 - `src/styles.css` y `src/template.html` — Estilos y plantilla HTML.
 - `vendor/three-bundle.js` — Three.js r160 + OrbitControls + CSS2DRenderer empaquetado offline.
@@ -39,6 +41,8 @@ python3 scripts/build.py
 ```
 También podés arrastrar cualquier `.pcf` directamente dentro del panel **Capas → Previsualizar spool .pcf en 3D** en la maqueta abierta para chequear interferencias antes de integrarlo.
 
+El importador y el previsualizador leen lo mismo: caños, codos, tes, bridas, válvulas, reducciones, cuplas, casquetes, OLET (que no tienen extremos, solo centro y derivación), uniones dobles (`UNION`), tapones (`PLUG`) e instrumentos. Si el archivo trae una pieza de otro tipo (por ejemplo `FLANGE-BLIND`), no se pierde en silencio: el importador lo avisa y el previsualizador lo muestra al cargar.
+
 ### 4. Grabar recorridos en video a 60 fps reales (`frame-capture`)
 ```bash
 # Vista previa rápida (8 fps)
@@ -52,3 +56,48 @@ python3 scripts/capture_video.py --compare sem1.mp4 sem2.mp4 --labels "Obra 12/1
 ```
 Presets disponibles: `showcase`, `orbit`, `flows` (flujos P&ID animados) y `avance` (`En obra → Avance → As-Built`). También se pueden compartir enlaces con estado inicial, por ejemplo `?cut=z&cutPos=0.5&xray=1&explode=0.6`.
 
+### 5. Exportar líneas y spools a PCF (para Plant 3D)
+Botón **PCF** (al lado de HTML) o, con una pieza seleccionada, **Exportar PCF de esta línea** en el inspector.
+Con el panel abierto, cada toque suma o saca una línea completa: en la cañería de la maqueta, en su rótulo o en la
+casilla de la lista. La lista está agrupada en Skid Ácido, Skid Soda e Interconexión (spools de obra), con una casilla
+por grupo para elegirlo entero y un buscador (`L04`, `rebalse`, `soda`…). Cada línea se pinta de un color y las elegidas
+quedan en magenta; los rótulos que se pisan se esconden solos (en el celular arrancan apagados).
+El panel muestra el control antes de bajar: el total de piezas, metros de caño por diámetro, SKEY y extremos libres, una
+fila por línea y el detalle de la que se toca.
+
+- **Una línea** baja como `.pcf`. **Varias** bajan en un solo `.zip` (sin compresión, armado en la maqueta, funciona sin
+  conexión) con un PCF por línea y un `control.txt` con el resumen y los avisos de cada una. Las líneas con errores
+  quedan afuera del ZIP y el panel y el `control.txt` dicen cuáles.
+- **Filtro por avance** (el estado de cada línea en el semáforo de avance del Control de Obra): *Solo pendientes*
+  para mandar a fabricar, *Solo montadas* como as-built, o presentadas, sin relevar y de terceros. La lista, los colores
+  y los rótulos muestran solo las líneas que pasan el filtro, cada una con su estado; las que no pasan no se pueden
+  elegir, y si una cambia de estado con el panel abierto sale de la selección. El ZIP lleva el filtro en el nombre
+  (`PCF_4_lineas_pendientes_planta_…zip`) y el `control.txt` el estado de cada línea.
+- **+ Conectadas** suma las líneas que se unen con las elegidas: de un spool a la línea del skid donde llega, y de ahí a
+  sus ramales. Cada toque avanza un tramo (dentro de un skid casi todo se une, así no se elige el skid entero de golpe).
+  El control de cada línea muestra con qué otras se une; tocando una se suma o se saca.
+- Dos líneas se unen cuando, en coordenadas de planta, un extremo libre de una coincide con uno de la otra (brida,
+  socket, rosca) o cae sobre el eje de un caño de la otra (olets y derivaciones). El `control.txt` lista las uniones
+  entre las líneas del ZIP, con diámetro, tipo de pieza y posición: son las que hay que conectar a mano en Plant 3D.
+
+- Sale **tal como está en la maqueta**, con los ajustes de obra aplicados (válvula L05 de 160 mm, tes giradas, spools reajustados).
+- **Coordenadas de planta**: todas las líneas en un mismo sistema (mm, Z arriba, origen de la maqueta), para juntar skids y spools.
+  **Originales del PCF**: las del PCF de origen, para reimportar en el mismo modelo del que salió.
+- Un PCF por línea, solo ASCII, `UNITS-BORE INCH` y `UNITS-CO-ORDS MM`. Si la línea cambia de spec va igual en un solo
+  archivo: Plant 3D conecta el cambio de spec solo entre piezas del mismo PCF. Las uniones entre líneas distintas
+  (derivaciones, tramos con otro número de línea) quedan abiertas al importar y hay que conectarlas en Plant 3D
+  (Autodesk indica clic derecho en la pieza → *Connect to Adjacent*; falta confirmarlo con piezas importadas de PCF).
+- `PIPING-SPEC` en la cabecera **y en cada pieza**: Plant 3D busca cada pieza en el spec que trae ella misma; sin esa
+  línea los caños entran como placeholder y cada junta bridada suma un `P3dConnector` placeholder.
+- Bridas slip-on con el largo de Plant 3D (4,1 mm de la cara al extremo del caño, como en los spools que salen de Plant):
+  la cara queda en su lugar y el caño se alarga lo que entra en la brida. Con el espesor completo, Plant 3D corre la
+  cara y la junta con la válvula no conecta. Los largos se editan en `src/data/pcf-skey.json` → `largoPlant`; las bridas
+  que no van sobre un caño (por ejemplo, sobre una reducción) quedan como están y el panel lo avisa.
+- SKEY: los spools conservan el de su PCF original; en las líneas de los skids se deduce con `src/data/pcf-skey.json`.
+  Los deducidos hay que confirmarlos con una **importación piloto de una sola línea** en Plant 3D; si alguno no se reconoce,
+  se corrige la regla y se vuelve a correr `python3 scripts/build.py`.
+
+Prueba de ida y vuelta del exportador (exporta todas las líneas y spools, los vuelve a leer y compara con el origen; si hay `python3`, también controla que `scripts/import_pcf.py` lea los archivos igual que la maqueta y que el ZIP de todas las líneas se abra con `zipfile` sin diferencias; además compara las uniones entre líneas de cada skid con las esperadas):
+```bash
+node scripts/test_pcf_export.js
+```

@@ -1,4 +1,4 @@
-// ui.js — Interacción CAD, buscador P&ID, medidor 3D, cortes, flujos, HTML offline, PNG y tema
+// ui.js — Interacción CAD, buscador P&ID, medidor 3D, cortes, flujos, HTML offline y tema
 (function () {
   const container = document.getElementById('view');
   const app = window.initMaquetaScene(container);
@@ -250,8 +250,10 @@
         }
       } catch (e) { /* fallback offline */ }
       const clone = document.documentElement.cloneNode(true);
-      ['view', 'layers', 'legend', 'searchResults', 'flowSimBar', 'avBar', 'avLeg', 'avList', 'mtoTable', 'pnList', 'tpList', 'tqList', 'lzList']
+      ['view', 'layers', 'legend', 'searchResults', 'flowSimBar', 'avBar', 'avLeg', 'avList', 'mtoTable', 'pnList', 'tpList', 'tqList', 'lzList', 'pcfList', 'pcfRep', 'pcfStatus', 'pcfCount']
         .forEach(id => { const el = clone.querySelector('#' + id); if (el) el.innerHTML = ''; });
+      const pcfC = clone.querySelector('#pcfDlg'); if (pcfC) pcfC.setAttribute('hidden', '');
+      const bodyC = clone.querySelector('body'); if (bodyC) bodyC.classList.remove('pcf-open');
       saveText('<!DOCTYPE html>\n' + clone.outerHTML);
     });
   }
@@ -330,7 +332,7 @@
       renderFlowSimBar();
       if (selTop && selTop.obj) {
         formatInfo(selTop.inf, selTop.pt, selTop.obj);
-        if (onSelectHook) onSelectHook(selTop.obj, selTop.inf, selTop.pt);
+        runSelectHooks(selTop.obj, selTop.inf, selTop.pt);
       }
     });
     if (simApi.onModeChange) {
@@ -350,7 +352,7 @@
     renderFlowSimBar();
     if (selTop && selTop.obj) {
       formatInfo(selTop.inf, selTop.pt, selTop.obj);
-      if (onSelectHook) onSelectHook(selTop.obj, selTop.inf, selTop.pt);
+      runSelectHooks(selTop.obj, selTop.inf, selTop.pt);
     }
   });
 
@@ -361,6 +363,12 @@
   let selMats = []; // [mesh, origMat]
   let selTop = null;          // { obj, inf, pt } de lo seleccionado (revisión técnica 14/12)
   let onSelectHook = null;    // el panel de Control de Obra agrega el selector de estado al inspector
+  const selectHooks = [];     // otros agregados al inspector (botón «Exportar PCF de esta línea»)
+  let pickHook = null;        // si devuelve true, el toque lo usa otra herramienta (elegir la línea a exportar en PCF)
+  function runSelectHooks(top, inf, pt) {
+    if (onSelectHook) onSelectHook(top, inf, pt);
+    selectHooks.forEach(h => h(top, inf, pt));
+  }
 
   function clearSelection() {
     selMats.forEach(([m, orig]) => {
@@ -462,7 +470,7 @@
     });
     formatInfo(inf, worldPt, topObj);
     selTop = { obj: topObj, inf, pt: worldPt ? worldPt.clone() : null };
-    if (onSelectHook) onSelectHook(topObj, inf, worldPt);
+    runSelectHooks(topObj, inf, worldPt);
   }
 
   /* ---------- Buscador de Tags P&ID / BOM ---------- */
@@ -812,6 +820,7 @@
       if (inf) break;
     }
     if (!top) top = hits[0].object;
+    if (pickHook && pickHook(hits)) return;
     selectObject(top, inf, hitPt);
 
     // Doble toque (en celular o mouse) enfoca suavemente el elemento seleccionado
@@ -823,134 +832,6 @@
     } else {
       lastTap = { t: nowT, x: e.clientX, y: e.clientY, obj: top };
     }
-  });
-
-  /* ---------- Exportación PNG HD ---------- */
-  // Revisión técnica 14/12: el PNG lleva lo que se ve en pantalla de los rótulos (cotas, pines, medidor, etiquetas)
-  // y un cajetín con planta, fecha, vista, % de avance y versión del modelo.
-  function rrect(ctx, x, y, w, h, r) {
-    r = Math.max(0, Math.min(r, w / 2, h / 2));
-    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
-  }
-  function drawCssLabels(ctx, k, layerRect) {
-    const els = labelRenderer.domElement.querySelectorAll(':scope > *');
-    els.forEach(el => {
-      if (el.style.display === 'none') return;
-      const r = el.getBoundingClientRect();
-      if (r.width < 1 || r.height < 1) return;
-      const cs = getComputedStyle(el);
-      if (cs.visibility === 'hidden' || cs.display === 'none') return;
-      const x = (r.left - layerRect.left) * k, y = (r.top - layerRect.top) * k, w = r.width * k, h = r.height * k;
-      if (x > ctx.canvas.width || y > ctx.canvas.height || x + w < 0 || y + h < 0) return;
-      const rad = (parseFloat(cs.borderTopLeftRadius) || 0) * k;
-      ctx.save();
-      ctx.globalAlpha = parseFloat(cs.opacity || '1');
-      rrect(ctx, x, y, w, h, rad);
-      if (cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent') { ctx.fillStyle = cs.backgroundColor; ctx.fill(); }
-      const bw = parseFloat(cs.borderTopWidth) || 0;
-      if (bw > 0 && cs.borderTopStyle !== 'none') {
-        ctx.lineWidth = bw * k; ctx.strokeStyle = cs.borderTopColor;
-        if (cs.borderTopStyle === 'dashed') ctx.setLineDash([3 * k, 2 * k]);
-        ctx.stroke(); ctx.setLineDash([]);
-      }
-      const fs = (parseFloat(cs.fontSize) || 11) * k;
-      ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${fs}px ${cs.fontFamily}`;
-      ctx.fillStyle = cs.color; ctx.textBaseline = 'middle';
-      const lines = (el.innerText || el.textContent || '').split('\n').map(s => s.trim()).filter(Boolean);
-      const lh = (parseFloat(cs.lineHeight) || fs / k * 1.2) * k;
-      const pl = (parseFloat(cs.paddingLeft) || 0) * k;
-      const center = cs.textAlign === 'center' || el.classList.contains('pin');
-      lines.forEach((t, i) => {
-        const yy = y + h / 2 + (i - (lines.length - 1) / 2) * lh;
-        if (center) { ctx.textAlign = 'center'; ctx.fillText(t, x + w / 2, yy); }
-        else { ctx.textAlign = 'left'; ctx.fillText(t, x + pl + bw * k, yy); }
-      });
-      ctx.restore();
-    });
-  }
-  function drawTitleBlock(ctx, k) {
-    const meta = window.__MODEL_META || {};
-    const vista = 'Vista libre';
-    const pctEl = document.getElementById('avPct');
-    const leg = window.__ctlUI && window.__ctlUI.pngLegend ? window.__ctlUI.pngLegend() : null;
-    const rows = [
-      ['AES San Nicolás · Planta de Agua', 700, 13],
-      [meta.proyecto || 'Skids de dilución ácido y soda', 600, 11.5],
-      [`Fecha: ${new Date().toLocaleDateString('es-AR')}   ·   Vista: ${vista}${leg ? '   ·   Modo: ' + leg.title : ''}`, 400, 11],
-      [`Avance de obra: ${pctEl ? pctEl.textContent : '-'}  (${meta.estadoObra || ''})`, 400, 11],
-      [`Maqueta versión ${meta.version || ''} · ${meta.responsable || ''}`, 400, 10]
-    ];
-    const pad = 10 * k, lh = 17 * k;
-    ctx.save();
-    let w = 0;
-    rows.forEach(([t, fw, fs]) => { ctx.font = `${fw} ${fs * k}px system-ui, Segoe UI, Arial, sans-serif`; w = Math.max(w, ctx.measureText(t).width); });
-    w += 2 * pad; const h = rows.length * lh + 2 * pad - 4 * k;
-    const x = ctx.canvas.width - w - 12 * k, y = ctx.canvas.height - h - 12 * k;
-    ctx.fillStyle = 'rgba(255,255,255,0.94)'; ctx.strokeStyle = '#14171a'; ctx.lineWidth = 1.5 * k;
-    ctx.fillRect(x, y, w, h); ctx.strokeRect(x, y, w, h);
-    ctx.beginPath(); ctx.moveTo(x, y + pad + lh * 2 - 3 * k); ctx.lineTo(x + w, y + pad + lh * 2 - 3 * k); ctx.lineWidth = 1 * k; ctx.stroke();
-    ctx.fillStyle = '#14171a'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-    rows.forEach(([t, fw, fs], i) => { ctx.font = `${fw} ${fs * k}px system-ui, Segoe UI, Arial, sans-serif`; ctx.fillText(t, x + pad, y + pad + lh * (i + 0.5) - 2 * k); });
-
-    if (leg && leg.items && leg.items.length) {
-      const lPad = 8 * k, lLh = 15 * k, sw = 10 * k;
-      let lw = 0;
-      ctx.font = `600 ${11 * k}px system-ui, Segoe UI, Arial, sans-serif`;
-      lw = Math.max(lw, ctx.measureText(leg.title).width);
-      ctx.font = `400 ${10.5 * k}px system-ui, Segoe UI, Arial, sans-serif`;
-      leg.items.forEach(it => { lw = Math.max(lw, sw + 6 * k + ctx.measureText(it.label).width); });
-      lw += 2 * lPad;
-      const lhTot = (leg.items.length + 1) * lLh + 2 * lPad - 2 * k;
-      const lx = ctx.canvas.width - lw - 12 * k, ly = y - lhTot - 8 * k;
-      if (ly > 8 * k) {
-        ctx.fillStyle = 'rgba(255,255,255,0.94)'; ctx.strokeStyle = '#14171a'; ctx.lineWidth = 1.2 * k;
-        ctx.fillRect(lx, ly, lw, lhTot); ctx.strokeRect(lx, ly, lw, lhTot);
-        ctx.fillStyle = '#14171a'; ctx.font = `600 ${11 * k}px system-ui, Segoe UI, Arial, sans-serif`;
-        ctx.fillText(leg.title, lx + lPad, ly + lPad + lLh * 0.5 - 1 * k);
-        ctx.font = `400 ${10.5 * k}px system-ui, Segoe UI, Arial, sans-serif`;
-        leg.items.forEach((it, i) => {
-          const yy = ly + lPad + lLh * (i + 1.5) - 1 * k;
-          ctx.fillStyle = it.color;
-          ctx.fillRect(lx + lPad, yy - sw / 2, sw, sw);
-          ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 0.8 * k;
-          ctx.strokeRect(lx + lPad, yy - sw / 2, sw, sw);
-          ctx.fillStyle = '#14171a';
-          ctx.fillText(it.label, lx + lPad + sw + 6 * k, yy);
-        });
-      }
-    }
-    ctx.restore();
-    return vista;
-  }
-  document.getElementById('btnPng').addEventListener('click', () => {
-    const prevDpr = renderer.getPixelRatio();
-    renderer.setPixelRatio(Math.min(2.5, (window.devicePixelRatio || 1) * 1.5));
-    const cam = getActiveCam();
-    renderer.render(scene, cam);
-    labelRenderer.render(scene, cam);
-    const src = renderer.domElement;
-    let url, vista = '';
-    const cv = document.createElement('canvas');
-    cv.width = src.width; cv.height = src.height;
-    const ctx = cv.getContext && cv.getContext('2d');
-    if (ctx) {
-      ctx.drawImage(src, 0, 0);
-      const lr = labelRenderer.domElement.getBoundingClientRect();
-      const k = lr.width ? cv.width / lr.width : 1;
-      try { drawCssLabels(ctx, k, lr); } catch (e) { console.warn('Rótulos en PNG:', e); }
-      vista = drawTitleBlock(ctx, k);
-      url = cv.toDataURL('image/png');
-    } else {
-      url = src.toDataURL('image/png');
-    }
-    renderer.setPixelRatio(prevDpr);
-    if (window.__requestRender) window.__requestRender(3);
-    const a = document.createElement('a');
-    a.href = url;
-    const slug = String(vista || 'vista').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
-    a.download = `maqueta-skids-AES-${new Date().toISOString().slice(0, 10)}-${slug}.png`;
-    a.click();
   });
 
   /* ---------- Atajos de teclado ---------- */
@@ -986,6 +867,7 @@
   // paneles) o mientras hay animación (vuelo de cámara o flujos). Quieto, la placa de video descansa.
   let renderFrames = 3;
   const requestRender = (n = 2) => { renderFrames = Math.max(renderFrames, n); };
+  const afterRender = [];   // se llaman después de dibujar (por ejemplo, para esconder rótulos que se pisan)
   window.__requestRender = requestRender;
   controls.addEventListener('change', () => requestRender());
   ['pointerdown', 'pointerup', 'wheel', 'keydown', 'keyup', 'click', 'input', 'change', 'toggle'].forEach(ev =>
@@ -1029,6 +911,7 @@
     const cam = getActiveCam();
     renderer.render(scene, cam);
     labelRenderer.render(scene, cam);
+    for (let i = 0; i < afterRender.length; i++) afterRender[i](cam);
   });
 
   /* =====================================================================================
@@ -1248,7 +1131,10 @@
 
     let colMode = 'obra';
     const saved = new Map();
+    // El panel PCF pinta las líneas guardando el material que encuentra: antes de repintar se cierra, así no queda pegado
+    const pcfYield = () => { if (window.__pcfUI && window.__pcfUI.isOpen()) window.__pcfUI.close(); };
     function paintAvance(on) {
+      pcfYield();
       if (typeof clearSelection === 'function') clearSelection();
       if (on) {
         itemList.forEach(it => {
@@ -1267,6 +1153,7 @@
     const matFor = id => colMode === 'tp' ? tpMatOf(id) : colMode === 'ab' ? abMatOf(id) : stMat[stateOf(id)];
     function repaintItems(ids) {
       if (colMode !== 'av' && colMode !== 'tp' && colMode !== 'ab') return;
+      pcfYield();
       const keep = selTop;
       if (typeof clearSelection === 'function') clearSelection();
       ids.forEach(id => {
@@ -1276,10 +1163,13 @@
       });
       if (keep) selectObject(keep.obj, keep.inf, keep.pt);
     }
+    // El panel PCF filtra por avance: si está abierto, se entera de cada cambio de estado
+    const pcfAvChanged = () => { if (window.__pcfUI && window.__pcfUI.isOpen()) window.__pcfUI.refresh(); };
     function setState(id, k) {
       if (!ST[k] || !items.has(id)) return;
       if (k === (AV_DEFAULT[id] || 'sr')) delete avUser[id]; else avUser[id] = k;
       store.set(AV_KEY, avUser);
+      pcfAvChanged();
       const s = document.querySelector(`#avList select[data-id="${(window.CSS && CSS.escape) ? CSS.escape(id) : id}"]`);
       if (s) {
         s.value = stateOf(id);
@@ -1348,7 +1238,7 @@
     $('avExport').addEventListener('click', () => exportEstado());
     $('avImport').addEventListener('click', () => pickJSON(importEstado));
     $('avReset').addEventListener('click', () => {
-      avUser = {}; store.set(AV_KEY, avUser);
+      avUser = {}; store.set(AV_KEY, avUser); pcfAvChanged();
       renderAvList(); renderBar(); if (colMode === 'av') { paintAvance(false); paintAvance(true); }
       alertBox('Se volvió a los estados cargados en la maqueta.');
     });
@@ -1816,7 +1706,7 @@
           const k = ST_KEYS.find(x => x === name || ST[x].n.toLowerCase() === String(name || '').toLowerCase());
           if (k) { if (k === (AV_DEFAULT[id] || 'sr')) delete avUser[id]; else avUser[id] = k; nA++; }
         });
-        store.set(AV_KEY, avUser);
+        store.set(AV_KEY, avUser); pcfAvChanged();
         renderAvList(); renderBar(); if (colMode === 'av') { paintAvance(false); paintAvance(true); }
       }
       if (Array.isArray(pend)) {
@@ -2359,7 +2249,7 @@
     renderStoreBox(); saveChip();
     if (!STORE.ok) setTimeout(() => alertBox('Este navegador no deja guardar: al terminar, bajá el estado de obra en JSON.'), 400);
 
-    /* =================== 5. MODO AS-BUILT, LEYENDA PNG Y PREVISUALIZADOR PCF =================== */
+    /* =================== 5. MODO AS-BUILT Y PREVISUALIZADOR PCF =================== */
     const AB_ST = {
       ok:  { n: 'Confirmado / PCF', c: 0x1f9d55, op: 1 },
       est: { n: 'Estimado / a confirmar', c: 0xf0a020, op: 1 },
@@ -2393,42 +2283,6 @@
     }
     function abMatOf(id) { return abMat[abStateOf(id)]; }
 
-    function pngLegend() {
-      if (colMode === 'av') {
-        const cnt = { mon: 0, pre: 0, pen: 0, ter: 0, sr: 0 };
-        itemList.forEach(it => cnt[stateOf(it.id)]++);
-        return {
-          title: 'Avance de obra',
-          items: ST_KEYS.filter(k => cnt[k]).map(k => ({ color: hex(ST[k].c), label: `${ST[k].n}: ${cnt[k]}` }))
-        };
-      }
-      if (colMode === 'tp') {
-        return {
-          title: 'Circuitos de prueba',
-          items: TP.packs.map(p => {
-            const n = TP_ITEMS.filter(it => TP.asig[it.id] === p.id).length;
-            return { color: hex(tpColor(p.id)), label: `${p.id} · ${p.nombre.slice(0, 32)} (${n})` };
-          })
-        };
-      }
-      if (colMode === 'ab') {
-        const cnt = { ok: 0, est: 0, pen: 0 };
-        itemList.forEach(it => cnt[abStateOf(it.id)]++);
-        return {
-          title: 'Verificación As-Built',
-          items: Object.keys(AB_ST).filter(k => cnt[k]).map(k => ({ color: hex(AB_ST[k].c), label: `${AB_ST[k].n}: ${cnt[k]}` }))
-        };
-      }
-      if (tqG && tqG.visible) {
-        const cnt = {}; TQ_KEYS.forEach(k => { cnt[k] = 0; }); JNT.forEach(J => cnt[tqOf(J)]++);
-        return {
-          title: 'Torqueo de bridas',
-          items: TQ_KEYS.filter(k => cnt[k]).map(k => ({ color: hex(TQST[k][1]), label: `${TQST[k][0]}: ${cnt[k]}` }))
-        };
-      }
-      return null;
-    }
-
     /* ---- Previsualizador drag & drop de archivos .pcf en 3D ---- */
     const pcfDrop = $('pcfDrop'), pcfPrevStatus = $('pcfPrevStatus'), pcfPrevCtrls = $('pcfPrevCtrls');
     let pcfPrevGroup = null, pcfRotStep = 0;
@@ -2437,30 +2291,6 @@
     const PCF_OD = CTL.SP_OD || { 0.5: 0.0213, 0.75: 0.0267, 1: 0.0334, 1.25: 0.0422, 1.5: 0.0483, 2: 0.0603, 3: 0.0889, 4: 0.1143 };
     const PCF_FL = { 0.5: 0.089, 0.75: 0.099, 1: 0.108, 1.25: 0.117, 1.5: 0.127, 2: 0.152, 3: 0.190, 4: 0.229 };
 
-    function parsePcfClient(text) {
-      const comps = [];
-      let cur = null;
-      const SKIP = /^(GASKET|BOLT|WELD|SUPPORT)$/;
-      const VALID = /^(PIPE|ELBOW|FLANGE|TEE|VALVE|REDUCER-CONCENTRIC|REDUCER-ECCENTRIC|CAP|COUPLING|OLET|INSTRUMENT)$/;
-      const flush = () => { if (cur && !SKIP.test(cur.t) && cur.e.length) comps.push(cur); cur = null; };
-      text.split(/\r?\n/).forEach(raw => {
-        if (!raw.trim()) return;
-        const ind = /^\s/.test(raw);
-        const parts = raw.trim().split(/\s+/);
-        const kw = parts[0].toUpperCase();
-        if (!ind) {
-          flush();
-          if (VALID.test(kw)) cur = { t: kw, e: [], c: null, b: null, desc: '' };
-        } else if (cur) {
-          if (kw === 'END-POINT' && parts.length >= 5) cur.e.push(parts.slice(1, 5).map(Number));
-          else if (kw === 'CENTRE-POINT' && parts.length >= 4) cur.c = parts.slice(1, 4).map(Number);
-          else if (kw === 'BRANCH1-POINT' && parts.length >= 5) cur.b = parts.slice(1, 5).map(Number);
-          else if (kw === 'ITEM-DESCRIPTION' || kw === 'DESCRIPTION') cur.desc = raw.trim().slice(kw.length).trim();
-        }
-      });
-      flush();
-      return comps;
-    }
     function clearPcfPreview() {
       if (pcfPrevGroup) {
         pcfPrevGroup.traverse(m => { if (m.isMesh && m.geometry) m.geometry.dispose(); });
@@ -2482,10 +2312,12 @@
     }
     function loadPcfPreview(name, text) {
       clearPcfPreview();
-      const comps = parsePcfClient(text);
-      if (!comps.length) { alertBox('No se encontraron componentes válidos en el archivo .pcf.'); return; }
-      // Centrar en el primer punto del PCF para ubicarlo fácil con los controles X/Y/Z
-      const p0 = comps[0].e[0];
+      // Mismo lector que la prueba de ida y vuelta (src/js/pcf-export.js) y que scripts/import_pcf.py
+      const parsed = window.MaquetaPCF.parse(text), comps = parsed.comps;
+      const skipped = Object.keys(parsed.skipped).map(k => `${parsed.skipped[k]} ${k}`).join(', ');
+      if (!comps.length) { alertBox(`No se encontraron componentes válidos en el archivo .pcf.${skipped ? ` Piezas no reconocidas: ${skipped}.` : ''}`); return; }
+      // Centrar en el primer punto del PCF para ubicarlo fácil con los controles X/Y/Z (una OLET no tiene extremos: usa su centro)
+      const p0 = comps[0].e[0] || comps[0].c;
       const P = a => new V((a[0] - p0[0]) / 1000, (a[2] - p0[2]) / 1000, -(a[1] - p0[1]) / 1000);
       const grp = new THREE.Group();
       grp.name = 'pcfPreview';
@@ -2499,9 +2331,16 @@
         m.userData.info = { t: `Preview PCF · ${name}`, d: desc || 'Componente PCF en previsualización' };
         grp.add(m);
       };
+      const odOf = dn => PCF_OD[dn] || dn * 0.0254 * 1.15;
       comps.forEach(c => {
+        if (c.t === 'OLET') {
+          // Sin extremos: cuerpo desde el centro (sobre el caño principal) hasta la boca de la derivación
+          const bn = c.b[3] || 0.5;
+          addCyl(P(c.c), P(c.b), odOf(bn) * 0.75, odOf(bn) * 0.75, c.desc || 'Olet PCF');
+          return;
+        }
         const dn = c.e[0][3] || 2;
-        const od = PCF_OD[dn] || dn * 0.0254 * 1.15;
+        const od = odOf(dn);
         const a = P(c.e[0]), b = c.e[1] ? P(c.e[1]) : a;
         if (c.t === 'FLANGE') {
           const d = a.clone().sub(b), L = Math.max(d.length(), 0.02);
@@ -2518,8 +2357,14 @@
           addCyl(P(c.c), P(c.b), od * 0.65, od * 0.65, c.desc || 'Tee PCF');
         } else if (c.t === 'VALVE') {
           addCyl(a, b, od * 0.9, od * 0.9, c.desc || 'Válvula PCF');
+        } else if (c.t === 'UNION') {
+          addCyl(a, b, od * 0.8, od * 0.8, c.desc || 'Unión doble PCF');
+        } else if (c.t === 'COUPLING') {
+          addCyl(a, b, od * 0.66, od * 0.66, c.desc || 'Cupla PCF');
+        } else if (c.t === 'CAP' || c.t === 'PLUG') {
+          addCyl(a, b, od * 0.62, od * 0.62, c.desc || (c.t === 'CAP' ? 'Casquete PCF' : 'Tapón PCF'));
         } else if (c.e.length >= 2) {
-          addCyl(a, b, od / 2, od / 2, c.desc || 'Caño PCF', true);
+          addCyl(a, b, od / 2, od / 2, c.desc || (c.t === 'PIPE' ? 'Caño PCF' : `${c.t} PCF`), c.t === 'PIPE');
         }
       });
       pcfPrevGroup = grp;
@@ -2527,7 +2372,7 @@
       scene.add(pcfPrevGroup);
       applyPcfTransform();
       if (pcfPrevCtrls) pcfPrevCtrls.hidden = false;
-      if (pcfPrevStatus) pcfPrevStatus.textContent = `Cargado: ${name} (${comps.length} piezas en magenta). Ajustá X/Y/Z o rotá para verificar.`;
+      if (pcfPrevStatus) pcfPrevStatus.textContent = `Cargado: ${name} (${comps.length} piezas en magenta). Ajustá X/Y/Z o rotá para verificar.${skipped ? ` Quedaron afuera, sin reconocer: ${skipped}.` : ''}`;
       flyToObjs([pcfPrevGroup]);
     }
     if (pcfDrop) {
@@ -2557,8 +2402,532 @@
 
     renderPunch();
     setTab('capas');
-    window.__ctlUI = { items: itemList, PUNCH, pins, buildMTO, setColMode, setTab, stateOf, setState, exportEstado, importEstado, mtoRows, mtoCSV, itemOfObj, TP: () => TP, JNT, LZ, comisExport, comisImport, setPrbSub, STORE, tqSet, lzSet, tpMatOf, abStateOf, pngLegend };
+    const avStates = ST_KEYS.map(k => ({ k, n: ST[k].n, c: '#' + ST[k].c.toString(16).padStart(6, '0') }));
+    window.__ctlUI = { items: itemList, PUNCH, pins, buildMTO, setColMode, setTab, stateOf, setState, avStates, exportEstado, importEstado, mtoRows, mtoCSV, itemOfObj, TP: () => TP, JNT, LZ, comisExport, comisImport, setPrbSub, STORE, tqSet, lzSet, tpMatOf, abStateOf };
     document.querySelectorAll('#ctlSaved, .ctl-saved').forEach(el => { el.textContent = storageStatusText(); el.classList.toggle('bad', !STORE.ok); });
+  })();
+
+  /* ---------- Exportar PCF (fase 1 y 2, 19/12): líneas de skid y spools de obra, tal como están en la maqueta ----------
+     Con el panel abierto, cada toque en una cañería, en su rótulo o en la lista suma o saca la línea completa.
+     Cada línea se pinta de un color y las elegidas en magenta. Una línea baja como .pcf; varias, en un .zip con un
+     control.txt. Cada línea sale en su propio PCF (con su número de línea): las uniones entre líneas se conectan en
+     Plant 3D después de importar. */
+  (function pcfExportUI() {
+    const REG = app.pcfReg, PCF = window.MaquetaPCF;
+    const dlg = document.getElementById('pcfDlg'), btn = document.getElementById('btnPcf');
+    if (!dlg || !btn) return;
+    if (!REG || !REG.size || !PCF) { btn.hidden = true; return; }
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const SKEY_CFG = (window.__MAQUETA_DATA__ && window.__MAQUETA_DATA__.PCF_SKEY) || {};
+    const MODE_KEY = 'maqueta-pcf-coordenadas-v1', VIEW_KEY = 'maqueta-pcf-vista-v1';
+    const MODE_NOTE = {
+      planta: 'Todas las líneas en un mismo sistema: mm, Z hacia arriba, origen de la maqueta. Sirve para juntar skids y spools en un modelo de planta.',
+      original: 'Las coordenadas del PCF de origen (el del skid o el del spool). Sirve para reimportar en el mismo modelo del que salió.'
+    };
+    const isMobile = () => window.matchMedia('(max-width:760px)').matches;
+    let mode = 'planta';
+    try { if (localStorage.getItem(MODE_KEY) === 'original') mode = 'original'; } catch (e) { /* sin guardado */ }
+    const view = { colors: true, labels: !isMobile() };
+    try { Object.assign(view, JSON.parse(localStorage.getItem(VIEW_KEY) || '{}')); } catch (e) { /* sin guardado */ }
+    const saveView = () => { try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch (e) { /* sin guardado */ } };
+
+    const IDS = [...REG.keys()];
+    const GROUPS = new Map();
+    IDS.forEach(id => { const g = REG.get(id).group || 'Otras'; if (!GROUPS.has(g)) GROUPS.set(g, []); GROUPS.get(g).push(id); });
+    const sel = new Set();   // líneas elegidas
+    let focus = null;        // la línea cuyo control se ve en detalle
+
+    /* ---- Fase 3: avance de obra de cada línea (semáforo del Control de Obra) y uniones entre líneas ---- */
+    const CTL = window.__ctlUI;
+    const AVS = CTL && CTL.stateOf && CTL.avStates ? new Map(CTL.avStates.map(x => [x.k, x])) : null;
+    const AV_FILTERS = [
+      { k: 'all', label: 'Todo el avance', tag: '' },
+      { k: 'pen', label: 'Solo pendientes (para fabricar)', tag: 'pendientes' },
+      { k: 'mon', label: 'Solo montadas (as-built)', tag: 'montadas' },
+      { k: 'pre', label: 'Solo presentadas / con desvío', tag: 'presentadas' },
+      { k: 'sr', label: 'Solo sin relevar', tag: 'sin_relevar' },
+      { k: 'ter', label: 'Solo de terceros', tag: 'terceros' }
+    ];
+    let avf = 'all';
+    const avOf = id => (AVS && AVS.get(CTL.stateOf(id))) || null;
+    const passes = id => avf === 'all' || !AVS || CTL.stateOf(id) === avf;
+    const avfOf = k => AV_FILTERS.find(f => f.k === k) || AV_FILTERS[0];
+    // Uniones en coordenadas de planta: ahí los skids y los spools quedan en su lugar real
+    let CONN = null;
+    const conn = () => CONN || (CONN = PCF.connections([...REG.values()], 'planta'));
+    const neighbors = id => (conn().adj.get(id) || new Map());
+    let lastSet = null, xrayPrev = null, objsOf = null;
+    const meshCache = new Map(), saved = new Map();   // malla → material original mientras el panel está abierto
+    const HL = new THREE.MeshStandardMaterial({ color: 0xd946ef, emissive: 0x7e22ce, emissiveIntensity: 0.55, metalness: 0.1, roughness: 0.45 });
+    // Un color por línea (sin violetas ni rosas, que quedan para las elegidas); las vecinas en la lista no se repiten
+    const PALETTE = [0x0ea5e9, 0xf59e0b, 0x10b981, 0xef4444, 0x3b82f6, 0x84cc16, 0xf97316, 0x14b8a6, 0xeab308, 0x06b6d4, 0x22c55e, 0x64748b];
+    const PAL_MAT = PALETTE.map(c => new THREE.MeshStandardMaterial({ color: c, metalness: 0.15, roughness: 0.5 }));
+    const palIdx = new Map(IDS.map((id, i) => [id, i % PALETTE.length]));
+    const colorOf = id => '#' + PALETTE[palIdx.get(id) || 0].toString(16).padStart(6, '0');
+
+    // Línea PCF a la que pertenece un objeto 3D: spools por su grupo, piezas de skid por la línea de su información
+    function lineOf(o) {
+      while (o) {
+        const ud = o.userData || {};
+        if (ud.pcfLine && REG.has(ud.pcfLine)) return ud.pcfLine;
+        if (ud.info && ud.info.ln && REG.has(ud.info.ln)) return ud.info.ln;
+        o = o.parent;
+      }
+      return null;
+    }
+    function objsOfLine(id) {
+      if (!objsOf) {
+        objsOf = new Map();
+        const add = (k, o) => { if (!objsOf.has(k)) objsOf.set(k, []); objsOf.get(k).push(o); };
+        scene.traverse(o => {
+          const ud = o.userData || {};
+          if (ud.pcfLine && REG.has(ud.pcfLine)) add(ud.pcfLine, o);
+          else if (ud.info && ud.info.ln && REG.has(ud.info.ln) && !(o.parent && lineOf(o.parent) === ud.info.ln)) add(ud.info.ln, o);
+        });
+      }
+      return objsOf.get(id) || [];
+    }
+    function meshesOf(id) {
+      if (!meshCache.has(id)) {
+        const out = [], seen = new Set();
+        objsOfLine(id).forEach(o => o.traverse(m => {
+          if (!m.isMesh || m.isInstancedMesh || !m.material || Array.isArray(m.material) || seen.has(m)) return;
+          seen.add(m); out.push(m);
+        }));
+        meshCache.set(id, out);
+      }
+      return meshCache.get(id);
+    }
+
+    /* ---- Colores ---- */
+    function paint() {
+      IDS.forEach(id => {
+        const mat = sel.has(id) ? HL : view.colors && passes(id) ? PAL_MAT[palIdx.get(id)] : null;
+        meshesOf(id).forEach(m => {
+          if (mat) { if (!saved.has(m)) saved.set(m, m.material); m.material = mat; }
+          else if (saved.has(m)) { m.material = saved.get(m); saved.delete(m); }
+        });
+      });
+      requestRender(3);
+    }
+    function unpaint() {
+      saved.forEach((mat, m) => { m.material = mat; });
+      saved.clear();
+    }
+    // Si la cañería, las válvulas u obra están ocultas, se prenden para ver lo que se exporta
+    function ensureVisible(id) {
+      let changed = false;
+      objsOfLine(id).forEach(o => {
+        let p = o; while (p && !(p.userData && p.userData.layer)) p = p.parent;
+        const l = p && p.userData.layer;
+        if ((l === 'pip' || l === 'val' || l === 'obra') && vis[l] === false) {
+          vis[l] = true; changed = true;
+          const cb = document.querySelector(`#layers input[data-l="${l}"]`); if (cb) cb.checked = true;
+        }
+      });
+      if (changed) applyVis();
+    }
+    const shown = id => objsOfLine(id).some(o => { for (let p = o; p; p = p.parent) if (p.visible === false) return false; return true; });
+
+    /* ---- Rótulos con el tag de cada línea (se tocan igual que la cañería; los que se pisan se esconden) ---- */
+    const labG = new THREE.Group(); labG.name = 'pcfLabels';
+    const labs = new Map();
+    function anchorOf(id) {
+      const ms = meshesOf(id);
+      if (!ms.length) return null;
+      const all = new THREE.Box3(), boxes = [];
+      ms.forEach(m => { const b = new THREE.Box3().setFromObject(m); if (!b.isEmpty()) { boxes.push(b); all.union(b); } });
+      if (all.isEmpty()) return null;
+      const c = all.getCenter(new V());
+      let best = null, bd = Infinity;
+      boxes.forEach(b => { const bc = b.getCenter(new V()), d = bc.distanceToSquared(c); if (d < bd) { bd = d; best = bc; } });
+      return best.add(new V(0, 0.07, 0));   // sobre la pieza más cercana al centro de la línea
+    }
+    function buildLabels() {
+      if (labs.size) return;
+      IDS.forEach(id => {
+        const p = anchorOf(id); if (!p) return;
+        const r = REG.get(id), el = document.createElement('button');
+        el.type = 'button'; el.className = 'pcf-lab'; el.textContent = id;
+        el.style.setProperty('--c', colorOf(id));
+        el.title = `${id}${r.title ? ' · ' + r.title : ''} · tocá para sumarla o sacarla`;
+        el.addEventListener('pointerdown', ev => ev.stopPropagation());
+        el.addEventListener('click', ev => { ev.stopPropagation(); toggle(id); });
+        const obj = new CSS2DObject(el); obj.position.copy(p); obj.visible = false;
+        labG.add(obj); labs.set(id, { obj, el, w: 0, h: 0 });
+      });
+      scene.add(labG);
+    }
+    function showLabels(on) {
+      if (on) buildLabels();
+      labs.forEach(L => { L.obj.visible = !!on; if (!on) L.el.style.display = 'none'; });
+      requestRender(3);
+    }
+    const pv = new V();
+    function declutter(cam) {
+      if (dlg.hidden || !view.labels || !labs.size) return;
+      const W = labelRenderer.domElement.clientWidth, H = labelRenderer.domElement.clientHeight;
+      const order = IDS.slice().sort((a, b) => (b === focus) - (a === focus) || sel.has(b) - sel.has(a));
+      const placed = [];
+      order.forEach(id => {
+        const L = labs.get(id); if (!L) return;
+        const on = sel.has(id);
+        L.el.classList.toggle('on', on);
+        const vis0 = passes(id) && shown(id);
+        if (L.obj.visible !== vis0) { L.obj.visible = vis0; requestRender(1); }
+        if (!vis0) return;
+        pv.copy(L.obj.position).project(cam);
+        if (pv.z < -1 || pv.z > 1) return;
+        if (!L.w && L.el.offsetWidth) { L.w = L.el.offsetWidth; L.h = L.el.offsetHeight; }
+        const x = (pv.x + 1) / 2 * W, y = (1 - pv.y) / 2 * H, w = (L.w || 64) / 2 + 2, h = (L.h || 18) / 2 + 1;
+        const r = [x - w, y - h, x + w, y + h];
+        const hit = placed.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
+        // Se ubican primero la enfocada (siempre) y las elegidas; el resto se esconde si pisa a otro rótulo
+        const keep = !hit || id === focus;
+        L.el.style.visibility = keep ? '' : 'hidden';
+        if (keep) placed.push(r);
+      });
+    }
+    afterRender.push(declutter);
+
+    function frame(objs) {
+      const box = new THREE.Box3();
+      objs.forEach(o => box.expandByObject(o));
+      if (box.isEmpty()) return;
+      const c = box.getCenter(new V()), sz = box.getSize(new V());
+      // La línea se encuadra en el área libre de la vista: entre el encabezado, el panel de capas y este panel
+      // (abajo en el celular, a la derecha en la PC). Se aleja la cámara lo que haga falta para que entre completa.
+      const vw = window.innerWidth, vh = window.innerHeight, rect = dlg.getBoundingClientRect();
+      const hdr = document.querySelector('header'), sideR = sideEl && sideEl.open ? sideEl.getBoundingClientRect() : null;
+      const sheet = rect.height > 0 && rect.top > vh * 0.3;
+      const A = {
+        top: hdr ? hdr.getBoundingClientRect().bottom : 0,
+        bottom: sheet ? rect.top : vh,
+        left: sideR && sideR.width && !sheet ? sideR.right : 0,
+        right: !sheet && rect.height > 0 && rect.left > vw * 0.5 ? rect.left : vw
+      };
+      const fit = Math.min(1.8, Math.max(1, vw / Math.max(1, A.right - A.left), vh / Math.max(1, A.bottom - A.top)));
+      const dist = Math.max(1.6, sz.length() * 1.35) * fit;
+      const side = c.x > 3.5 ? 1 : -1;
+      const p = c.clone().add(new V(side * dist * 0.72, dist * 0.45, -dist * 0.55));
+      const cam = getActiveCam();
+      const d = p.distanceTo(c), visH = 2 * d * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2), visW = visH * cam.aspect;
+      const fwd = c.clone().sub(p).normalize(), right = new V().crossVectors(fwd, new V(0, 1, 0)).normalize();
+      const up = new V().crossVectors(right, fwd);
+      const dx = (A.left + A.right) / 2 - vw / 2, dy = (A.top + A.bottom) / 2 - vh / 2;   // px desde el centro de la pantalla
+      const shift = right.multiplyScalar(-dx / vw * visW).addScaledVector(up, dy / vh * visH);
+      p.add(shift); c.add(shift);
+      flyTo([p.x, Math.max(0.3, p.y), p.z], [c.x, c.y, c.z], 650);
+    }
+    function setXray(on) {
+      if (!xrayApi) return;
+      if (xrayChk) xrayChk.checked = !!on;
+      xrayApi.set(!!on);
+    }
+
+    /* ---- Lista con casillas, agrupada por skid ---- */
+    function filtered(ids) {
+      ids = ids.filter(passes);
+      const q = norm($('pcfFilter').value).trim();
+      if (!q) return ids;
+      return ids.filter(id => { const r = REG.get(id); return norm(`${id} ${r.title || ''} ${r.area || ''} ${r.spec || ''}`).includes(q); });
+    }
+    const pool = ids => ids.filter(passes);   // las que se pueden elegir con el filtro de avance
+    function renderList() {
+      let html = '';
+      GROUPS.forEach((ids, g) => {
+        const vis1 = filtered(ids); if (!vis1.length) return;
+        const P = pool(ids), n = P.filter(id => sel.has(id)).length;
+        html += `<div class="pcf-g"><label><input type="checkbox" data-g="${esc(g)}"${P.length && n === P.length ? ' checked' : ''}> <b>${esc(g)}</b></label><span>${n} de ${P.length}</span></div>` +
+          vis1.map(id => {
+            const r = REG.get(id), on = sel.has(id), av = avOf(id);
+            return `<div class="pcf-it${on ? ' on' : ''}${id === focus ? ' fo' : ''}">` +
+              `<label><input type="checkbox" data-id="${esc(id)}"${on ? ' checked' : ''}><i style="background:${colorOf(id)}"></i>` +
+              `<b>${esc(id)}</b>${av ? `<em class="pcf-st" style="--s:${av.c}" title="Avance de obra: ${esc(av.n)}">${esc(av.n)}</em>` : ''}` +
+              `<small>${esc(r.title || '')} · ${r.comps.length} p.</small></label>` +
+              `<button type="button" class="sm icon-btn" data-fly="${esc(id)}" title="Ver ${esc(id)} en la maqueta" aria-label="Ver ${esc(id)} en la maqueta">⌖</button></div>`;
+          }).join('');
+      });
+      const box = $('pcfList');
+      box.innerHTML = html || `<p class="pcf-hint">${avf === 'all' ? 'Ninguna línea coincide con la búsqueda.' : `Ninguna línea ${esc(avfOf(avf).label.replace(/^Solo /, '').replace(/ \(.*\)$/, ''))}${$('pcfFilter').value ? ' coincide con la búsqueda' : ''}.`}</p>`;
+      box.querySelectorAll('input[data-g]').forEach(cb => {
+        const P = pool(GROUPS.get(cb.dataset.g)), n = P.filter(id => sel.has(id)).length;
+        cb.indeterminate = n > 0 && n < P.length;
+      });
+      $('pcfConn').disabled = !sel.size;
+    }
+
+    /* ---- Control antes de bajar ---- */
+    // Líneas unidas a esta: tocar una la suma o la saca. Las uniones se conectan en Plant 3D después de importar.
+    function nbHtml(id) {
+      const nb = [...neighbors(id)];
+      if (!nb.length) return '—<small> (ninguna otra línea: termina en equipos, tanques o extremos libres)</small>';
+      return `<span class="pcf-nbs">${nb.map(([k, n]) => {
+        const av = avOf(k), off = !passes(k);
+        return `<button type="button" class="pcf-nb${sel.has(k) ? ' on' : ''}${off ? ' off' : ''}" data-nb="${esc(k)}" title="${esc(k)}${av ? ' · ' + esc(av.n) : ''}${off ? ' · no pasa el filtro de avance' : sel.has(k) ? ' · elegida: tocá para sacarla' : ' · tocá para sumarla'}">` +
+          `<i style="background:${colorOf(k)}"></i>${esc(k)}${n > 1 ? ` ×${n}` : ''}</button>`;
+      }).join('')}</span>`;
+    }
+    function detailHtml(exp, r) {
+      const R = exp.report, S = R.stats, sk = S.skeyCount;
+      const types = Object.entries(S.byType).map(([t, n]) => `${n} ${t}`).join(' · ');
+      const pipes = Object.entries(S.pipeMm).sort((a, b) => +b[0] - +a[0]).map(([b, mm]) => `${b}": ${(mm / 1000).toFixed(2)} m`).join(' · ') || '—';
+      const looseList = S.loose.slice(0, 8).map(x => `<li>${esc(x.t)} · ${esc(x.d || 'sin descripción')}</li>`).join('') +
+        (S.loose.length > 8 ? `<li>… y ${S.loose.length - 8} más</li>` : '');
+      return `<div class="pcf-meta"><b>${esc(r.id)}</b>${r.title ? ' · ' + esc(r.title) : ''}${r.area ? `<br><span>${esc(r.area)}</span>` : ''}</div>` +
+        (R.errors.length ? `<ul class="pcf-err">${R.errors.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '') +
+        (R.warnings.length ? `<ul class="pcf-warn">${R.warnings.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '') +
+        `<div class="pcf-grid">` +
+          `<span>Piezas</span><span>${esc(types)}</span>` +
+          `<span>Caño</span><span>${esc(pipes)}</span>` +
+          (S.plantFit && S.plantFit.n ? `<span>Bridas SO</span><span>${S.plantFit.n} con el largo de Plant 3D: el caño entra en la brida y suma ${Math.round(S.plantFit.addMm)} mm</span>` : '') +
+          `<span>SKEY</span><span>${sk.pcf} del PCF original · ${sk.regla} deducidos (confirmar en la importación piloto) · ${sk.falta} sin SKEY</span>` +
+          `<span>Extremos libres</span><span>${S.loose.length}<small> (deben ser solo los límites de la línea, boquillas, instrumentos, venteos y tapones)</small></span>` +
+          `<span>Se une con</span><span>${nbHtml(r.id)}</span>` +
+        `</div>` +
+        (looseList ? `<ul class="pcf-loose">${looseList}</ul>` : '');
+    }
+    function render() {
+      $('pcfModeNote').textContent = MODE_NOTE[mode];
+      const ids = IDS.filter(id => sel.has(id));
+      $('pcfCount').textContent = ids.length ? `${ids.length} elegida${ids.length > 1 ? 's' : ''}` : '';
+      if (!ids.length) {
+        lastSet = null;
+        $('pcfRep').innerHTML = '<p class="pcf-hint">Con este panel abierto, tocá las cañerías que quieras exportar (o sus rótulos, o marcalas en la lista): quedan en magenta y acá aparece el control antes de bajarlas.</p>';
+        $('pcfGo').disabled = true;
+        $('pcfGo').textContent = 'Descargar PCF';
+        return;
+      }
+      const avance = {};
+      ids.forEach(id => { const av = avOf(id); if (av) avance[id] = av.n; });
+      const F = avfOf(avf);
+      lastSet = PCF.exportSet(ids.map(id => REG.get(id)), { mode, skeyCfg: SKEY_CFG, joints: conn().joints, avance, filtro: F.tag ? { tag: F.tag, label: F.label.toLowerCase() } : null });
+      if (!focus || !sel.has(focus)) focus = ids[ids.length - 1];
+      const T = lastSet.tot, it = lastSet.items.find(x => x.id === focus);
+      let html = '';
+      if (ids.length > 1) {
+        const pipes = Object.entries(T.pipeMm).sort((a, b) => +b[0] - +a[0]).map(([b, mm]) => `${b}": ${(mm / 1000).toFixed(2)} m`).join(' · ') || '—';
+        html += `<div class="pcf-meta"><b>${ids.length} líneas</b> · ${T.pieces} piezas</div>` +
+          (lastSet.bad.length ? `<ul class="pcf-err"><li>${lastSet.bad.length} con errores, quedan afuera: ${lastSet.bad.map(b => esc(b.id)).join(', ')}</li></ul>` : '') +
+          `<div class="pcf-grid"><span>Caño</span><span>${esc(pipes)}</span>` +
+          `<span>SKEY</span><span>${T.skey.pcf} del PCF original · ${T.skey.regla} deducidos · ${T.skey.falta} sin SKEY</span>` +
+          `<span>Extremos libres</span><span>${T.loose}<small> en total</small></span>` +
+          `<span>Uniones</span><span>${T.joints} entre las elegidas<small>: quedan abiertas al importar y se conectan en Plant 3D (van listadas en control.txt)</small></span></div>` +
+          `<div class="pcf-rows">${lastSet.items.map(x => {
+            const R = x.exp.report;
+            return `<button type="button" class="pcf-row${x.id === focus ? ' fo' : ''}${R.errors.length ? ' err' : ''}" data-focus="${esc(x.id)}">` +
+              `<i style="background:${colorOf(x.id)}"></i><b>${esc(x.id)}</b><span>${x.avance ? esc(x.avance) + ' · ' : ''}${x.exp.comps.length} p. · ${R.stats.loose.length} libres` +
+              `${R.warnings.length ? ` · ${R.warnings.length} aviso${R.warnings.length > 1 ? 's' : ''}` : ''}${R.errors.length ? ' · con errores' : ''}</span></button>`;
+          }).join('')}</div>` +
+          `<div class="pcf-sub">Control de ${esc(focus)}</div>`;
+      }
+      html += detailHtml(it.exp, REG.get(focus));
+      const zipped = lastSet.ok.length > 1;
+      html += `<div class="pcf-files">${zipped
+        ? `<code>${esc(lastSet.zipName)}</code> <span>(${lastSet.files.length} PCF + control.txt)</span>`
+        : lastSet.files.map(f => `<code>${esc(f.name)}</code> <span>(${f.n} piezas)</span>`).join('<br>')}</div>`;
+      $('pcfRep').innerHTML = html;
+      $('pcfGo').disabled = !lastSet.ok.length;
+      $('pcfGo').textContent = zipped ? `Descargar ZIP (${lastSet.files.length} PCF)` : 'Descargar PCF';
+    }
+
+    function update() { paint(); renderList(); render(); requestRender(3); }
+    function blocked(id) {
+      const av = avOf(id);
+      $('pcfStatus').textContent = `${id} está «${av ? av.n : '?'}»: con «${avfOf(avf).label}» no se suma. Cambiá el filtro de avance para elegirla.`;
+    }
+    function toggle(id, fly) {
+      if (!REG.has(id)) return;
+      if (!sel.has(id) && !passes(id)) { blocked(id); return; }
+      if (sel.has(id)) { sel.delete(id); if (focus === id) focus = IDS.filter(x => sel.has(x)).pop() || null; }
+      else { sel.add(id); focus = id; ensureVisible(id); }
+      $('pcfStatus').textContent = `${id} ${sel.has(id) ? 'sumada' : 'sacada'}.`;
+      update();
+      if (fly && sel.has(id)) frame(objsOfLine(id));
+    }
+    function select(ids, on) {
+      ids = ids.filter(id => REG.has(id) && (!on || passes(id)));
+      ids.forEach(id => { if (on) { sel.add(id); ensureVisible(id); } else sel.delete(id); });
+      if (on && ids.length) focus = ids[ids.length - 1];
+      if (focus && !sel.has(focus)) focus = IDS.filter(x => sel.has(x)).pop() || null;
+      update();
+    }
+    // «Seleccionar lo conectado»: suma las líneas que se unen con las elegidas. Cada toque avanza un tramo, así se
+    // sigue la cañería de un skid a sus spools sin elegir de golpe todo el skid (dentro de un skid todo se une).
+    function addConnected() {
+      const add = [], skip = [];
+      IDS.filter(id => sel.has(id)).forEach(id => neighbors(id).forEach((n, k) => {
+        if (sel.has(k) || add.includes(k) || skip.includes(k)) return;
+        (passes(k) ? add : skip).push(k);
+      }));
+      if (!add.length) {
+        $('pcfStatus').textContent = skip.length ? `Las líneas unidas que faltan (${skip.join(', ')}) no pasan el filtro de avance.` : 'No hay más líneas unidas a las elegidas: la cañería termina en equipos, tanques o extremos libres.';
+        return;
+      }
+      add.forEach(id => { sel.add(id); ensureVisible(id); });
+      update();
+      frame(IDS.filter(id => sel.has(id)).flatMap(objsOfLine));
+      const n = add.length, pl = n > 1 ? 's' : '';
+      $('pcfStatus').textContent = `Sumada${pl} ${n} línea${pl} unida${pl} a las elegidas: ${add.join(', ')}${skip.length ? ` · ${skip.length} queda${skip.length > 1 ? 'n' : ''} afuera por el filtro de avance` : ''}. Tocá «+ Conectadas» de nuevo para seguir la cañería.`;
+    }
+    // Saca de la selección las que no pasan el filtro (al cambiar el filtro o el avance de una línea)
+    function enforce() {
+      const out = IDS.filter(id => sel.has(id) && !passes(id));
+      out.forEach(id => sel.delete(id));
+      if (focus && !sel.has(focus)) focus = IDS.filter(x => sel.has(x)).pop() || null;
+      return out;
+    }
+    function avOptions() {
+      const sel0 = $('pcfAv');
+      if (!AVS) { sel0.hidden = true; return; }
+      sel0.innerHTML = AV_FILTERS.map(f => {
+        const n = f.k === 'all' ? IDS.length : IDS.filter(id => CTL.stateOf(id) === f.k).length;
+        return `<option value="${f.k}"${f.k === avf ? ' selected' : ''}>${esc(f.label)} · ${n}</option>`;
+      }).join('');
+    }
+    function setFilter(k) {
+      avf = avfOf(k).k;
+      $('pcfAv').value = avf;
+      const out = enforce();
+      update();
+      $('pcfStatus').textContent = out.length ? `Se sacaron ${out.length} elegida${out.length > 1 ? 's' : ''} que no ${out.length > 1 ? 'pasan' : 'pasa'} el filtro: ${out.join(', ')}.` : '';
+    }
+    function refresh() {
+      if (dlg.hidden) return;
+      avOptions();
+      const out = enforce();
+      update();
+      if (out.length) $('pcfStatus').textContent = `Cambió el avance: se sacaron ${out.join(', ')} porque ya no ${out.length > 1 ? 'pasan' : 'pasa'} el filtro.`;
+    }
+    function setLine(id, fly) {
+      sel.clear(); focus = null;
+      if (id && REG.has(id)) { sel.add(id); focus = id; ensureVisible(id); }
+      update();
+      if (fly && focus) frame(objsOfLine(focus));
+    }
+    function open(id) {
+      if (dlg.hidden) {
+        dlg.hidden = false;
+        document.body.classList.add('pcf-open');
+        btn.classList.add('on');
+        pickHook = onPick;
+        if (isMobile()) setSideOpen(false);
+        clearSelection();
+        avOptions();
+        if (id && REG.has(id) && !passes(id)) { avf = 'all'; $('pcfAv').value = 'all'; enforce(); }
+        xrayPrev = xrayChk ? xrayChk.checked : null;
+        if ($('pcfXray').checked) setXray(true);
+        showLabels(view.labels);
+        if (id && REG.has(id)) { setLine(id, true); return; }
+      } else if (id && REG.has(id)) {
+        if (!passes(id)) { avf = 'all'; $('pcfAv').value = 'all'; }
+        sel.add(id); focus = id; ensureVisible(id); update(); frame(objsOfLine(id)); return;
+      }
+      update();
+    }
+    function close() {
+      if (dlg.hidden) return;
+      dlg.hidden = true;
+      document.body.classList.remove('pcf-open');
+      btn.classList.remove('on');
+      pickHook = null;
+      unpaint();
+      showLabels(false);
+      if (xrayPrev !== null) setXray(xrayPrev);
+      requestRender(3);
+    }
+    function onPick(hits) {
+      for (const h of hits) {
+        const id = lineOf(h.object);
+        if (id) { toggle(id); return true; }
+      }
+      $('pcfStatus').textContent = 'Eso no es una línea exportable: tocá una cañería de un skid o un spool de obra.';
+      return true;   // con el panel abierto el toque no selecciona otras cosas
+    }
+    function download(name, data, type) {
+      const blob = new Blob([data], { type });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    }
+
+    document.querySelectorAll('input[name="pcfMode"]').forEach(inp => {
+      inp.checked = inp.value === mode;
+      inp.addEventListener('change', () => {
+        if (!inp.checked) return;
+        mode = inp.value === 'original' ? 'original' : 'planta';
+        try { localStorage.setItem(MODE_KEY, mode); } catch (e) { /* sin guardado */ }
+        render();
+      });
+    });
+    $('pcfColors').checked = view.colors;
+    $('pcfLabels').checked = view.labels;
+    $('pcfColors').addEventListener('change', e => { view.colors = e.target.checked; saveView(); paint(); });
+    $('pcfLabels').addEventListener('change', e => { view.labels = e.target.checked; saveView(); showLabels(view.labels); });
+    $('pcfXray').addEventListener('change', e => setXray(e.target.checked));
+    $('pcfFilter').addEventListener('input', renderList);
+    $('pcfNone').addEventListener('click', () => { sel.clear(); focus = null; $('pcfStatus').textContent = ''; update(); });
+    $('pcfConn').addEventListener('click', addConnected);
+    $('pcfAv').addEventListener('change', e => setFilter(e.target.value));
+    $('pcfList').addEventListener('change', e => {
+      const t = e.target;
+      if (t.dataset.id) { toggle(t.dataset.id); return; }
+      if (t.dataset.g) {
+        const ids = filtered(GROUPS.get(t.dataset.g) || []);
+        const all = ids.every(id => sel.has(id));
+        select(ids, !all);
+        if (!all) frame(ids.flatMap(objsOfLine));
+        $('pcfStatus').textContent = `${t.dataset.g}: ${all ? 'sacada' : 'sumada'}${ids.length > 1 ? 's' : ''} ${ids.length} línea${ids.length > 1 ? 's' : ''}.`;
+      }
+    });
+    $('pcfList').addEventListener('click', e => {
+      const b = e.target.closest('[data-fly]'); if (!b) return;
+      const id = b.dataset.fly;
+      if (!sel.has(id)) toggle(id, true); else { focus = id; ensureVisible(id); renderList(); render(); frame(objsOfLine(id)); }
+    });
+    $('pcfRep').addEventListener('click', e => {
+      const nb = e.target.closest('[data-nb]');
+      if (nb) { toggle(nb.dataset.nb); return; }
+      const b = e.target.closest('[data-focus]'); if (!b) return;
+      focus = b.dataset.focus; renderList(); render(); frame(objsOfLine(focus)); requestRender(3);
+    });
+    btn.addEventListener('click', () => { if (dlg.hidden) open(); else close(); });
+    $('pcfClose').addEventListener('click', close);
+    $('pcfGo').addEventListener('click', () => {
+      if (!lastSet || !lastSet.ok.length) return;
+      const out = lastSet.bad.length ? ` · quedaron afuera por errores: ${lastSet.bad.map(b => b.id).join(', ')}` : '';
+      if (lastSet.ok.length === 1 && lastSet.files.length === 1) {
+        const f = lastSet.files[0];
+        download(f.name, f.text, 'application/octet-stream');
+        $('pcfStatus').textContent = `Bajado: ${f.name}${out}`;
+        return;
+      }
+      const bytes = PCF.zip(lastSet.files.concat([{ name: 'control.txt', text: lastSet.control }]), new Date());
+      download(lastSet.zipName, bytes, 'application/zip');
+      $('pcfStatus').textContent = `Bajado: ${lastSet.zipName} (${lastSet.files.length} PCF + control.txt)${out}`;
+    });
+    window.addEventListener('keydown', e => { if (e.key === 'Escape' && !dlg.hidden) close(); });
+    // Inspector: atajo para exportar la línea de la pieza tocada
+    selectHooks.push(top => {
+      const old = infoBox.querySelector('.i-pcf'); if (old) old.remove();
+      const id = top && lineOf(top);
+      if (!id) return;
+      const box = document.createElement('div');
+      box.className = 'i-pcf';
+      box.innerHTML = `<button type="button" class="sm">Exportar PCF de esta línea (${esc(id)})</button>`;
+      box.querySelector('button').addEventListener('click', () => open(id));
+      infoBox.appendChild(box);
+    });
+    window.__pcfUI = {
+      open, close, isOpen: () => !dlg.hidden, toggle, select, setLine, lineOf, refresh, setFilter, addConnected,
+      filter: () => avf, connections: () => conn(), neighbors: id => [...neighbors(id)].map(([k, n]) => ({ id: k, n })),
+      selection: () => IDS.filter(id => sel.has(id)), current: () => focus, lastSet: () => lastSet,
+      lastExport: () => { const it = lastSet && lastSet.items.find(x => x.id === focus); return it ? it.exp : null; },
+      labels: () => [...labs].map(([id, L]) => ({ id, el: L.el }))
+    };
   })();
 
   /* ---------- API programática para captura 60 fps (frame-capture) y enlaces con estado (?cut=&xray=&explode=) ---------- */
