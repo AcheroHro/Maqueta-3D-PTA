@@ -3044,7 +3044,9 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     const P = a => O.clone().addScaledVector(ux, a[0] / 1000).addScaledVector(uy, a[1] / 1000).addScaledVector(uz, a[2] / 1000);
     if (PCFX) {
       spg.userData.pcfLine = pcfRegAdd({
-        id: spTag, src: 'spool', group: 'Interconexión (spools de obra)', area: spg.userData.spoolArea,
+        id: spTag, src: 'spool',
+        group: /^EXIST-/i.test(spTag) ? 'Cañería existente (referencia)' : 'Interconexión (spools de obra)',
+        area: spg.userData.spoolArea,
         title: spg.userData.spoolTitle, ref: sp.ref || key, spec: sp.spec || '', grp: spg, toLocal: P, comps: PCFX.fromSpool(sp)
       });
     }
@@ -5347,9 +5349,10 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     flowMode = mode;
     const active = mode !== 'off';
     window.__flowsOn = active;   // render bajo demanda: con flujos encendidos se dibuja siempre
-    flowGroup.visible = active;
-    simBeaconGroup.visible = active;
-    setPipeFlowTranslucency(active);
+    const showFlows = active && explodeT <= 0.005;
+    flowGroup.visible = showFlows;
+    simBeaconGroup.visible = showFlows;
+    if (!xrayActive) setPipeFlowTranslucency(active);
 
     // Al activar el modo P&ID desde apagado, arrancar con ambos tanques llenos (100%) y visibles
     if (active && wasOff) {
@@ -5813,6 +5816,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       if (next === xrayActive) return;
       xrayActive = next;
       if (next) {
+        if (pipesTranslucent) setPipeFlowTranslucency(false);
         scene.traverse(m => {
           if (!m.isMesh || m.isInstancedMesh || !m.material || Array.isArray(m.material)) return;
           if (m.userData && (m.userData.bolts || m.userData.isSectionGuide)) return;
@@ -5824,6 +5828,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       } else {
         xraySaved.forEach((origMat, m) => { m.material = origMat; });
         xraySaved.clear();
+        if (flowMode !== 'off') setPipeFlowTranslucency(true);
       }
       if (window.__requestRender) window.__requestRender(3);
     }
@@ -5862,6 +5867,9 @@ window.initMaquetaScene = function initMaquetaScene(container) {
           delete im.userData.__prevVis;
         }
       });
+      const showFlows = flowMode !== 'off' && !hideBolts;
+      flowGroup.visible = showFlows;
+      simBeaconGroup.visible = showFlows;
       if (window.__requestRender) window.__requestRender(3);
     }
   };
