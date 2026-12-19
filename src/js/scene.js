@@ -3337,6 +3337,23 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         const m = new THREE.Mesh(new THREE.CylinderGeometry(od * 0.74, od * 0.74, L, 16), mat);
         m.position.copy(a); m.quaternion.setFromUnitVectors(UP, dir);
         put(g, m, inf(c), layer);
+      } else if (c.t === 'UNION' && c.e.length >= 2) {
+        // Unión doble (mismas proporciones que en los skids): cuerpo y tuerca hexagonal en el medio
+        const d = b.clone().sub(a), L = Math.max(d.length(), 0.024);
+        const dir = d.length() > 1e-4 ? d.normalize() : uy.clone();
+        const ug = new THREE.Group();
+        ug.add(cylY(od * 0.72, L, mat));
+        ug.add(new THREE.Mesh(new THREE.CylinderGeometry(od * 1.02, od * 1.02, L * 0.55, 6), mat));
+        ug.position.copy(a).addScaledVector(dir, L / 2); ug.quaternion.setFromUnitVectors(UP, dir);
+        ug.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+        put(g, ug, inf(c), layer);
+      } else if (c.t === 'PLUG' && c.e.length >= 2) {
+        // Tapón roscado (como en los skids): cabeza hexagonal
+        const d = b.clone().sub(a), L = Math.max(d.length(), 0.012);
+        const dir = d.length() > 1e-4 ? d.normalize() : uy.clone();
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(od * 0.62, od * 0.62, L, 6), mat);
+        m.position.copy(a).addScaledVector(dir, L / 2); m.quaternion.setFromUnitVectors(UP, dir);
+        put(g, m, inf(c), layer);
       } else if (c.e.length >= 2) { pipe(g, a, b, od, mat, inf(c), layer); }
     });
     return pts;

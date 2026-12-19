@@ -41,6 +41,8 @@ python3 scripts/build.py
 ```
 También podés arrastrar cualquier `.pcf` directamente dentro del panel **Capas → Previsualizar spool .pcf en 3D** en la maqueta abierta para chequear interferencias antes de integrarlo.
 
+El importador y el previsualizador leen lo mismo: caños, codos, tes, bridas, válvulas, reducciones, cuplas, casquetes, OLET (que no tienen extremos, solo centro y derivación), uniones dobles (`UNION`), tapones (`PLUG`) e instrumentos. Si el archivo trae una pieza de otro tipo (por ejemplo `FLANGE-BLIND`), no se pierde en silencio: el importador lo avisa y el previsualizador lo muestra al cargar.
+
 ### 4. Grabar recorridos en video a 60 fps reales (`frame-capture`)
 ```bash
 # Vista previa rápida (8 fps)
@@ -67,7 +69,7 @@ muestra el control antes de bajar el archivo (piezas, metros de caño por diáme
   Los deducidos hay que confirmarlos con una **importación piloto de una sola línea** en Plant 3D; si alguno no se reconoce,
   se corrige la regla y se vuelve a correr `python3 scripts/build.py`.
 
-Prueba de ida y vuelta del exportador (exporta todas las líneas y spools, los vuelve a leer y compara con el origen):
+Prueba de ida y vuelta del exportador (exporta todas las líneas y spools, los vuelve a leer y compara con el origen; si hay `python3`, también controla que `scripts/import_pcf.py` lea los archivos igual que la maqueta):
 ```bash
 node scripts/test_pcf_export.js
 ```

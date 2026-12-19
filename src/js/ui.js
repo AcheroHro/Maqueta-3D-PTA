@@ -2446,30 +2446,6 @@
     const PCF_OD = CTL.SP_OD || { 0.5: 0.0213, 0.75: 0.0267, 1: 0.0334, 1.25: 0.0422, 1.5: 0.0483, 2: 0.0603, 3: 0.0889, 4: 0.1143 };
     const PCF_FL = { 0.5: 0.089, 0.75: 0.099, 1: 0.108, 1.25: 0.117, 1.5: 0.127, 2: 0.152, 3: 0.190, 4: 0.229 };
 
-    function parsePcfClient(text) {
-      const comps = [];
-      let cur = null;
-      const SKIP = /^(GASKET|BOLT|WELD|SUPPORT)$/;
-      const VALID = /^(PIPE|ELBOW|FLANGE|TEE|VALVE|REDUCER-CONCENTRIC|REDUCER-ECCENTRIC|CAP|COUPLING|OLET|INSTRUMENT)$/;
-      const flush = () => { if (cur && !SKIP.test(cur.t) && cur.e.length) comps.push(cur); cur = null; };
-      text.split(/\r?\n/).forEach(raw => {
-        if (!raw.trim()) return;
-        const ind = /^\s/.test(raw);
-        const parts = raw.trim().split(/\s+/);
-        const kw = parts[0].toUpperCase();
-        if (!ind) {
-          flush();
-          if (VALID.test(kw)) cur = { t: kw, e: [], c: null, b: null, desc: '' };
-        } else if (cur) {
-          if (kw === 'END-POINT' && parts.length >= 5) cur.e.push(parts.slice(1, 5).map(Number));
-          else if (kw === 'CENTRE-POINT' && parts.length >= 4) cur.c = parts.slice(1, 4).map(Number);
-          else if (kw === 'BRANCH1-POINT' && parts.length >= 5) cur.b = parts.slice(1, 5).map(Number);
-          else if (kw === 'ITEM-DESCRIPTION' || kw === 'DESCRIPTION') cur.desc = raw.trim().slice(kw.length).trim();
-        }
-      });
-      flush();
-      return comps;
-    }
     function clearPcfPreview() {
       if (pcfPrevGroup) {
         pcfPrevGroup.traverse(m => { if (m.isMesh && m.geometry) m.geometry.dispose(); });
@@ -2491,10 +2467,12 @@
     }
     function loadPcfPreview(name, text) {
       clearPcfPreview();
-      const comps = parsePcfClient(text);
-      if (!comps.length) { alertBox('No se encontraron componentes válidos en el archivo .pcf.'); return; }
-      // Centrar en el primer punto del PCF para ubicarlo fácil con los controles X/Y/Z
-      const p0 = comps[0].e[0];
+      // Mismo lector que la prueba de ida y vuelta (src/js/pcf-export.js) y que scripts/import_pcf.py
+      const parsed = window.MaquetaPCF.parse(text), comps = parsed.comps;
+      const skipped = Object.keys(parsed.skipped).map(k => `${parsed.skipped[k]} ${k}`).join(', ');
+      if (!comps.length) { alertBox(`No se encontraron componentes válidos en el archivo .pcf.${skipped ? ` Piezas no reconocidas: ${skipped}.` : ''}`); return; }
+      // Centrar en el primer punto del PCF para ubicarlo fácil con los controles X/Y/Z (una OLET no tiene extremos: usa su centro)
+      const p0 = comps[0].e[0] || comps[0].c;
       const P = a => new V((a[0] - p0[0]) / 1000, (a[2] - p0[2]) / 1000, -(a[1] - p0[1]) / 1000);
       const grp = new THREE.Group();
       grp.name = 'pcfPreview';
@@ -2508,9 +2486,16 @@
         m.userData.info = { t: `Preview PCF · ${name}`, d: desc || 'Componente PCF en previsualización' };
         grp.add(m);
       };
+      const odOf = dn => PCF_OD[dn] || dn * 0.0254 * 1.15;
       comps.forEach(c => {
+        if (c.t === 'OLET') {
+          // Sin extremos: cuerpo desde el centro (sobre el caño principal) hasta la boca de la derivación
+          const bn = c.b[3] || 0.5;
+          addCyl(P(c.c), P(c.b), odOf(bn) * 0.75, odOf(bn) * 0.75, c.desc || 'Olet PCF');
+          return;
+        }
         const dn = c.e[0][3] || 2;
-        const od = PCF_OD[dn] || dn * 0.0254 * 1.15;
+        const od = odOf(dn);
         const a = P(c.e[0]), b = c.e[1] ? P(c.e[1]) : a;
         if (c.t === 'FLANGE') {
           const d = a.clone().sub(b), L = Math.max(d.length(), 0.02);
@@ -2527,8 +2512,14 @@
           addCyl(P(c.c), P(c.b), od * 0.65, od * 0.65, c.desc || 'Tee PCF');
         } else if (c.t === 'VALVE') {
           addCyl(a, b, od * 0.9, od * 0.9, c.desc || 'Válvula PCF');
+        } else if (c.t === 'UNION') {
+          addCyl(a, b, od * 0.8, od * 0.8, c.desc || 'Unión doble PCF');
+        } else if (c.t === 'COUPLING') {
+          addCyl(a, b, od * 0.66, od * 0.66, c.desc || 'Cupla PCF');
+        } else if (c.t === 'CAP' || c.t === 'PLUG') {
+          addCyl(a, b, od * 0.62, od * 0.62, c.desc || (c.t === 'CAP' ? 'Casquete PCF' : 'Tapón PCF'));
         } else if (c.e.length >= 2) {
-          addCyl(a, b, od / 2, od / 2, c.desc || 'Caño PCF', true);
+          addCyl(a, b, od / 2, od / 2, c.desc || (c.t === 'PIPE' ? 'Caño PCF' : `${c.t} PCF`), c.t === 'PIPE');
         }
       });
       pcfPrevGroup = grp;
@@ -2536,7 +2527,7 @@
       scene.add(pcfPrevGroup);
       applyPcfTransform();
       if (pcfPrevCtrls) pcfPrevCtrls.hidden = false;
-      if (pcfPrevStatus) pcfPrevStatus.textContent = `Cargado: ${name} (${comps.length} piezas en magenta). Ajustá X/Y/Z o rotá para verificar.`;
+      if (pcfPrevStatus) pcfPrevStatus.textContent = `Cargado: ${name} (${comps.length} piezas en magenta). Ajustá X/Y/Z o rotá para verificar.${skipped ? ` Quedaron afuera, sin reconocer: ${skipped}.` : ''}`;
       flyToObjs([pcfPrevGroup]);
     }
     if (pcfDrop) {

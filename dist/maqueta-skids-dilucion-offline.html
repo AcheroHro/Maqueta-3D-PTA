@@ -2366,8 +2366,8 @@ window.__MAQUETA_DATA__ = {"MODEL_META":{"proyecto":"Skids de dilución ácido y
 </script>
 <script>
 // pcf-export.js — Exportación de líneas de skid y spools de obra a archivos PCF (formato ISOGEN, solo ASCII)
-// Funciones puras, sin DOM: las usan scene.js (registro de lo dibujado), ui.js (panel «Exportar PCF»)
-// y scripts/test_pcf_export.js (prueba de ida y vuelta).
+// Funciones puras, sin DOM: las usan scene.js (registro de lo dibujado), ui.js (panel «Exportar PCF» y
+// previsualizador de .pcf) y scripts/test_pcf_export.js (prueba de ida y vuelta).
 //
 // Convenciones (las mismas de la skill de Plant 3D del usuario):
 //   - un PCF por línea y por spec; coordenadas en mm y diámetros en pulgadas (UNITS-BORE INCH);
@@ -2520,6 +2520,54 @@ window.__MAQUETA_DATA__ = {"MODEL_META":{"proyecto":"Skids de dilución ácido y
     return L.join('\r\n') + '\r\n';
   }
 
+  /* ---------- Lectura de PCF (previsualizador de la maqueta y prueba de ida y vuelta) ----------
+     Mismas reglas que scripts/import_pcf.py: devuelve las piezas en el formato de obra-spools.json
+     ({ t, e: [[x,y,z,bore]...], c, b: [x,y,z,bore], desc, skey, spec }) y cuenta lo que no pudo leer
+     (tipos de pieza desconocidos o piezas sin geometría) para avisarlo en vez de perderlo sin decir nada. */
+  const PARSE_TYPES = new Set(['PIPE', 'ELBOW', 'FLANGE', 'TEE', 'VALVE', 'REDUCER-CONCENTRIC', 'REDUCER-ECCENTRIC',
+    'CAP', 'COUPLING', 'OLET', 'INSTRUMENT', 'UNION', 'PLUG']);
+  const PARSE_SKIP = new Set(['GASKET', 'BOLT', 'WELD', 'SUPPORT']);
+  const GEOM_KW = new Set(['END-POINT', 'CENTRE-POINT', 'BRANCH1-POINT']);
+  function parse(text) {
+    let ref = '', spec = '', cur = null, unknown = null;
+    const comps = [], skipped = {};
+    const count = k => { skipped[k] = (skipped[k] || 0) + 1; };
+    const flush = () => {
+      if (cur && !PARSE_SKIP.has(cur.t)) {
+        // Las OLET no tienen extremos: se definen por el punto central (sobre el caño principal) y la derivación
+        if (cur.e.length || (cur.c && cur.b)) comps.push(cur); else count(`${cur.t} (sin geometría)`);
+      }
+      cur = null;
+    };
+    String(text || '').split(/\r?\n/).forEach(raw => {
+      if (!raw.trim()) return;
+      const line = raw.trim(), parts = line.split(/\s+/), kw = parts[0].toUpperCase();
+      const rest = line.slice(parts[0].length).trim();
+      if (!/^\s/.test(raw)) {
+        unknown = null;
+        if (kw === 'PIPELINE-REFERENCE') { flush(); if (!ref) ref = rest; }
+        else if (kw === 'PIPING-SPEC') { if (!spec) spec = rest; }
+        else if (PARSE_TYPES.has(kw) || PARSE_SKIP.has(kw)) { flush(); cur = { t: kw, e: [], c: null, b: null, desc: '', skey: '', spec }; }
+        else { flush(); unknown = kw; }
+        return;
+      }
+      if (kw === 'PIPING-SPEC') { if (cur) cur.spec = rest; else if (!spec) spec = rest; return; }
+      if (!cur) {
+        // Un bloque desconocido con puntos es una pieza que no se reconoce (las cabeceras no tienen puntos)
+        if (unknown && GEOM_KW.has(kw)) { count(unknown); unknown = null; }
+        return;
+      }
+      const nums = parts.slice(1).map(Number);
+      if (kw === 'END-POINT' && nums.length >= 4) cur.e.push(nums.slice(0, 4));
+      else if (kw === 'CENTRE-POINT' && nums.length >= 3) cur.c = nums.slice(0, 3);
+      else if (kw === 'BRANCH1-POINT' && nums.length >= 4) cur.b = nums.slice(0, 4);
+      else if (kw === 'SKEY' && parts[1]) cur.skey = parts[1];
+      else if (kw === 'ITEM-DESCRIPTION' || kw === 'DESCRIPTION') cur.desc = rest;
+    });
+    flush();
+    return { ref, spec, comps, skipped };
+  }
+
   const safeName = s => toAscii(s).replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+|_+$/g, '');
 
   // line: { id, spec, comps } · opts: { mode: 'planta' | 'original', skeyCfg, date: 'AAAA-MM-DD' }
@@ -2545,7 +2593,7 @@ window.__MAQUETA_DATA__ = {"MODEL_META":{"proyecto":"Skids de dilución ácido y
     return { mode, files, report, comps };
   }
 
-  const api = { TOL, PIPE_MIN, toAscii, fromSkid, fromSpool, compileRules, skeyFor, prepare, validate, writePcf, exportLine };
+  const api = { TOL, PIPE_MIN, toAscii, fromSkid, fromSpool, compileRules, skeyFor, prepare, validate, writePcf, exportLine, parse };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.MaquetaPCF = api;
 })();
@@ -5890,6 +5938,23 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         const dir = d.length() > 1e-4 ? d.normalize() : uy.clone();
         const m = new THREE.Mesh(new THREE.CylinderGeometry(od * 0.74, od * 0.74, L, 16), mat);
         m.position.copy(a); m.quaternion.setFromUnitVectors(UP, dir);
+        put(g, m, inf(c), layer);
+      } else if (c.t === 'UNION' && c.e.length >= 2) {
+        // Unión doble (mismas proporciones que en los skids): cuerpo y tuerca hexagonal en el medio
+        const d = b.clone().sub(a), L = Math.max(d.length(), 0.024);
+        const dir = d.length() > 1e-4 ? d.normalize() : uy.clone();
+        const ug = new THREE.Group();
+        ug.add(cylY(od * 0.72, L, mat));
+        ug.add(new THREE.Mesh(new THREE.CylinderGeometry(od * 1.02, od * 1.02, L * 0.55, 6), mat));
+        ug.position.copy(a).addScaledVector(dir, L / 2); ug.quaternion.setFromUnitVectors(UP, dir);
+        ug.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+        put(g, ug, inf(c), layer);
+      } else if (c.t === 'PLUG' && c.e.length >= 2) {
+        // Tapón roscado (como en los skids): cabeza hexagonal
+        const d = b.clone().sub(a), L = Math.max(d.length(), 0.012);
+        const dir = d.length() > 1e-4 ? d.normalize() : uy.clone();
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(od * 0.62, od * 0.62, L, 6), mat);
+        m.position.copy(a).addScaledVector(dir, L / 2); m.quaternion.setFromUnitVectors(UP, dir);
         put(g, m, inf(c), layer);
       } else if (c.e.length >= 2) { pipe(g, a, b, od, mat, inf(c), layer); }
     });
@@ -10885,30 +10950,6 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     const PCF_OD = CTL.SP_OD || { 0.5: 0.0213, 0.75: 0.0267, 1: 0.0334, 1.25: 0.0422, 1.5: 0.0483, 2: 0.0603, 3: 0.0889, 4: 0.1143 };
     const PCF_FL = { 0.5: 0.089, 0.75: 0.099, 1: 0.108, 1.25: 0.117, 1.5: 0.127, 2: 0.152, 3: 0.190, 4: 0.229 };
 
-    function parsePcfClient(text) {
-      const comps = [];
-      let cur = null;
-      const SKIP = /^(GASKET|BOLT|WELD|SUPPORT)$/;
-      const VALID = /^(PIPE|ELBOW|FLANGE|TEE|VALVE|REDUCER-CONCENTRIC|REDUCER-ECCENTRIC|CAP|COUPLING|OLET|INSTRUMENT)$/;
-      const flush = () => { if (cur && !SKIP.test(cur.t) && cur.e.length) comps.push(cur); cur = null; };
-      text.split(/\r?\n/).forEach(raw => {
-        if (!raw.trim()) return;
-        const ind = /^\s/.test(raw);
-        const parts = raw.trim().split(/\s+/);
-        const kw = parts[0].toUpperCase();
-        if (!ind) {
-          flush();
-          if (VALID.test(kw)) cur = { t: kw, e: [], c: null, b: null, desc: '' };
-        } else if (cur) {
-          if (kw === 'END-POINT' && parts.length >= 5) cur.e.push(parts.slice(1, 5).map(Number));
-          else if (kw === 'CENTRE-POINT' && parts.length >= 4) cur.c = parts.slice(1, 4).map(Number);
-          else if (kw === 'BRANCH1-POINT' && parts.length >= 5) cur.b = parts.slice(1, 5).map(Number);
-          else if (kw === 'ITEM-DESCRIPTION' || kw === 'DESCRIPTION') cur.desc = raw.trim().slice(kw.length).trim();
-        }
-      });
-      flush();
-      return comps;
-    }
     function clearPcfPreview() {
       if (pcfPrevGroup) {
         pcfPrevGroup.traverse(m => { if (m.isMesh && m.geometry) m.geometry.dispose(); });
@@ -10930,10 +10971,12 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     }
     function loadPcfPreview(name, text) {
       clearPcfPreview();
-      const comps = parsePcfClient(text);
-      if (!comps.length) { alertBox('No se encontraron componentes válidos en el archivo .pcf.'); return; }
-      // Centrar en el primer punto del PCF para ubicarlo fácil con los controles X/Y/Z
-      const p0 = comps[0].e[0];
+      // Mismo lector que la prueba de ida y vuelta (src/js/pcf-export.js) y que scripts/import_pcf.py
+      const parsed = window.MaquetaPCF.parse(text), comps = parsed.comps;
+      const skipped = Object.keys(parsed.skipped).map(k => `${parsed.skipped[k]} ${k}`).join(', ');
+      if (!comps.length) { alertBox(`No se encontraron componentes válidos en el archivo .pcf.${skipped ? ` Piezas no reconocidas: ${skipped}.` : ''}`); return; }
+      // Centrar en el primer punto del PCF para ubicarlo fácil con los controles X/Y/Z (una OLET no tiene extremos: usa su centro)
+      const p0 = comps[0].e[0] || comps[0].c;
       const P = a => new V((a[0] - p0[0]) / 1000, (a[2] - p0[2]) / 1000, -(a[1] - p0[1]) / 1000);
       const grp = new THREE.Group();
       grp.name = 'pcfPreview';
@@ -10947,9 +10990,16 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         m.userData.info = { t: `Preview PCF · ${name}`, d: desc || 'Componente PCF en previsualización' };
         grp.add(m);
       };
+      const odOf = dn => PCF_OD[dn] || dn * 0.0254 * 1.15;
       comps.forEach(c => {
+        if (c.t === 'OLET') {
+          // Sin extremos: cuerpo desde el centro (sobre el caño principal) hasta la boca de la derivación
+          const bn = c.b[3] || 0.5;
+          addCyl(P(c.c), P(c.b), odOf(bn) * 0.75, odOf(bn) * 0.75, c.desc || 'Olet PCF');
+          return;
+        }
         const dn = c.e[0][3] || 2;
-        const od = PCF_OD[dn] || dn * 0.0254 * 1.15;
+        const od = odOf(dn);
         const a = P(c.e[0]), b = c.e[1] ? P(c.e[1]) : a;
         if (c.t === 'FLANGE') {
           const d = a.clone().sub(b), L = Math.max(d.length(), 0.02);
@@ -10966,8 +11016,14 @@ window.initMaquetaScene = function initMaquetaScene(container) {
           addCyl(P(c.c), P(c.b), od * 0.65, od * 0.65, c.desc || 'Tee PCF');
         } else if (c.t === 'VALVE') {
           addCyl(a, b, od * 0.9, od * 0.9, c.desc || 'Válvula PCF');
+        } else if (c.t === 'UNION') {
+          addCyl(a, b, od * 0.8, od * 0.8, c.desc || 'Unión doble PCF');
+        } else if (c.t === 'COUPLING') {
+          addCyl(a, b, od * 0.66, od * 0.66, c.desc || 'Cupla PCF');
+        } else if (c.t === 'CAP' || c.t === 'PLUG') {
+          addCyl(a, b, od * 0.62, od * 0.62, c.desc || (c.t === 'CAP' ? 'Casquete PCF' : 'Tapón PCF'));
         } else if (c.e.length >= 2) {
-          addCyl(a, b, od / 2, od / 2, c.desc || 'Caño PCF', true);
+          addCyl(a, b, od / 2, od / 2, c.desc || (c.t === 'PIPE' ? 'Caño PCF' : `${c.t} PCF`), c.t === 'PIPE');
         }
       });
       pcfPrevGroup = grp;
@@ -10975,7 +11031,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       scene.add(pcfPrevGroup);
       applyPcfTransform();
       if (pcfPrevCtrls) pcfPrevCtrls.hidden = false;
-      if (pcfPrevStatus) pcfPrevStatus.textContent = `Cargado: ${name} (${comps.length} piezas en magenta). Ajustá X/Y/Z o rotá para verificar.`;
+      if (pcfPrevStatus) pcfPrevStatus.textContent = `Cargado: ${name} (${comps.length} piezas en magenta). Ajustá X/Y/Z o rotá para verificar.${skipped ? ` Quedaron afuera, sin reconocer: ${skipped}.` : ''}`;
       flyToObjs([pcfPrevGroup]);
     }
     if (pcfDrop) {

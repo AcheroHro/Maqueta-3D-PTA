@@ -4,6 +4,8 @@
  * Exporta cada línea de los skids y cada spool de obra desde src/data (coordenadas originales), vuelve a leer
  * cada archivo y lo compara con el origen: tipos, extremos, centros, derivaciones, diámetros y SKEY.
  * También controla que el archivo sea solo ASCII y que tenga la cabecera que espera Plant 3D.
+ * Los archivos se leen con el mismo lector que usa el previsualizador de la maqueta (MaquetaPCF.parse) y,
+ * si hay python3, también con scripts/import_pcf.py: los dos tienen que leer exactamente lo mismo.
  *
  * Uso:  node scripts/test_pcf_export.js
  */
@@ -18,27 +20,13 @@ const SK = readJson('src/data/pcf-skids.json');
 const SPOOLS = readJson('src/data/obra-spools.json');
 const SKEY_CFG = readJson('src/data/pcf-skey.json');
 
-// Lector mínimo, solo para esta prueba
-function readPcf(text) {
-  const head = {}, comps = [];
-  let cur = null;
-  text.split(/\r?\n/).forEach(raw => {
-    if (!raw.trim()) return;
-    const parts = raw.trim().split(/\s+/), kw = parts[0];
-    if (!/^\s/.test(raw)) {
-      cur = null;
-      if (/^(ISOGEN-FILES|UNITS-|PIPELINE-REFERENCE)/.test(kw)) head[kw] = parts.slice(1).join(' ');
-      else { cur = { t: kw, e: [], c: null, br: null, skey: '', d: '' }; comps.push(cur); }
-    } else if (!cur) {
-      if (kw === 'PIPING-SPEC') head.spec = parts.slice(1).join(' ');
-    } else if (kw === 'END-POINT') cur.e.push(parts.slice(1, 5).map(Number));
-    else if (kw === 'CENTRE-POINT') cur.c = parts.slice(1, 4).map(Number);
-    else if (kw === 'BRANCH1-POINT') cur.br = parts.slice(1, 5).map(Number);
-    else if (kw === 'SKEY') cur.skey = parts[1];
-    else if (kw === 'ITEM-DESCRIPTION') cur.d = parts.slice(1).join(' ');
-  });
-  return { head, comps };
-}
+// Cabecera del archivo (el lector no la devuelve: solo referencia, spec y piezas)
+const header = text => {
+  const head = {};
+  text.split(/\r?\n/).forEach(raw => { const m = /^(ISOGEN-FILES|UNITS-[A-Z-]+)\s+(.*)$/.exec(raw); if (m) head[m[1]] = m[2].trim(); });
+  return head;
+};
+const allFiles = [];   // { id, name, text, parsed } para cruzar con import_pcf.py
 
 const lines = [];
 ['A', 'S'].forEach(k => {
@@ -65,11 +53,13 @@ lines.forEach(line => {
     nFiles++;
     if (!/^[\t\r\n\x20-\x7E]*$/.test(f.text)) fail(line.id, `${f.name} tiene caracteres que no son ASCII`);
     if (!/^[A-Za-z0-9._-]+\.pcf$/.test(f.name)) fail(line.id, `nombre de archivo raro: ${f.name}`);
-    const r = readPcf(f.text);
-    if (r.head['UNITS-BORE'] !== 'INCH' || r.head['UNITS-CO-ORDS'] !== 'MM') fail(line.id, 'faltan las unidades en la cabecera');
-    if (r.head['PIPELINE-REFERENCE'] !== line.id) fail(line.id, 'PIPELINE-REFERENCE distinto del id de la línea');
-    if (f.spec && r.head.spec !== f.spec) fail(line.id, `PIPING-SPEC ${r.head.spec} en vez de ${f.spec}`);
-    back.push(...r.comps.map(c => Object.assign(c, { spec: f.spec })));
+    const head = header(f.text), r = PCF.parse(f.text);
+    allFiles.push({ id: line.id, name: f.name, text: f.text, parsed: r });
+    if (head['UNITS-BORE'] !== 'INCH' || head['UNITS-CO-ORDS'] !== 'MM') fail(line.id, 'faltan las unidades en la cabecera');
+    if (r.ref !== line.id) fail(line.id, 'PIPELINE-REFERENCE distinto del id de la línea');
+    if (f.spec && r.spec !== f.spec) fail(line.id, `PIPING-SPEC ${r.spec} en vez de ${f.spec}`);
+    if (Object.keys(r.skipped).length) fail(line.id, `${f.name}: el lector dejó piezas afuera: ${JSON.stringify(r.skipped)}`);
+    back.push(...r.comps);
   });
   // Los archivos de una línea con varios specs se comparan contra el origen en el mismo orden relativo
   const src = out.comps;
@@ -82,11 +72,73 @@ lines.forEach(line => {
     if (a.t !== b.t) return fail(tag, `tipo ${b.t}`);
     if (a.e.length !== b.e.length || a.e.some((p, j) => !sameP(p, b.e[j], 4))) fail(tag, 'extremos distintos');
     if (!!a.c !== !!b.c || (a.c && !sameP(a.c, b.c, 3))) fail(tag, 'centro distinto');
-    if (!!a.br !== !!b.br || (a.br && !sameP(a.br, b.br, 4))) fail(tag, 'derivación distinta');
+    if (!!a.br !== !!b.b || (a.br && !sameP(a.br, b.b, 4))) fail(tag, 'derivación distinta');
     if (src[iSrc].skey !== b.skey) fail(tag, `SKEY ${b.skey} en vez de ${src[iSrc].skey}`);
     if (a.skey && a.skey !== b.skey) fail(tag, `se perdió el SKEY original ${a.skey}`);
   });
 });
+
+// El lector avisa lo que no reconoce en vez de perderlo sin decir nada. Las cabeceras desconocidas (sin puntos) no cuentan.
+const MUESTRA = [
+  'ISOGEN-FILES ISOGEN.FLS', 'UNITS-BORE INCH', 'UNITS-CO-ORDS MM', 'PIPELINE-REFERENCE MUESTRA', '    PIPING-SPEC SPEC-X',
+  'MATERIALS', '    ITEM-CODE 123',
+  'FLANGE-BLIND', '    END-POINT 0 0 0 2', '    END-POINT 0 0 20 2',
+  'OLET', '    CENTRE-POINT 0 0 100', '    BRANCH1-POINT 0 60 100 0.5', '    SKEY SKSW', '    ITEM-DESCRIPTION SOCKOLET 1/2"',
+  'UNION', '    END-POINT 0 0 200 0.5', '    END-POINT 0 0 224 0.5',
+  'PLUG', '    END-POINT 0 0 300 0.5', '    END-POINT 0 0 321 0.5',
+  'PIPE', '    ITEM-DESCRIPTION CANO SIN PUNTOS',
+  'GASKET', '    END-POINT 0 0 0 2', '    END-POINT 0 0 3 2', ''
+].join('\r\n');
+const MUESTRA_OK = { tipos: 'OLET,UNION,PLUG', skipped: { 'FLANGE-BLIND': 1, 'PIPE (sin geometría)': 1 } };
+{
+  const r = PCF.parse(MUESTRA);
+  if (r.comps.map(c => c.t).join(',') !== MUESTRA_OK.tipos) fail('MUESTRA', `piezas leídas: ${r.comps.map(c => c.t).join(',')}`);
+  if (JSON.stringify(r.skipped) !== JSON.stringify(MUESTRA_OK.skipped)) fail('MUESTRA', `no reconocidas: ${JSON.stringify(r.skipped)}`);
+  if (r.ref !== 'MUESTRA' || r.spec !== 'SPEC-X') fail('MUESTRA', `referencia ${r.ref} / spec ${r.spec}`);
+  const o = r.comps[0];
+  if (!o || !sameP(o.c, [0, 0, 100], 3) || !sameP(o.b, [0, 60, 100, 0.5], 4) || o.skey !== 'SKSW' || o.e.length) fail('MUESTRA', 'OLET mal leída');
+}
+
+// Cruce con scripts/import_pcf.py: tiene que leer lo mismo que el previsualizador, pieza por pieza
+let pyNote = '';
+{
+  const { spawnSync } = require('child_process');
+  const PY = [
+    'import json, sys',
+    `sys.path.insert(0, ${JSON.stringify(path.join(ROOT, 'scripts'))})`,
+    'import import_pcf',
+    'out = []',
+    'for text in json.load(sys.stdin):',
+    '    sk = {}',
+    '    r = import_pcf.parse_pcf(text, skipped=sk)',
+    '    r["skipped"] = sk',
+    '    out.append(r)',
+    'json.dump(out, sys.stdout, ensure_ascii=False)'
+  ].join('\n');
+  const texts = allFiles.map(f => f.text).concat([MUESTRA]);
+  const py = spawnSync('python3', ['-c', PY], { input: JSON.stringify(texts), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  if (py.error && py.error.code === 'ENOENT') pyNote = 'import_pcf.py: no se cruzó (no hay python3)';
+  else if (py.status !== 0) fail('import_pcf.py', (py.stderr || String(py.error)).trim().split('\n').pop());
+  else {
+    const res = JSON.parse(py.stdout), jsAll = allFiles.map(f => f.parsed).concat([PCF.parse(MUESTRA)]);
+    const names = allFiles.map(f => f.name).concat(['MUESTRA']);
+    const samePts = (a, b) => (!a && !b) || (!!a && !!b && a.length === b.length && a.every((v, i) => close(v, b[i])));
+    let nPy = 0;
+    res.forEach((p, i) => {
+      const j = jsAll[i], tag = `import_pcf.py ${names[i]}`;
+      if (p.ref !== j.ref || p.spec !== j.spec) fail(tag, `referencia/spec ${p.ref} / ${p.spec}`);
+      if (JSON.stringify(p.skipped) !== JSON.stringify(j.skipped)) fail(tag, `no reconocidas ${JSON.stringify(p.skipped)} en vez de ${JSON.stringify(j.skipped)}`);
+      if (p.comps.length !== j.comps.length) return fail(tag, `${p.comps.length} piezas en vez de ${j.comps.length}`);
+      p.comps.forEach((pc, k) => {
+        const jc = j.comps[k], ctag = `${tag} pieza ${k + 1} (${jc.t})`;
+        nPy++;
+        if (pc.t !== jc.t || pc.skey !== jc.skey || pc.desc !== jc.desc || pc.spec !== jc.spec) fail(ctag, `tipo/SKEY/descripción/spec: ${pc.t} ${pc.skey} «${pc.desc}» ${pc.spec}`);
+        if (pc.e.length !== jc.e.length || pc.e.some((q, m) => !samePts(q, jc.e[m])) || !samePts(pc.c, jc.c) || !samePts(pc.b, jc.b)) fail(ctag, 'puntos distintos');
+      });
+    });
+    pyNote = `import_pcf.py: ${nPy} piezas leídas igual que en la maqueta`;
+  }
+}
 
 // Controles puntuales de las reglas de SKEY y del texto ASCII
 const { rules } = PCF.compileRules(SKEY_CFG);
@@ -115,5 +167,6 @@ if (asc !== 'Valvula 1-1/2" a 90 DEG - Penon "test"') fail('ASCII', asc);
 console.log(`${lines.length} líneas · ${nFiles} archivos · ${nComps} piezas comparadas`);
 console.log(`SKEY: ${tot.pcf} del PCF original · ${tot.regla} deducidos por regla · ${tot.falta} sin SKEY` +
   (tot.falta ? ` (${Object.entries(missing).map(([t, n]) => `${n} ${t}`).join(', ')})` : ''));
+if (pyNote) console.log(pyNote);
 if (fails) { console.log(`FALLARON ${fails} controles`); process.exit(1); }
 console.log('OK · ida y vuelta sin diferencias');

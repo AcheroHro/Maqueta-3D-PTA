@@ -1,6 +1,6 @@
 // pcf-export.js — Exportación de líneas de skid y spools de obra a archivos PCF (formato ISOGEN, solo ASCII)
-// Funciones puras, sin DOM: las usan scene.js (registro de lo dibujado), ui.js (panel «Exportar PCF»)
-// y scripts/test_pcf_export.js (prueba de ida y vuelta).
+// Funciones puras, sin DOM: las usan scene.js (registro de lo dibujado), ui.js (panel «Exportar PCF» y
+// previsualizador de .pcf) y scripts/test_pcf_export.js (prueba de ida y vuelta).
 //
 // Convenciones (las mismas de la skill de Plant 3D del usuario):
 //   - un PCF por línea y por spec; coordenadas en mm y diámetros en pulgadas (UNITS-BORE INCH);
@@ -153,6 +153,54 @@
     return L.join('\r\n') + '\r\n';
   }
 
+  /* ---------- Lectura de PCF (previsualizador de la maqueta y prueba de ida y vuelta) ----------
+     Mismas reglas que scripts/import_pcf.py: devuelve las piezas en el formato de obra-spools.json
+     ({ t, e: [[x,y,z,bore]...], c, b: [x,y,z,bore], desc, skey, spec }) y cuenta lo que no pudo leer
+     (tipos de pieza desconocidos o piezas sin geometría) para avisarlo en vez de perderlo sin decir nada. */
+  const PARSE_TYPES = new Set(['PIPE', 'ELBOW', 'FLANGE', 'TEE', 'VALVE', 'REDUCER-CONCENTRIC', 'REDUCER-ECCENTRIC',
+    'CAP', 'COUPLING', 'OLET', 'INSTRUMENT', 'UNION', 'PLUG']);
+  const PARSE_SKIP = new Set(['GASKET', 'BOLT', 'WELD', 'SUPPORT']);
+  const GEOM_KW = new Set(['END-POINT', 'CENTRE-POINT', 'BRANCH1-POINT']);
+  function parse(text) {
+    let ref = '', spec = '', cur = null, unknown = null;
+    const comps = [], skipped = {};
+    const count = k => { skipped[k] = (skipped[k] || 0) + 1; };
+    const flush = () => {
+      if (cur && !PARSE_SKIP.has(cur.t)) {
+        // Las OLET no tienen extremos: se definen por el punto central (sobre el caño principal) y la derivación
+        if (cur.e.length || (cur.c && cur.b)) comps.push(cur); else count(`${cur.t} (sin geometría)`);
+      }
+      cur = null;
+    };
+    String(text || '').split(/\r?\n/).forEach(raw => {
+      if (!raw.trim()) return;
+      const line = raw.trim(), parts = line.split(/\s+/), kw = parts[0].toUpperCase();
+      const rest = line.slice(parts[0].length).trim();
+      if (!/^\s/.test(raw)) {
+        unknown = null;
+        if (kw === 'PIPELINE-REFERENCE') { flush(); if (!ref) ref = rest; }
+        else if (kw === 'PIPING-SPEC') { if (!spec) spec = rest; }
+        else if (PARSE_TYPES.has(kw) || PARSE_SKIP.has(kw)) { flush(); cur = { t: kw, e: [], c: null, b: null, desc: '', skey: '', spec }; }
+        else { flush(); unknown = kw; }
+        return;
+      }
+      if (kw === 'PIPING-SPEC') { if (cur) cur.spec = rest; else if (!spec) spec = rest; return; }
+      if (!cur) {
+        // Un bloque desconocido con puntos es una pieza que no se reconoce (las cabeceras no tienen puntos)
+        if (unknown && GEOM_KW.has(kw)) { count(unknown); unknown = null; }
+        return;
+      }
+      const nums = parts.slice(1).map(Number);
+      if (kw === 'END-POINT' && nums.length >= 4) cur.e.push(nums.slice(0, 4));
+      else if (kw === 'CENTRE-POINT' && nums.length >= 3) cur.c = nums.slice(0, 3);
+      else if (kw === 'BRANCH1-POINT' && nums.length >= 4) cur.b = nums.slice(0, 4);
+      else if (kw === 'SKEY' && parts[1]) cur.skey = parts[1];
+      else if (kw === 'ITEM-DESCRIPTION' || kw === 'DESCRIPTION') cur.desc = rest;
+    });
+    flush();
+    return { ref, spec, comps, skipped };
+  }
+
   const safeName = s => toAscii(s).replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+|_+$/g, '');
 
   // line: { id, spec, comps } · opts: { mode: 'planta' | 'original', skeyCfg, date: 'AAAA-MM-DD' }
@@ -178,7 +226,7 @@
     return { mode, files, report, comps };
   }
 
-  const api = { TOL, PIPE_MIN, toAscii, fromSkid, fromSpool, compileRules, skeyFor, prepare, validate, writePcf, exportLine };
+  const api = { TOL, PIPE_MIN, toAscii, fromSkid, fromSpool, compileRules, skeyFor, prepare, validate, writePcf, exportLine, parse };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.MaquetaPCF = api;
 })();
