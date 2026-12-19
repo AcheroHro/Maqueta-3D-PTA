@@ -64,7 +64,10 @@ muestra el control antes de bajar el archivo (piezas, metros de caño por diáme
 - Sale **tal como está en la maqueta**, con los ajustes de obra aplicados (válvula L05 de 160 mm, tes giradas, spools reajustados).
 - **Coordenadas de planta**: todas las líneas en un mismo sistema (mm, Z arriba, origen de la maqueta), para juntar skids y spools.
   **Originales del PCF**: las del PCF de origen, para reimportar en el mismo modelo del que salió.
-- Un PCF por línea y por spec, solo ASCII, `UNITS-BORE INCH` y `UNITS-CO-ORDS MM`.
+- Un PCF por línea, solo ASCII, `UNITS-BORE INCH` y `UNITS-CO-ORDS MM`. Si la línea cambia de spec va igual en un solo
+  archivo: Plant 3D conecta el cambio de spec solo entre piezas del mismo PCF. Las uniones entre líneas distintas
+  (derivaciones, tramos con otro número de línea) quedan abiertas al importar y hay que conectarlas en Plant 3D
+  (Autodesk indica clic derecho en la pieza → *Connect to Adjacent*; falta confirmarlo con piezas importadas de PCF).
 - `PIPING-SPEC` en la cabecera **y en cada pieza**: Plant 3D busca cada pieza en el spec que trae ella misma; sin esa
   línea los caños entran como placeholder y cada junta bridada suma un `P3dConnector` placeholder.
 - Bridas slip-on con el largo de Plant 3D (4,1 mm de la cara al extremo del caño, como en los spools que salen de Plant):

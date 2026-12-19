@@ -39,7 +39,7 @@ Object.entries(SPOOLS).forEach(([key, sp]) => lines.push({ id: `SPOOL-${key}`, s
 
 const close = (a, b) => Math.abs(a - b) < 1e-3;
 const sameP = (a, b, n) => !!a && !!b && a.length >= n && b.length >= n && a.slice(0, n).every((v, i) => close(v, b[i]));
-let fails = 0, nFiles = 0, nComps = 0, nFit = 0, nSkip = 0;
+let fails = 0, nFiles = 0, nComps = 0, nFit = 0, nSkip = 0, nMulti = 0;
 const RULES = PCF.compileRules(SKEY_CFG).rules, PLANT = PCF.compilePlant(SKEY_CFG);
 const tot = { pcf: 0, regla: 0, falta: 0 }, missing = {};
 const fail = (id, msg) => { fails++; console.log(`  FALLA ${id}: ${msg}`); };
@@ -59,19 +59,20 @@ lines.forEach(line => {
     if (head['UNITS-BORE'] !== 'INCH' || head['UNITS-CO-ORDS'] !== 'MM') fail(line.id, 'faltan las unidades en la cabecera');
     if (r.ref !== line.id) fail(line.id, 'PIPELINE-REFERENCE distinto del id de la línea');
     if (f.spec && r.spec !== f.spec) fail(line.id, `PIPING-SPEC ${r.spec} en vez de ${f.spec}`);
-    // Cada pieza lleva su propio PIPING-SPEC: sin él Plant 3D pone caños y juntas placeholder
-    if (f.spec) {
-      const blocks = f.text.split('\r\n').reduce((acc, l) => { if (/^\S/.test(l)) acc.push([l]); else if (acc.length) acc[acc.length - 1].push(l); return acc; }, []);
-      const sinSpec = blocks.filter(b => b.some(l => /^\s+(END-POINT|CENTRE-POINT)\b/.test(l)) && !b.includes(`    PIPING-SPEC ${f.spec}`));
-      if (sinSpec.length) fail(line.id, `${f.name}: ${sinSpec.length} pieza(s) sin PIPING-SPEC propio (${sinSpec[0][0]}…)`);
-    }
+    // Cada pieza lleva su propio PIPING-SPEC (sin él Plant 3D pone caños y juntas placeholder), en el orden de la línea
+    const blocks = f.text.split('\r\n').reduce((acc, l) => { if (/^\S/.test(l)) acc.push([l]); else if (acc.length) acc[acc.length - 1].push(l); return acc; }, [])
+      .filter(b => b.some(l => /^\s+(END-POINT|CENTRE-POINT)\b/.test(l)));
+    const sinSpec = blocks.filter((b, i) => out.comps[i] && out.comps[i].spec && !b.includes(`    PIPING-SPEC ${out.comps[i].spec}`));
+    if (sinSpec.length) fail(line.id, `${f.name}: ${sinSpec.length} pieza(s) sin su PIPING-SPEC (${sinSpec[0][0]}…)`);
+    if (r.comps.some((c, i) => out.comps[i] && c.spec !== out.comps[i].spec)) fail(line.id, `${f.name}: el lector no devuelve el spec de cada pieza`);
     if (Object.keys(r.skipped).length) fail(line.id, `${f.name}: el lector dejó piezas afuera: ${JSON.stringify(r.skipped)}`);
     back.push(...r.comps);
   });
-  // Los archivos de una línea con varios specs se comparan contra el origen en el mismo orden relativo
+  // Un solo PCF por línea, aunque cambie de spec (Plant 3D solo conecta el cambio de spec dentro del mismo archivo)
+  if (out.files.length !== 1) fail(line.id, `${out.files.length} archivos en vez de uno`);
   const src = out.comps;
-  const ordered = [];
-  out.files.forEach(f => src.forEach((c, i) => { if (c.spec === f.spec) ordered.push(i); }));
+  const ordered = src.map((c, i) => i);
+  if (new Set(src.map(c => c.spec)).size > 1) nMulti++;
   if (back.length !== src.length) { fail(line.id, `${back.length} piezas leídas de ${src.length}`); return; }
   // Ajuste al largo de Plant 3D: solo cambian las bridas de largoPlant y los caños pegados a ellas; la cara de la
   // brida y el extremo lejano del caño no se mueven y no aparecen extremos libres nuevos.
@@ -223,7 +224,7 @@ expect.forEach(([t, d, want]) => {
 const asc = PCF.toAscii('Válvula 1½" a 90° · Peñón «test»');
 if (asc !== 'Valvula 1-1/2" a 90 DEG - Penon "test"') fail('ASCII', asc);
 
-console.log(`${lines.length} líneas · ${nFiles} archivos · ${nComps} piezas comparadas · ${nFit} bridas llevadas al largo de Plant 3D (${nSkip} avisadas sin ajustar)`);
+console.log(`${lines.length} líneas · ${nFiles} archivos (${nMulti} con cambio de spec) · ${nComps} piezas comparadas · ${nFit} bridas llevadas al largo de Plant 3D (${nSkip} avisadas sin ajustar)`);
 console.log(`SKEY: ${tot.pcf} del PCF original · ${tot.regla} deducidos por regla · ${tot.falta} sin SKEY` +
   (tot.falta ? ` (${Object.entries(missing).map(([t, n]) => `${n} ${t}`).join(', ')})` : ''));
 if (pyNote) console.log(pyNote);

@@ -3,7 +3,7 @@
 // previsualizador de .pcf) y scripts/test_pcf_export.js (prueba de ida y vuelta).
 //
 // Convenciones (las mismas de la skill de Plant 3D del usuario):
-//   - un PCF por línea y por spec; coordenadas en mm y diámetros en pulgadas (UNITS-BORE INCH);
+//   - un PCF por línea (aunque cambie de spec); coordenadas en mm y diámetros en pulgadas (UNITS-BORE INCH);
 //   - archivo solo ASCII (½ → 1/2, sin acentos ni °);
 //   - el PIPING-SPEC tiene que coincidir exactamente con el nombre del spec en Plant 3D y va en la cabecera
 //     y también en cada pieza (Plant 3D lee el de la pieza para buscarla en el catálogo del spec).
@@ -265,18 +265,21 @@
       report.warnings.push(`${fit.skipped.length} brida(s) quedan con su espesor completo porque ${why} (${fit.skipped[0].d || 'sin descripción'}${fit.skipped.length > 1 ? '…' : ''}): Plant 3D puede dejar desconectada esa junta.`);
     }
     bad.forEach(b => report.warnings.push(`Regla de SKEY inválida en pcf-skey.json: ${b}.`));
-    const specs = [...new Set(comps.map(c => c.spec))];
-    if (specs.length > 1) report.warnings.push(`La línea tiene ${specs.length} specs (${specs.map(s => s || 'sin spec').join(', ')}): se baja un PCF por spec.`);
+    // Un solo PCF por línea aunque cambie de spec: Plant 3D conecta el cambio de spec solo entre piezas del mismo
+    // archivo (probado en Plant 3D, 19/12/2026). Cada pieza lleva su PIPING-SPEC; en la cabecera va el más usado.
+    const count = {};
+    comps.forEach(c => { count[c.spec] = (count[c.spec] || 0) + 1; });
+    const specs = Object.keys(count).sort((a, b) => count[b] - count[a]);
+    const head = specs.find(sp => sp) || '';
+    if (specs.length > 1) report.warnings.push(`La línea tiene ${specs.length} specs (${specs.map(s => s || 'sin spec').join(', ')}): va en un solo PCF y cada pieza lleva su spec, así Plant 3D conecta el cambio de spec.`);
     const date = o.date || new Date().toISOString().slice(0, 10);
-    const files = specs.map(sp => {
-      const part = comps.filter(c => c.spec === sp);
-      return {
-        spec: sp,
-        n: part.length,
-        name: `${safeName(line.id)}_${safeName(sp) || 'SIN-SPEC'}_${mode}_${date}.pcf`,
-        text: writePcf(line.id, sp, part)
-      };
-    });
+    const files = [{
+      spec: head,
+      specs,
+      n: comps.length,
+      name: `${safeName(line.id)}_${specs.map(safeName).filter(Boolean).join('_') || 'SIN-SPEC'}_${mode}_${date}.pcf`,
+      text: writePcf(line.id, head, comps)
+    }];
     return { mode, files, report, comps };
   }
 
