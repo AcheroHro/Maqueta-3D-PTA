@@ -24,7 +24,7 @@
   <div class="toolbar-group">
     <button id="btnMeasure" title="Medidor 3D punto a punto (M)">Medir</button>
     <button id="btnHtml" title="Descargar maqueta en un solo archivo HTML 100% offline">HTML</button>
-    <button id="btnPcf" aria-controls="pcfDlg" title="Exportar una línea de skid o un spool de obra a archivo PCF (para Plant 3D)">PCF</button>
+    <button id="btnPcf" aria-controls="pcfDlg" title="Exportar líneas de skid y spools de obra a archivos PCF (para Plant 3D)">PCF</button>
     <button id="btnPng" title="Descargar captura PNG en alta resolución">PNG</button>
     <button id="btnTheme" class="icon-btn" title="Tema claro / oscuro">☾</button>
   </div>
@@ -39,18 +39,26 @@
 
 <section id="pcfDlg" class="pcf-dlg" hidden role="dialog" aria-labelledby="pcfTitle">
   <div class="pcf-h">
-    <b id="pcfTitle">Exportar PCF</b>
+    <b id="pcfTitle">Exportar PCF <span id="pcfCount" class="pcf-count"></span></b>
     <button type="button" id="pcfClose" class="sm icon-btn" aria-label="Cerrar exportar PCF" title="Cerrar (Esc)">✕</button>
   </div>
-  <p class="pcf-hint">Tocá una cañería en la maqueta o elegila en la lista. Sale tal como está en la maqueta, con los ajustes de obra.</p>
-  <select id="pcfLine" aria-label="Línea o spool a exportar"></select>
+  <p class="pcf-hint">Tocá las cañerías en la maqueta, sus rótulos o marcalas en la lista: cada toque suma o saca la línea completa. Salen tal como están en la maqueta, con los ajustes de obra.</p>
+  <div class="pcf-tools">
+    <input type="search" id="pcfFilter" placeholder="Buscar: L04, rebalse, soda…" aria-label="Buscar línea o spool" autocomplete="off">
+    <button type="button" id="pcfNone" class="sm" title="Sacar todas las líneas elegidas">Ninguna</button>
+  </div>
+  <div id="pcfList" class="pcf-list" role="group" aria-label="Líneas y spools a exportar"></div>
   <div class="pcf-opts" role="radiogroup" aria-label="Coordenadas del PCF">
     <span>Coordenadas:</span>
     <label><input type="radio" name="pcfMode" value="planta"> De planta</label>
     <label><input type="radio" name="pcfMode" value="original"> Originales del PCF</label>
   </div>
   <p class="pcf-note" id="pcfModeNote"></p>
-  <label class="chk sm"><input type="checkbox" id="pcfXray" checked> Ver con Rayos X mientras elijo</label>
+  <div class="pcf-view" aria-label="Vista mientras elijo">
+    <label class="chk sm"><input type="checkbox" id="pcfXray" checked> Rayos X</label>
+    <label class="chk sm"><input type="checkbox" id="pcfColors" checked> Un color por línea</label>
+    <label class="chk sm"><input type="checkbox" id="pcfLabels"> Rótulos</label>
+  </div>
   <div id="pcfRep" class="pcf-rep"></div>
   <div class="pcf-foot">
     <button type="button" id="pcfGo" class="on" disabled>Descargar PCF</button>

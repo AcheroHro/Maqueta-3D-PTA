@@ -250,7 +250,7 @@
         }
       } catch (e) { /* fallback offline */ }
       const clone = document.documentElement.cloneNode(true);
-      ['view', 'layers', 'legend', 'searchResults', 'flowSimBar', 'avBar', 'avLeg', 'avList', 'mtoTable', 'pnList', 'tpList', 'tqList', 'lzList', 'pcfLine', 'pcfRep', 'pcfStatus']
+      ['view', 'layers', 'legend', 'searchResults', 'flowSimBar', 'avBar', 'avLeg', 'avList', 'mtoTable', 'pnList', 'tpList', 'tqList', 'lzList', 'pcfList', 'pcfRep', 'pcfStatus', 'pcfCount']
         .forEach(id => { const el = clone.querySelector('#' + id); if (el) el.innerHTML = ''; });
       const pcfC = clone.querySelector('#pcfDlg'); if (pcfC) pcfC.setAttribute('hidden', '');
       const bodyC = clone.querySelector('body'); if (bodyC) bodyC.classList.remove('pcf-open');
@@ -995,6 +995,7 @@
   // paneles) o mientras hay animación (vuelo de cámara o flujos). Quieto, la placa de video descansa.
   let renderFrames = 3;
   const requestRender = (n = 2) => { renderFrames = Math.max(renderFrames, n); };
+  const afterRender = [];   // se llaman después de dibujar (por ejemplo, para esconder rótulos que se pisan)
   window.__requestRender = requestRender;
   controls.addEventListener('change', () => requestRender());
   ['pointerdown', 'pointerup', 'wheel', 'keydown', 'keyup', 'click', 'input', 'change', 'toggle'].forEach(ev =>
@@ -1038,6 +1039,7 @@
     const cam = getActiveCam();
     renderer.render(scene, cam);
     labelRenderer.render(scene, cam);
+    for (let i = 0; i < afterRender.length; i++) afterRender[i](cam);
   });
 
   /* =====================================================================================
@@ -1257,7 +1259,10 @@
 
     let colMode = 'obra';
     const saved = new Map();
+    // El panel PCF pinta las líneas guardando el material que encuentra: antes de repintar se cierra, así no queda pegado
+    const pcfYield = () => { if (window.__pcfUI && window.__pcfUI.isOpen()) window.__pcfUI.close(); };
     function paintAvance(on) {
+      pcfYield();
       if (typeof clearSelection === 'function') clearSelection();
       if (on) {
         itemList.forEach(it => {
@@ -1276,6 +1281,7 @@
     const matFor = id => colMode === 'tp' ? tpMatOf(id) : colMode === 'ab' ? abMatOf(id) : stMat[stateOf(id)];
     function repaintItems(ids) {
       if (colMode !== 'av' && colMode !== 'tp' && colMode !== 'ab') return;
+      pcfYield();
       const keep = selTop;
       if (typeof clearSelection === 'function') clearSelection();
       ids.forEach(id => {
@@ -2561,9 +2567,11 @@
     document.querySelectorAll('#ctlSaved, .ctl-saved').forEach(el => { el.textContent = storageStatusText(); el.classList.toggle('bad', !STORE.ok); });
   })();
 
-  /* ---------- Exportar PCF (fase 1, 19/12): una línea de skid o un spool de obra, tal como está en la maqueta ----------
-     Se elige tocando la cañería con el panel abierto, desde la lista o con «Exportar PCF de esta línea» en el inspector.
-     La línea elegida se resalta en magenta; el archivo sale con los ajustes de obra ya aplicados. */
+  /* ---------- Exportar PCF (fase 1 y 2, 19/12): líneas de skid y spools de obra, tal como están en la maqueta ----------
+     Con el panel abierto, cada toque en una cañería, en su rótulo o en la lista suma o saca la línea completa.
+     Cada línea se pinta de un color y las elegidas en magenta. Una línea baja como .pcf; varias, en un .zip con un
+     control.txt. Cada línea sale en su propio PCF (con su número de línea): las uniones entre líneas se conectan en
+     Plant 3D después de importar. */
   (function pcfExportUI() {
     const REG = app.pcfReg, PCF = window.MaquetaPCF;
     const dlg = document.getElementById('pcfDlg'), btn = document.getElementById('btnPcf');
@@ -2571,16 +2579,33 @@
     if (!REG || !REG.size || !PCF) { btn.hidden = true; return; }
     const $ = id => document.getElementById(id);
     const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const SKEY_CFG = (window.__MAQUETA_DATA__ && window.__MAQUETA_DATA__.PCF_SKEY) || {};
-    const MODE_KEY = 'maqueta-pcf-coordenadas-v1';
+    const MODE_KEY = 'maqueta-pcf-coordenadas-v1', VIEW_KEY = 'maqueta-pcf-vista-v1';
     const MODE_NOTE = {
       planta: 'Todas las líneas en un mismo sistema: mm, Z hacia arriba, origen de la maqueta. Sirve para juntar skids y spools en un modelo de planta.',
       original: 'Las coordenadas del PCF de origen (el del skid o el del spool). Sirve para reimportar en el mismo modelo del que salió.'
     };
+    const isMobile = () => window.matchMedia('(max-width:760px)').matches;
     let mode = 'planta';
     try { if (localStorage.getItem(MODE_KEY) === 'original') mode = 'original'; } catch (e) { /* sin guardado */ }
-    let cur = null, lastExp = null, xrayPrev = null, objsOf = null, hl = [];
+    const view = { colors: true, labels: !isMobile() };
+    try { Object.assign(view, JSON.parse(localStorage.getItem(VIEW_KEY) || '{}')); } catch (e) { /* sin guardado */ }
+    const saveView = () => { try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch (e) { /* sin guardado */ } };
+
+    const IDS = [...REG.keys()];
+    const GROUPS = new Map();
+    IDS.forEach(id => { const g = REG.get(id).group || 'Otras'; if (!GROUPS.has(g)) GROUPS.set(g, []); GROUPS.get(g).push(id); });
+    const sel = new Set();   // líneas elegidas
+    let focus = null;        // la línea cuyo control se ve en detalle
+    let lastSet = null, xrayPrev = null, objsOf = null;
+    const meshCache = new Map(), saved = new Map();   // malla → material original mientras el panel está abierto
     const HL = new THREE.MeshStandardMaterial({ color: 0xd946ef, emissive: 0x7e22ce, emissiveIntensity: 0.55, metalness: 0.1, roughness: 0.45 });
+    // Un color por línea (sin violetas ni rosas, que quedan para las elegidas); las vecinas en la lista no se repiten
+    const PALETTE = [0x0ea5e9, 0xf59e0b, 0x10b981, 0xef4444, 0x3b82f6, 0x84cc16, 0xf97316, 0x14b8a6, 0xeab308, 0x06b6d4, 0x22c55e, 0x64748b];
+    const PAL_MAT = PALETTE.map(c => new THREE.MeshStandardMaterial({ color: c, metalness: 0.15, roughness: 0.5 }));
+    const palIdx = new Map(IDS.map((id, i) => [id, i % PALETTE.length]));
+    const colorOf = id => '#' + PALETTE[palIdx.get(id) || 0].toString(16).padStart(6, '0');
 
     // Línea PCF a la que pertenece un objeto 3D: spools por su grupo, piezas de skid por la línea de su información
     function lineOf(o) {
@@ -2604,22 +2629,37 @@
       }
       return objsOf.get(id) || [];
     }
-
-    function unhighlight() {
-      clearSelection();
-      hl.forEach(([m, mat]) => { m.material = mat; });
-      hl = [];
+    function meshesOf(id) {
+      if (!meshCache.has(id)) {
+        const out = [], seen = new Set();
+        objsOfLine(id).forEach(o => o.traverse(m => {
+          if (!m.isMesh || m.isInstancedMesh || !m.material || Array.isArray(m.material) || seen.has(m)) return;
+          seen.add(m); out.push(m);
+        }));
+        meshCache.set(id, out);
+      }
+      return meshCache.get(id);
     }
-    function highlight(id) {
-      unhighlight();
-      const objs = objsOfLine(id), seen = new Set();
-      objs.forEach(o => o.traverse(m => {
-        if (!m.isMesh || m.isInstancedMesh || !m.material || seen.has(m)) return;
-        seen.add(m); hl.push([m, m.material]); m.material = HL;
-      }));
-      // Si las cañerías, válvulas u obra están ocultas, se prenden para ver lo que se exporta
+
+    /* ---- Colores ---- */
+    function paint() {
+      IDS.forEach(id => {
+        const mat = sel.has(id) ? HL : view.colors ? PAL_MAT[palIdx.get(id)] : null;
+        meshesOf(id).forEach(m => {
+          if (mat) { if (!saved.has(m)) saved.set(m, m.material); m.material = mat; }
+          else if (saved.has(m)) { m.material = saved.get(m); saved.delete(m); }
+        });
+      });
+      requestRender(3);
+    }
+    function unpaint() {
+      saved.forEach((mat, m) => { m.material = mat; });
+      saved.clear();
+    }
+    // Si la cañería, las válvulas u obra están ocultas, se prenden para ver lo que se exporta
+    function ensureVisible(id) {
       let changed = false;
-      objs.forEach(o => {
+      objsOfLine(id).forEach(o => {
         let p = o; while (p && !(p.userData && p.userData.layer)) p = p.parent;
         const l = p && p.userData.layer;
         if ((l === 'pip' || l === 'val' || l === 'obra') && vis[l] === false) {
@@ -2628,8 +2668,70 @@
         }
       });
       if (changed) applyVis();
-      return objs;
     }
+    const shown = id => objsOfLine(id).some(o => { for (let p = o; p; p = p.parent) if (p.visible === false) return false; return true; });
+
+    /* ---- Rótulos con el tag de cada línea (se tocan igual que la cañería; los que se pisan se esconden) ---- */
+    const labG = new THREE.Group(); labG.name = 'pcfLabels';
+    const labs = new Map();
+    function anchorOf(id) {
+      const ms = meshesOf(id);
+      if (!ms.length) return null;
+      const all = new THREE.Box3(), boxes = [];
+      ms.forEach(m => { const b = new THREE.Box3().setFromObject(m); if (!b.isEmpty()) { boxes.push(b); all.union(b); } });
+      if (all.isEmpty()) return null;
+      const c = all.getCenter(new V());
+      let best = null, bd = Infinity;
+      boxes.forEach(b => { const bc = b.getCenter(new V()), d = bc.distanceToSquared(c); if (d < bd) { bd = d; best = bc; } });
+      return best.add(new V(0, 0.07, 0));   // sobre la pieza más cercana al centro de la línea
+    }
+    function buildLabels() {
+      if (labs.size) return;
+      IDS.forEach(id => {
+        const p = anchorOf(id); if (!p) return;
+        const r = REG.get(id), el = document.createElement('button');
+        el.type = 'button'; el.className = 'pcf-lab'; el.textContent = id;
+        el.style.setProperty('--c', colorOf(id));
+        el.title = `${id}${r.title ? ' · ' + r.title : ''} · tocá para sumarla o sacarla`;
+        el.addEventListener('pointerdown', ev => ev.stopPropagation());
+        el.addEventListener('click', ev => { ev.stopPropagation(); toggle(id); });
+        const obj = new CSS2DObject(el); obj.position.copy(p); obj.visible = false;
+        labG.add(obj); labs.set(id, { obj, el, w: 0, h: 0 });
+      });
+      scene.add(labG);
+    }
+    function showLabels(on) {
+      if (on) buildLabels();
+      labs.forEach(L => { L.obj.visible = !!on; if (!on) L.el.style.display = 'none'; });
+      requestRender(3);
+    }
+    const pv = new V();
+    function declutter(cam) {
+      if (dlg.hidden || !view.labels || !labs.size) return;
+      const W = labelRenderer.domElement.clientWidth, H = labelRenderer.domElement.clientHeight;
+      const order = IDS.slice().sort((a, b) => (b === focus) - (a === focus) || sel.has(b) - sel.has(a));
+      const placed = [];
+      order.forEach(id => {
+        const L = labs.get(id); if (!L) return;
+        const on = sel.has(id);
+        L.el.classList.toggle('on', on);
+        const vis0 = shown(id);
+        if (L.obj.visible !== vis0) { L.obj.visible = vis0; requestRender(1); }
+        if (!vis0) return;
+        pv.copy(L.obj.position).project(cam);
+        if (pv.z < -1 || pv.z > 1) return;
+        if (!L.w && L.el.offsetWidth) { L.w = L.el.offsetWidth; L.h = L.el.offsetHeight; }
+        const x = (pv.x + 1) / 2 * W, y = (1 - pv.y) / 2 * H, w = (L.w || 64) / 2 + 2, h = (L.h || 18) / 2 + 1;
+        const r = [x - w, y - h, x + w, y + h];
+        const hit = placed.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
+        // Se ubican primero la enfocada (siempre) y las elegidas; el resto se esconde si pisa a otro rótulo
+        const keep = !hit || id === focus;
+        L.el.style.visibility = keep ? '' : 'hidden';
+        if (keep) placed.push(r);
+      });
+    }
+    afterRender.push(declutter);
+
     function frame(objs) {
       const box = new THREE.Box3();
       objs.forEach(o => box.expandByObject(o));
@@ -2665,34 +2767,42 @@
       xrayApi.set(!!on);
     }
 
-    function fillList() {
-      const groups = new Map();
-      REG.forEach(r => { if (!groups.has(r.group)) groups.set(r.group, []); groups.get(r.group).push(r); });
-      $('pcfLine').innerHTML = '<option value="">Elegí una línea o tocala en la maqueta…</option>' +
-        [...groups].map(([g, rs]) => `<optgroup label="${esc(g)}">` +
-          rs.map(r => `<option value="${esc(r.id)}">${esc(r.id)}${r.title ? ' · ' + esc(r.title) : ''} (${r.comps.length} piezas)</option>`).join('') +
-          '</optgroup>').join('');
+    /* ---- Lista con casillas, agrupada por skid ---- */
+    function filtered(ids) {
+      const q = norm($('pcfFilter').value).trim();
+      if (!q) return ids;
+      return ids.filter(id => { const r = REG.get(id); return norm(`${id} ${r.title || ''} ${r.area || ''} ${r.spec || ''}`).includes(q); });
+    }
+    function renderList() {
+      let html = '';
+      GROUPS.forEach((ids, g) => {
+        const vis1 = filtered(ids); if (!vis1.length) return;
+        const n = ids.filter(id => sel.has(id)).length;
+        html += `<div class="pcf-g"><label><input type="checkbox" data-g="${esc(g)}"${n === ids.length ? ' checked' : ''}> <b>${esc(g)}</b></label><span>${n} de ${ids.length}</span></div>` +
+          vis1.map(id => {
+            const r = REG.get(id), on = sel.has(id);
+            return `<div class="pcf-it${on ? ' on' : ''}${id === focus ? ' fo' : ''}">` +
+              `<label><input type="checkbox" data-id="${esc(id)}"${on ? ' checked' : ''}><i style="background:${colorOf(id)}"></i>` +
+              `<b>${esc(id)}</b><small>${esc(r.title || '')} · ${r.comps.length} p.</small></label>` +
+              `<button type="button" class="sm icon-btn" data-fly="${esc(id)}" title="Ver ${esc(id)} en la maqueta" aria-label="Ver ${esc(id)} en la maqueta">⌖</button></div>`;
+          }).join('');
+      });
+      const box = $('pcfList');
+      box.innerHTML = html || '<p class="pcf-hint">Ninguna línea coincide con la búsqueda.</p>';
+      box.querySelectorAll('input[data-g]').forEach(cb => {
+        const ids = GROUPS.get(cb.dataset.g), n = ids.filter(id => sel.has(id)).length;
+        cb.indeterminate = n > 0 && n < ids.length;
+      });
     }
 
-    function render() {
-      const r = cur && REG.get(cur);
-      $('pcfModeNote').textContent = MODE_NOTE[mode];
-      $('pcfStatus').textContent = '';
-      if (!r) {
-        lastExp = null;
-        $('pcfRep').innerHTML = '<p class="pcf-hint">Con este panel abierto, tocá una cañería de un skid o un spool de obra: queda resaltada en magenta y acá aparece el control antes de bajarla.</p>';
-        $('pcfGo').disabled = true;
-        $('pcfGo').textContent = 'Descargar PCF';
-        return;
-      }
-      lastExp = PCF.exportLine(r, { mode, skeyCfg: SKEY_CFG });
-      const R = lastExp.report, S = R.stats, sk = S.skeyCount;
+    /* ---- Control antes de bajar ---- */
+    function detailHtml(exp, r) {
+      const R = exp.report, S = R.stats, sk = S.skeyCount;
       const types = Object.entries(S.byType).map(([t, n]) => `${n} ${t}`).join(' · ');
       const pipes = Object.entries(S.pipeMm).sort((a, b) => +b[0] - +a[0]).map(([b, mm]) => `${b}": ${(mm / 1000).toFixed(2)} m`).join(' · ') || '—';
       const looseList = S.loose.slice(0, 8).map(x => `<li>${esc(x.t)} · ${esc(x.d || 'sin descripción')}</li>`).join('') +
         (S.loose.length > 8 ? `<li>… y ${S.loose.length - 8} más</li>` : '');
-      $('pcfRep').innerHTML =
-        `<div class="pcf-meta"><b>${esc(r.id)}</b>${r.title ? ' · ' + esc(r.title) : ''}${r.area ? `<br><span>${esc(r.area)}</span>` : ''}</div>` +
+      return `<div class="pcf-meta"><b>${esc(r.id)}</b>${r.title ? ' · ' + esc(r.title) : ''}${r.area ? `<br><span>${esc(r.area)}</span>` : ''}</div>` +
         (R.errors.length ? `<ul class="pcf-err">${R.errors.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '') +
         (R.warnings.length ? `<ul class="pcf-warn">${R.warnings.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '') +
         `<div class="pcf-grid">` +
@@ -2702,18 +2812,67 @@
           `<span>SKEY</span><span>${sk.pcf} del PCF original · ${sk.regla} deducidos (confirmar en la importación piloto) · ${sk.falta} sin SKEY</span>` +
           `<span>Extremos libres</span><span>${S.loose.length}<small> (deben ser solo los límites de la línea, boquillas, instrumentos, venteos y tapones)</small></span>` +
         `</div>` +
-        (looseList ? `<ul class="pcf-loose">${looseList}</ul>` : '') +
-        `<div class="pcf-files">${lastExp.files.map(f => `<code>${esc(f.name)}</code> <span>(${f.n} piezas)</span>`).join('<br>')}</div>`;
-      $('pcfGo').disabled = R.errors.length > 0;
-      $('pcfGo').textContent = lastExp.files.length > 1 ? `Descargar ${lastExp.files.length} PCF` : 'Descargar PCF';
+        (looseList ? `<ul class="pcf-loose">${looseList}</ul>` : '');
+    }
+    function render() {
+      $('pcfModeNote').textContent = MODE_NOTE[mode];
+      const ids = IDS.filter(id => sel.has(id));
+      $('pcfCount').textContent = ids.length ? `${ids.length} elegida${ids.length > 1 ? 's' : ''}` : '';
+      if (!ids.length) {
+        lastSet = null;
+        $('pcfRep').innerHTML = '<p class="pcf-hint">Con este panel abierto, tocá las cañerías que quieras exportar (o sus rótulos, o marcalas en la lista): quedan en magenta y acá aparece el control antes de bajarlas.</p>';
+        $('pcfGo').disabled = true;
+        $('pcfGo').textContent = 'Descargar PCF';
+        return;
+      }
+      lastSet = PCF.exportSet(ids.map(id => REG.get(id)), { mode, skeyCfg: SKEY_CFG });
+      if (!focus || !sel.has(focus)) focus = ids[ids.length - 1];
+      const T = lastSet.tot, it = lastSet.items.find(x => x.id === focus);
+      let html = '';
+      if (ids.length > 1) {
+        const pipes = Object.entries(T.pipeMm).sort((a, b) => +b[0] - +a[0]).map(([b, mm]) => `${b}": ${(mm / 1000).toFixed(2)} m`).join(' · ') || '—';
+        html += `<div class="pcf-meta"><b>${ids.length} líneas</b> · ${T.pieces} piezas</div>` +
+          (lastSet.bad.length ? `<ul class="pcf-err"><li>${lastSet.bad.length} con errores, quedan afuera: ${lastSet.bad.map(b => esc(b.id)).join(', ')}</li></ul>` : '') +
+          `<div class="pcf-grid"><span>Caño</span><span>${esc(pipes)}</span>` +
+          `<span>SKEY</span><span>${T.skey.pcf} del PCF original · ${T.skey.regla} deducidos · ${T.skey.falta} sin SKEY</span>` +
+          `<span>Extremos libres</span><span>${T.loose}<small> en total; las uniones entre líneas quedan abiertas al importar y se conectan en Plant 3D</small></span></div>` +
+          `<div class="pcf-rows">${lastSet.items.map(x => {
+            const R = x.exp.report;
+            return `<button type="button" class="pcf-row${x.id === focus ? ' fo' : ''}${R.errors.length ? ' err' : ''}" data-focus="${esc(x.id)}">` +
+              `<i style="background:${colorOf(x.id)}"></i><b>${esc(x.id)}</b><span>${x.exp.comps.length} p. · ${R.stats.loose.length} libres` +
+              `${R.warnings.length ? ` · ${R.warnings.length} aviso${R.warnings.length > 1 ? 's' : ''}` : ''}${R.errors.length ? ' · con errores' : ''}</span></button>`;
+          }).join('')}</div>` +
+          `<div class="pcf-sub">Control de ${esc(focus)}</div>`;
+      }
+      html += detailHtml(it.exp, REG.get(focus));
+      const zipped = lastSet.ok.length > 1;
+      html += `<div class="pcf-files">${zipped
+        ? `<code>${esc(lastSet.zipName)}</code> <span>(${lastSet.files.length} PCF + control.txt)</span>`
+        : lastSet.files.map(f => `<code>${esc(f.name)}</code> <span>(${f.n} piezas)</span>`).join('<br>')}</div>`;
+      $('pcfRep').innerHTML = html;
+      $('pcfGo').disabled = !lastSet.ok.length;
+      $('pcfGo').textContent = zipped ? `Descargar ZIP (${lastSet.files.length} PCF)` : 'Descargar PCF';
     }
 
+    function update() { paint(); renderList(); render(); requestRender(3); }
+    function toggle(id, fly) {
+      if (!REG.has(id)) return;
+      if (sel.has(id)) { sel.delete(id); if (focus === id) focus = IDS.filter(x => sel.has(x)).pop() || null; }
+      else { sel.add(id); focus = id; ensureVisible(id); }
+      $('pcfStatus').textContent = `${id} ${sel.has(id) ? 'sumada' : 'sacada'}.`;
+      update();
+      if (fly && sel.has(id)) frame(objsOfLine(id));
+    }
+    function select(ids, on) {
+      ids.forEach(id => { if (!REG.has(id)) return; if (on) { sel.add(id); ensureVisible(id); } else sel.delete(id); });
+      if (on && ids.length) focus = ids[ids.length - 1];
+      update();
+    }
     function setLine(id, fly) {
-      cur = id && REG.has(id) ? id : null;
-      $('pcfLine').value = cur || '';
-      if (cur) { const objs = highlight(cur); if (fly) frame(objs); } else unhighlight();
-      render();
-      requestRender(3);
+      sel.clear(); focus = null;
+      if (id && REG.has(id)) { sel.add(id); focus = id; ensureVisible(id); }
+      update();
+      if (fly && focus) frame(objsOfLine(focus));
     }
     function open(id) {
       if (dlg.hidden) {
@@ -2721,11 +2880,14 @@
         document.body.classList.add('pcf-open');
         btn.classList.add('on');
         pickHook = onPick;
-        if (window.matchMedia('(max-width:760px)').matches) setSideOpen(false);
+        if (isMobile()) setSideOpen(false);
+        clearSelection();
         xrayPrev = xrayChk ? xrayChk.checked : null;
         if ($('pcfXray').checked) setXray(true);
-      }
-      setLine(id || cur, true);
+        showLabels(view.labels);
+        if (id && REG.has(id)) { setLine(id, true); return; }
+      } else if (id && REG.has(id)) { sel.add(id); focus = id; ensureVisible(id); update(); frame(objsOfLine(id)); return; }
+      update();
     }
     function close() {
       if (dlg.hidden) return;
@@ -2733,27 +2895,27 @@
       document.body.classList.remove('pcf-open');
       btn.classList.remove('on');
       pickHook = null;
-      unhighlight();
+      unpaint();
+      showLabels(false);
       if (xrayPrev !== null) setXray(xrayPrev);
       requestRender(3);
     }
     function onPick(hits) {
       for (const h of hits) {
         const id = lineOf(h.object);
-        if (id) { setLine(id, false); return true; }
+        if (id) { toggle(id); return true; }
       }
       $('pcfStatus').textContent = 'Eso no es una línea exportable: tocá una cañería de un skid o un spool de obra.';
       return true;   // con el panel abierto el toque no selecciona otras cosas
     }
-    function downloadFile(name, text) {
-      const blob = new Blob([text], { type: 'application/octet-stream' });
+    function download(name, data, type) {
+      const blob = new Blob([data], { type });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = name;
       document.body.appendChild(a); a.click();
-      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
     }
 
-    fillList();
     document.querySelectorAll('input[name="pcfMode"]').forEach(inp => {
       inp.checked = inp.value === mode;
       inp.addEventListener('change', () => {
@@ -2763,14 +2925,46 @@
         render();
       });
     });
+    $('pcfColors').checked = view.colors;
+    $('pcfLabels').checked = view.labels;
+    $('pcfColors').addEventListener('change', e => { view.colors = e.target.checked; saveView(); paint(); });
+    $('pcfLabels').addEventListener('change', e => { view.labels = e.target.checked; saveView(); showLabels(view.labels); });
+    $('pcfXray').addEventListener('change', e => setXray(e.target.checked));
+    $('pcfFilter').addEventListener('input', renderList);
+    $('pcfNone').addEventListener('click', () => { sel.clear(); focus = null; $('pcfStatus').textContent = ''; update(); });
+    $('pcfList').addEventListener('change', e => {
+      const t = e.target;
+      if (t.dataset.id) { toggle(t.dataset.id); return; }
+      if (t.dataset.g) {
+        const ids = filtered(GROUPS.get(t.dataset.g) || []);
+        const all = ids.every(id => sel.has(id));
+        select(ids, !all);
+        $('pcfStatus').textContent = `${t.dataset.g}: ${all ? 'sacadas' : 'sumadas'} ${ids.length} líneas.`;
+      }
+    });
+    $('pcfList').addEventListener('click', e => {
+      const b = e.target.closest('[data-fly]'); if (!b) return;
+      const id = b.dataset.fly;
+      if (!sel.has(id)) toggle(id, true); else { focus = id; ensureVisible(id); renderList(); render(); frame(objsOfLine(id)); }
+    });
+    $('pcfRep').addEventListener('click', e => {
+      const b = e.target.closest('[data-focus]'); if (!b) return;
+      focus = b.dataset.focus; renderList(); render(); frame(objsOfLine(focus)); requestRender(3);
+    });
     btn.addEventListener('click', () => { if (dlg.hidden) open(); else close(); });
     $('pcfClose').addEventListener('click', close);
-    $('pcfLine').addEventListener('change', e => setLine(e.target.value, true));
-    $('pcfXray').addEventListener('change', e => setXray(e.target.checked));
     $('pcfGo').addEventListener('click', () => {
-      if (!lastExp || lastExp.report.errors.length) return;
-      lastExp.files.forEach((f, i) => setTimeout(() => downloadFile(f.name, f.text), i * 450));
-      $('pcfStatus').textContent = `Bajado: ${lastExp.files.map(f => f.name).join(', ')}`;
+      if (!lastSet || !lastSet.ok.length) return;
+      const out = lastSet.bad.length ? ` · quedaron afuera por errores: ${lastSet.bad.map(b => b.id).join(', ')}` : '';
+      if (lastSet.ok.length === 1 && lastSet.files.length === 1) {
+        const f = lastSet.files[0];
+        download(f.name, f.text, 'application/octet-stream');
+        $('pcfStatus').textContent = `Bajado: ${f.name}${out}`;
+        return;
+      }
+      const bytes = PCF.zip(lastSet.files.concat([{ name: 'control.txt', text: lastSet.control }]), new Date());
+      download(lastSet.zipName, bytes, 'application/zip');
+      $('pcfStatus').textContent = `Bajado: ${lastSet.zipName} (${lastSet.files.length} PCF + control.txt)${out}`;
     });
     window.addEventListener('keydown', e => { if (e.key === 'Escape' && !dlg.hidden) close(); });
     // Inspector: atajo para exportar la línea de la pieza tocada
@@ -2784,7 +2978,12 @@
       box.querySelector('button').addEventListener('click', () => open(id));
       infoBox.appendChild(box);
     });
-    window.__pcfUI = { open, close, setLine, current: () => cur, lastExport: () => lastExp, lineOf };
+    window.__pcfUI = {
+      open, close, isOpen: () => !dlg.hidden, toggle, select, setLine, lineOf,
+      selection: () => IDS.filter(id => sel.has(id)), current: () => focus, lastSet: () => lastSet,
+      lastExport: () => { const it = lastSet && lastSet.items.find(x => x.id === focus); return it ? it.exp : null; },
+      labels: () => [...labs].map(([id, L]) => ({ id, el: L.el }))
+    };
   })();
 
   /* ---------- API programática para captura 60 fps (frame-capture) y enlaces con estado (?cut=&xray=&explode=) ---------- */

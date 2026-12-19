@@ -56,10 +56,18 @@ python3 scripts/capture_video.py --compare sem1.mp4 sem2.mp4 --labels "Obra 12/1
 ```
 Presets disponibles: `showcase`, `orbit`, `flows` (flujos P&ID animados) y `avance` (`En obra → Avance → As-Built`). También se pueden compartir enlaces con estado inicial, por ejemplo `?cut=z&cutPos=0.5&xray=1&explode=0.6`.
 
-### 5. Exportar una línea o un spool a PCF (para Plant 3D)
+### 5. Exportar líneas y spools a PCF (para Plant 3D)
 Botón **PCF** (al lado de HTML) o, con una pieza seleccionada, **Exportar PCF de esta línea** en el inspector.
-Con el panel abierto se toca la cañería en la maqueta (o se elige en la lista): queda resaltada en magenta y el panel
-muestra el control antes de bajar el archivo (piezas, metros de caño por diámetro, SKEY y extremos libres).
+Con el panel abierto, cada toque suma o saca una línea completa: en la cañería de la maqueta, en su rótulo o en la
+casilla de la lista. La lista está agrupada en Skid Ácido, Skid Soda e Interconexión (spools de obra), con una casilla
+por grupo para elegirlo entero y un buscador (`L04`, `rebalse`, `soda`…). Cada línea se pinta de un color y las elegidas
+quedan en magenta; los rótulos que se pisan se esconden solos (en el celular arrancan apagados).
+El panel muestra el control antes de bajar: el total de piezas, metros de caño por diámetro, SKEY y extremos libres, una
+fila por línea y el detalle de la que se toca.
+
+- **Una línea** baja como `.pcf`. **Varias** bajan en un solo `.zip` (sin compresión, armado en la maqueta, funciona sin
+  conexión) con un PCF por línea y un `control.txt` con el resumen y los avisos de cada una. Las líneas con errores
+  quedan afuera del ZIP y el panel y el `control.txt` dicen cuáles.
 
 - Sale **tal como está en la maqueta**, con los ajustes de obra aplicados (válvula L05 de 160 mm, tes giradas, spools reajustados).
 - **Coordenadas de planta**: todas las líneas en un mismo sistema (mm, Z arriba, origen de la maqueta), para juntar skids y spools.
@@ -78,7 +86,7 @@ muestra el control antes de bajar el archivo (piezas, metros de caño por diáme
   Los deducidos hay que confirmarlos con una **importación piloto de una sola línea** en Plant 3D; si alguno no se reconoce,
   se corrige la regla y se vuelve a correr `python3 scripts/build.py`.
 
-Prueba de ida y vuelta del exportador (exporta todas las líneas y spools, los vuelve a leer y compara con el origen; si hay `python3`, también controla que `scripts/import_pcf.py` lea los archivos igual que la maqueta):
+Prueba de ida y vuelta del exportador (exporta todas las líneas y spools, los vuelve a leer y compara con el origen; si hay `python3`, también controla que `scripts/import_pcf.py` lea los archivos igual que la maqueta y que el ZIP de todas las líneas se abra con `zipfile` sin diferencias):
 ```bash
 node scripts/test_pcf_export.js
 ```

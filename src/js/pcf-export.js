@@ -249,7 +249,7 @@
     return { ref, spec, comps, skipped };
   }
 
-  const safeName = s => toAscii(s).replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+|_+$/g, '');
+  const safeName = s => toAscii(s).replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._]+|[._]+$/g, '');
 
   // line: { id, spec, comps } · opts: { mode: 'planta' | 'original', skeyCfg, date: 'AAAA-MM-DD' }
   function exportLine(line, opts) {
@@ -283,7 +283,105 @@
     return { mode, files, report, comps };
   }
 
-  const api = { TOL, PIPE_MIN, toAscii, fromSkid, fromSpool, compileRules, skeyFor, prepare, compilePlant, fitPlant, validate, writePcf, exportLine, parse };
+  /* ---------- Varias líneas a la vez (fase 2) ----------
+     Exporta cada línea por separado (un PCF por línea, con su número de línea) y arma el resumen del conjunto.
+     Las líneas con errores quedan afuera de la descarga y se informan. */
+  function exportSet(lines, opts) {
+    const o = opts || {};
+    const mode = o.mode === 'original' ? 'original' : 'planta';
+    const date = o.date || new Date().toISOString().slice(0, 10);
+    const items = lines.map(line => ({ id: line.id, title: line.title || '', exp: exportLine(line, Object.assign({}, o, { mode, date })) }));
+    const ok = items.filter(it => !it.exp.report.errors.length), bad = items.filter(it => it.exp.report.errors.length);
+    const tot = { lines: items.length, pieces: 0, pipeMm: {}, skey: { pcf: 0, regla: 0, falta: 0 }, loose: 0, warnings: 0, plantFit: 0 };
+    ok.forEach(({ exp }) => {
+      const S = exp.report.stats;
+      tot.pieces += exp.comps.length;
+      Object.entries(S.pipeMm).forEach(([b, mm]) => { tot.pipeMm[b] = (tot.pipeMm[b] || 0) + mm; });
+      Object.keys(tot.skey).forEach(k => { tot.skey[k] += S.skeyCount[k] || 0; });
+      tot.loose += S.loose.length;
+      tot.warnings += exp.report.warnings.length;
+      tot.plantFit += (S.plantFit && S.plantFit.n) || 0;
+    });
+    const files = [];
+    ok.forEach(({ exp }) => exp.files.forEach(f => files.push(f)));
+    const zipName = `PCF_${ok.length}_lineas_${mode}_${date}.zip`;
+    return { mode, date, items, ok, bad, tot, files, zipName, control: controlText({ mode, date, ok, bad, tot }) };
+  }
+
+  // control.txt dentro del ZIP: qué archivos van, con el control de cada línea (solo ASCII, como los PCF)
+  function controlText(s) {
+    const L = [
+      'Exportacion PCF desde la maqueta 3D',
+      `Fecha: ${s.date}`,
+      `Coordenadas: ${s.mode === 'planta' ? 'de planta (mm, Z arriba, origen de la maqueta)' : 'originales del PCF de cada linea'}`,
+      `Lineas: ${s.ok.length}${s.bad.length ? ` (${s.bad.length} afuera por errores)` : ''} - piezas: ${s.tot.pieces}`,
+      `Cano: ${Object.entries(s.tot.pipeMm).sort((a, b) => +b[0] - +a[0]).map(([b, mm]) => `${b}" ${(mm / 1000).toFixed(2)} m`).join(', ') || '-'}`,
+      `SKEY: ${s.tot.skey.pcf} del PCF original, ${s.tot.skey.regla} deducidos por regla, ${s.tot.skey.falta} sin SKEY`,
+      'Las uniones entre lineas distintas quedan abiertas al importar en Plant 3D: se conectan en el modelo.',
+      ''
+    ];
+    s.ok.forEach(({ id, title, exp }) => {
+      const S = exp.report.stats;
+      L.push(`${exp.files.map(f => f.name).join(', ')}`);
+      L.push(`  ${id}${title ? ' - ' + title : ''}: ${exp.comps.length} piezas, ${S.loose.length} extremos libres`);
+      exp.report.warnings.forEach(w => L.push(`  Aviso: ${w}`));
+      L.push('');
+    });
+    s.bad.forEach(({ id, exp }) => L.push(`AFUERA ${id}: ${exp.report.errors.join(' | ')}`));
+    // toAscii junta los espacios: la sangría se pone aparte
+    return L.map(l => { const m = /^( *)(.*)$/.exec(l); return m[1] + toAscii(m[2]); }).join('\r\n') + '\r\n';
+  }
+
+  /* ---------- ZIP sin compresión ----------
+     Para bajar varios PCF juntos: los celulares bloquean varias descargas seguidas. Formato ZIP «stored» (sin
+     compresión), armado acá mismo para que la maqueta siga funcionando sin conexión. */
+  let CRC_T = null;
+  function crc32(bytes) {
+    if (!CRC_T) {
+      CRC_T = new Uint32Array(256);
+      for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; CRC_T[n] = c >>> 0; }
+    }
+    let c = 0xFFFFFFFF;
+    for (let i = 0; i < bytes.length; i++) c = CRC_T[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+  const asciiBytes = s => { const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) { const k = s.charCodeAt(i); b[i] = k < 128 ? k : 63; } return b; };
+  // files: [{ name, text }] · when: Date (fecha y hora de los archivos) → Uint8Array con el .zip
+  function zip(files, when) {
+    const d = when instanceof Date && !isNaN(when.getTime()) ? when : new Date();
+    const dosTime = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+    const dosDate = ((Math.max(1980, d.getFullYear()) - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    const used = new Set(), parts = [], central = [];
+    let offset = 0;
+    files.forEach(f => {
+      const base = safeName(f.name) || 'archivo';
+      let name = base, n = 2;
+      while (used.has(name.toLowerCase())) { name = base.replace(/(\.[^.]*)?$/, m => `_${n}${m}`); n++; }
+      used.add(name.toLowerCase());
+      const nb = asciiBytes(name), data = f.bytes instanceof Uint8Array ? f.bytes : asciiBytes(String(f.text || '')), crc = crc32(data);
+      const lh = new DataView(new ArrayBuffer(30));
+      [[0, 0x04034b50, 4], [4, 20, 2], [6, 0, 2], [8, 0, 2], [10, dosTime, 2], [12, dosDate, 2], [14, crc, 4], [18, data.length, 4], [22, data.length, 4], [26, nb.length, 2], [28, 0, 2]]
+        .forEach(([at, v, sz]) => sz === 4 ? lh.setUint32(at, v >>> 0, true) : lh.setUint16(at, v, true));
+      const ch = new DataView(new ArrayBuffer(46));
+      [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0, 2], [10, 0, 2], [12, dosTime, 2], [14, dosDate, 2], [16, crc, 4], [20, data.length, 4], [24, data.length, 4],
+        [28, nb.length, 2], [30, 0, 2], [32, 0, 2], [34, 0, 2], [36, 0, 2], [38, 0, 4], [42, offset, 4]]
+        .forEach(([at, v, sz]) => sz === 4 ? ch.setUint32(at, v >>> 0, true) : ch.setUint16(at, v, true));
+      parts.push(new Uint8Array(lh.buffer), nb, data);
+      central.push(new Uint8Array(ch.buffer), nb);
+      offset += 30 + nb.length + data.length;
+    });
+    const cdSize = central.reduce((s, b) => s + b.length, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    [[0, 0x06054b50, 4], [4, 0, 2], [6, 0, 2], [8, files.length, 2], [10, files.length, 2], [12, cdSize, 4], [16, offset, 4], [20, 0, 2]]
+      .forEach(([at, v, sz]) => sz === 4 ? end.setUint32(at, v >>> 0, true) : end.setUint16(at, v, true));
+    const all = parts.concat(central, [new Uint8Array(end.buffer)]);
+    const out = new Uint8Array(all.reduce((s, b) => s + b.length, 0));
+    let p = 0;
+    all.forEach(b => { out.set(b, p); p += b.length; });
+    return out;
+  }
+
+  const api = { TOL, PIPE_MIN, toAscii, fromSkid, fromSpool, compileRules, skeyFor, prepare, compilePlant, fitPlant, validate, writePcf, exportLine, exportSet, zip, crc32, parse };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.MaquetaPCF = api;
 })();

@@ -199,6 +199,55 @@ let pyNote = '';
   }
 }
 
+// Fase 2: varias líneas juntas en un ZIP con control.txt (lo que baja el botón con más de una línea elegida)
+let zipNote = '';
+{
+  const { spawnSync } = require('child_process');
+  if (PCF.crc32(Uint8Array.from(Buffer.from('123456789'))) !== 0xCBF43926) fail('ZIP', 'CRC32 mal calculado');
+  const rota = { id: 'ROTA', title: 'Línea sin piezas', spec: 'X', comps: [] };
+  const set = PCF.exportSet(lines.concat([rota]), { mode: 'original', skeyCfg: SKEY_CFG, date: '2000-01-01' });
+  if (set.bad.length !== 1 || set.bad[0].id !== 'ROTA') fail('ZIP', `líneas afuera: ${set.bad.map(b => b.id).join(', ') || 'ninguna'} en vez de ROTA`);
+  if (set.ok.length !== lines.length || set.files.length !== lines.length) fail('ZIP', `${set.ok.length} líneas / ${set.files.length} archivos en vez de ${lines.length}`);
+  if (set.zipName !== `PCF_${lines.length}_lineas_original_2000-01-01.zip`) fail('ZIP', `nombre ${set.zipName}`);
+  const piezas = set.ok.reduce((n, it) => n + it.exp.comps.length, 0);
+  if (set.tot.pieces !== piezas || set.tot.lines !== lines.length + 1) fail('ZIP', `totales ${set.tot.pieces} piezas / ${set.tot.lines} líneas`);
+  if (set.tot.plantFit !== set.ok.reduce((n, it) => n + it.exp.report.stats.plantFit.n, 0)) fail('ZIP', 'total de bridas ajustadas distinto de la suma');
+  const ctl = set.control;
+  if (!/^[\t\r\n\x20-\x7E]*$/.test(ctl)) fail('ZIP', 'control.txt tiene caracteres que no son ASCII');
+  if (/[^\r]\n/.test(ctl)) fail('ZIP', 'control.txt sin fin de línea CRLF');
+  if (!ctl.includes('AFUERA ROTA: La linea no tiene piezas.')) fail('ZIP', 'control.txt no avisa la línea que quedó afuera');
+  if (!ctl.includes(`Lineas: ${lines.length} (1 afuera por errores) - piezas: ${piezas}`)) fail('ZIP', 'control.txt con totales distintos');
+  set.files.forEach(f => { if (!ctl.includes(f.name)) fail('ZIP', `control.txt no nombra ${f.name}`); });
+  if (!ctl.includes(`\r\n  ${set.ok[0].id}: ${set.ok[0].exp.comps.length} piezas`)) fail('ZIP', 'control.txt sin la sangría del detalle de cada línea');
+  // Duplicados y nombres raros: el ZIP no puede pisar archivos ni llevar rutas
+  const extra = [{ name: set.files[0].name, text: 'duplicado' }, { name: '../ruta/peligrosa.pcf', text: 'x' }];
+  const entries = set.files.map(f => ({ name: f.name, text: f.text })).concat([{ name: 'control.txt', text: ctl }], extra);
+  const z = PCF.zip(entries, new Date(2000, 0, 1, 10, 30, 0));
+  const PY = [
+    'import base64, io, json, sys, zipfile',
+    'z = zipfile.ZipFile(io.BytesIO(base64.b64decode(sys.stdin.read())))',
+    'bad = z.testzip()',
+    'json.dump({"bad": bad, "items": [{"name": i.filename, "date": list(i.date_time), "stored": i.compress_type == zipfile.ZIP_STORED,',
+    '  "text": z.read(i).decode("ascii")} for i in z.infolist()]}, sys.stdout)'
+  ].join('\n');
+  const py = spawnSync('python3', ['-I', '-c', PY], { input: Buffer.from(z).toString('base64'), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  if (py.error && py.error.code === 'ENOENT') zipNote = 'ZIP: no se abrió con Python (no hay python3)';
+  else if (py.status !== 0) fail('ZIP', 'Python no puede abrir el ZIP: ' + (py.stderr || String(py.error)).trim().split('\n').pop());
+  else {
+    const r = JSON.parse(py.stdout), names = r.items.map(i => i.name);
+    if (r.bad) fail('ZIP', `CRC mal en ${r.bad}`);
+    if (r.items.length !== entries.length) fail('ZIP', `${r.items.length} archivos en vez de ${entries.length}`);
+    if (new Set(names.map(n => n.toLowerCase())).size !== names.length) fail('ZIP', 'nombres repetidos adentro del ZIP');
+    if (names.some(n => /[\\/]|\.\./.test(n))) fail('ZIP', `nombre con ruta: ${names.find(n => /[\\/]|\.\./.test(n))}`);
+    if (names[names.length - 2] !== set.files[0].name.replace(/\.pcf$/, '_2.pcf')) fail('ZIP', `el duplicado quedó como ${names[names.length - 2]}`);
+    r.items.forEach((it, i) => {
+      if (it.text !== entries[i].text) fail('ZIP', `${it.name}: el contenido no es igual al exportado`);
+      if (!it.stored || it.date.join(',') !== '2000,1,1,10,30,0') fail('ZIP', `${it.name}: compresión o fecha distinta`);
+    });
+    zipNote = `ZIP: ${r.items.length} archivos abiertos con Python sin diferencias (${set.files.length} PCF + control.txt + 2 de prueba)`;
+  }
+}
+
 // Controles puntuales de las reglas de SKEY y del texto ASCII
 const { rules } = PCF.compileRules(SKEY_CFG);
 const expect = [
@@ -228,5 +277,6 @@ console.log(`${lines.length} líneas · ${nFiles} archivos (${nMulti} con cambio
 console.log(`SKEY: ${tot.pcf} del PCF original · ${tot.regla} deducidos por regla · ${tot.falta} sin SKEY` +
   (tot.falta ? ` (${Object.entries(missing).map(([t, n]) => `${n} ${t}`).join(', ')})` : ''));
 if (pyNote) console.log(pyNote);
+if (zipNote) console.log(zipNote);
 if (fails) { console.log(`FALLARON ${fails} controles`); process.exit(1); }
 console.log('OK · ida y vuelta sin diferencias');
