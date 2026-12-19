@@ -10,7 +10,9 @@ Maqueta 3D CAD interactiva **100% offline** para seguimiento de montaje, control
   - `pcf-skids.json`: cañerías, válvulas e instrumentos PCF de ambos skids.
   - `obra-spools.json`: spools PCF de interconexión (rebalse, retornos, vaciado, salida de soda, etc.).
   - `avance-default.json`: estado de avance base por elemento.
+  - `pcf-skey.json`: reglas para completar el SKEY al exportar PCF (ver punto 5).
 - `src/js/scene.js` — Escena 3D Three.js, geometría, detalle mecánico, bulonería ASME B16.5 y flujos P&ID.
+- `src/js/pcf-export.js` — Exportador PCF (funciones puras, sin DOM): arma el archivo, completa SKEY y verifica la línea.
 - `src/js/ui.js` — Interacción CAD, semáforo de avance, modo As-Built, MTO, Punch List, Comisionado y previsualizador `.pcf`.
 - `src/styles.css` y `src/template.html` — Estilos y plantilla HTML.
 - `vendor/three-bundle.js` — Three.js r160 + OrbitControls + CSS2DRenderer empaquetado offline.
@@ -39,6 +41,8 @@ python3 scripts/build.py
 ```
 También podés arrastrar cualquier `.pcf` directamente dentro del panel **Capas → Previsualizar spool .pcf en 3D** en la maqueta abierta para chequear interferencias antes de integrarlo.
 
+El importador y el previsualizador leen lo mismo: caños, codos, tes, bridas, válvulas, reducciones, cuplas, casquetes, OLET (que no tienen extremos, solo centro y derivación), uniones dobles (`UNION`), tapones (`PLUG`) e instrumentos. Si el archivo trae una pieza de otro tipo (por ejemplo `FLANGE-BLIND`), no se pierde en silencio: el importador lo avisa y el previsualizador lo muestra al cargar.
+
 ### 4. Grabar recorridos en video a 60 fps reales (`frame-capture`)
 ```bash
 # Vista previa rápida (8 fps)
@@ -52,3 +56,22 @@ python3 scripts/capture_video.py --compare sem1.mp4 sem2.mp4 --labels "Obra 12/1
 ```
 Presets disponibles: `showcase`, `orbit`, `flows` (flujos P&ID animados) y `avance` (`En obra → Avance → As-Built`). También se pueden compartir enlaces con estado inicial, por ejemplo `?cut=z&cutPos=0.5&xray=1&explode=0.6`.
 
+### 5. Exportar una línea o un spool a PCF (para Plant 3D)
+Botón **PCF** (al lado de HTML) o, con una pieza seleccionada, **Exportar PCF de esta línea** en el inspector.
+Con el panel abierto se toca la cañería en la maqueta (o se elige en la lista): queda resaltada en magenta y el panel
+muestra el control antes de bajar el archivo (piezas, metros de caño por diámetro, SKEY y extremos libres).
+
+- Sale **tal como está en la maqueta**, con los ajustes de obra aplicados (válvula L05 de 160 mm, tes giradas, spools reajustados).
+- **Coordenadas de planta**: todas las líneas en un mismo sistema (mm, Z arriba, origen de la maqueta), para juntar skids y spools.
+  **Originales del PCF**: las del PCF de origen, para reimportar en el mismo modelo del que salió.
+- Un PCF por línea y por spec, solo ASCII, `UNITS-BORE INCH` y `UNITS-CO-ORDS MM`.
+- `PIPING-SPEC` en la cabecera **y en cada pieza**: Plant 3D busca cada pieza en el spec que trae ella misma; sin esa
+  línea los caños entran como placeholder y cada junta bridada suma un `P3dConnector` placeholder.
+- SKEY: los spools conservan el de su PCF original; en las líneas de los skids se deduce con `src/data/pcf-skey.json`.
+  Los deducidos hay que confirmarlos con una **importación piloto de una sola línea** en Plant 3D; si alguno no se reconoce,
+  se corrige la regla y se vuelve a correr `python3 scripts/build.py`.
+
+Prueba de ida y vuelta del exportador (exporta todas las líneas y spools, los vuelve a leer y compara con el origen; si hay `python3`, también controla que `scripts/import_pcf.py` lea los archivos igual que la maqueta):
+```bash
+node scripts/test_pcf_export.js
+```

@@ -1,0 +1,41 @@
+{
+  "nota": "SKEY para las piezas que no lo traen de su PCF original (las líneas de los skids; los spools de obra conservan el suyo). Se prueban en orden y gana la primera regla del mismo tipo cuya expresión 'si' coincide con la descripción (sin acentos, en mayúsculas; vacía = cualquier descripción). Los SKEY ELSW, ELBW, TESW, FLSO, FLSI, FLWN, RCBW, COSW, KASW, SKSW, VBSC, VTFL y VTSC son los que ya usan los PCF de los spools (salen de Plant 3D). FLSI (brida socket, también la Van Stone de CPVC) y CKFL (válvula de retención) se confirmaron con un PCF exportado por Plant 3D del spec AES-CPVC80 (19/12/2026). El resto se dedujo con la misma convención y hay que confirmarlo en la importación piloto. Si Plant 3D no reconoce alguno, se corrige acá y se vuelve a correr python3 scripts/build.py. Sin regla a propósito (salen sin SKEY y el panel lo avisa): mariposa wafer, unión doble, tapón, instrumentos y la derivación stub-in.",
+  "reglas": [
+    { "tipo": "ELBOW", "si": "ROSC|BSPT|NPT|FPT", "skey": "ELSC" },
+    { "tipo": "ELBOW", "si": "\\bSW\\b|SOCKET|CPVC", "skey": "ELSW" },
+    { "tipo": "ELBOW", "si": "", "skey": "ELBW" },
+
+    { "tipo": "TEE", "si": "ROSC|BSPT|NPT|FPT", "skey": "TESC" },
+    { "tipo": "TEE", "si": "\\bSW\\b|SOCKET|CPVC", "skey": "TESW" },
+    { "tipo": "TEE", "si": "", "skey": "TEBW" },
+
+    { "tipo": "REDUCER-CONCENTRIC", "si": "\\bSW\\b|SOCKET|CPVC|CUPLA|BUJE", "skey": "RCSW" },
+    { "tipo": "REDUCER-CONCENTRIC", "si": "ROSC|BSPT|NPT", "skey": "RCSC" },
+    { "tipo": "REDUCER-CONCENTRIC", "si": "", "skey": "RCBW" },
+    { "tipo": "REDUCER-ECCENTRIC", "si": "\\bSW\\b|SOCKET|CPVC", "skey": "RESW" },
+    { "tipo": "REDUCER-ECCENTRIC", "si": "", "skey": "REBW" },
+
+    { "tipo": "FLANGE", "si": "CIEGA|BLIND", "skey": "FLBL" },
+    { "tipo": "FLANGE", "si": "VAN STONE", "skey": "FLSI" },
+    { "tipo": "FLANGE", "si": "LAP JOINT|LOCA", "skey": "FLLJ" },
+    { "tipo": "FLANGE", "si": "\\bSO\\b|SLIP", "skey": "FLSO" },
+    { "tipo": "FLANGE", "si": "\\bWN\\b|CUELLO", "skey": "FLWN" },
+    { "tipo": "FLANGE", "si": "\\bSW\\b|SOCKET", "skey": "FLSI" },
+    { "tipo": "FLANGE", "si": "ROSC|BSPT|NPT", "skey": "FLSC" },
+
+    { "tipo": "VALVE", "si": "RETENCION|CHECK", "skey": "CKFL" },
+    { "tipo": "VALVE", "si": "(ESFER|BALL).*(ROSC|BSPT|NPT|FPT)", "skey": "VBSC" },
+    { "tipo": "VALVE", "si": "ESFER|BALL", "skey": "VBFL" },
+    { "tipo": "VALVE", "si": "(ESCLUSA|GATE).*(ROSC|BSPT|NPT|FPT)", "skey": "VTSC" },
+    { "tipo": "VALVE", "si": "ESCLUSA|GATE", "skey": "VTFL" },
+    { "tipo": "VALVE", "si": "DIAFRAGMA.*(ROSC|BSPT|NPT)", "skey": "VDSC" },
+    { "tipo": "VALVE", "si": "DIAFRAGMA|DIAPHRAGM", "skey": "VDFL" },
+    { "tipo": "VALVE", "si": "GLOBO|GLOBE", "skey": "VGFL" },
+
+    { "tipo": "COUPLING", "si": "ROSC|BSPP|BSPT|NPT", "skey": "COSC" },
+    { "tipo": "COUPLING", "si": "", "skey": "COSW" },
+    { "tipo": "CAP", "si": "ROSC|BSPT|NPT", "skey": "KASC" },
+    { "tipo": "CAP", "si": "", "skey": "KASW" },
+    { "tipo": "OLET", "si": "SOCKOLET", "skey": "SKSW" }
+  ]
+}

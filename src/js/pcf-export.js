@@ -1,0 +1,237 @@
+// pcf-export.js — Exportación de líneas de skid y spools de obra a archivos PCF (formato ISOGEN, solo ASCII)
+// Funciones puras, sin DOM: las usan scene.js (registro de lo dibujado), ui.js (panel «Exportar PCF» y
+// previsualizador de .pcf) y scripts/test_pcf_export.js (prueba de ida y vuelta).
+//
+// Convenciones (las mismas de la skill de Plant 3D del usuario):
+//   - un PCF por línea y por spec; coordenadas en mm y diámetros en pulgadas (UNITS-BORE INCH);
+//   - archivo solo ASCII (½ → 1/2, sin acentos ni °);
+//   - el PIPING-SPEC tiene que coincidir exactamente con el nombre del spec en Plant 3D y va en la cabecera
+//     y también en cada pieza (Plant 3D lee el de la pieza para buscarla en el catálogo del spec).
+(function () {
+  'use strict';
+
+  const TOL = 1.0;        // mm: dos extremos a menos de esta distancia se consideran unidos
+  const PIPE_MIN = 5;     // mm: los caños más cortos se avisan
+
+  /* ---------- Texto solo ASCII ---------- */
+  const CHAR_MAP = {
+    '½': '1/2', '¼': '1/4', '¾': '3/4', '°': ' DEG', 'º': ' DEG', '×': 'x', '·': '-', '–': '-', '—': '-',
+    '«': '"', '»': '"', '“': '"', '”': '"', '‘': "'", '’': "'", '²': '2', '³': '3', 'Ø': 'DIAM ', 'ø': 'DIAM ', 'µ': 'u'
+  };
+  function toAscii(s) {
+    return String(s == null ? '' : s)
+      .replace(/(\d)([½¼¾])/g, '$1-$2')                       // 1½" → 1-1/2"
+      .replace(/[½¼¾°º×·–—«»“”‘’²³Øøµ]/g, ch => CHAR_MAP[ch])
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')       // acentos y ñ
+      .replace(/[^\x20-\x7E]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  /* ---------- Normalización de las dos fuentes de datos ----------
+     Pieza normalizada: { t, d, skey, spec, e: [[x,y,z,bore]...], c: [x,y,z] | null, br: [x,y,z,bore] | null }
+     en las coordenadas originales de su PCF. */
+  // Líneas de los skids (src/data/pcf-skids.json): extremos sin diámetro (b = extremo 1, b2 = extremo 2),
+  // centro en c y derivación en p con su diámetro pb.
+  function fromSkid(cs, spec) {
+    return cs.map(c => ({
+      t: String(c.t || '').toUpperCase(),
+      d: c.d || '',
+      skey: '',
+      spec: spec || '',
+      e: (c.e || []).map((p, i) => [p[0], p[1], p[2], i === 0 ? (c.b || 0) : (c.b2 != null ? c.b2 : (c.b || 0))]),
+      c: c.c ? c.c.slice(0, 3) : null,
+      br: c.p ? [c.p[0], c.p[1], c.p[2], c.pb || 0] : null
+    }));
+  }
+  // Spools de obra (src/data/obra-spools.json): ya vienen con el formato del importador (diámetro en cada extremo).
+  function fromSpool(sp) {
+    return ((sp && sp.comps) || []).map(c => ({
+      t: String(c.t || '').toUpperCase(),
+      d: c.desc || '',
+      skey: c.skey || '',
+      spec: c.spec || (sp && sp.spec) || '',
+      e: (c.e || []).map(p => [p[0], p[1], p[2], p[3] || 0]),
+      c: c.c ? c.c.slice(0, 3) : null,
+      br: c.b ? [c.b[0], c.b[1], c.b[2], c.b[3] || 0] : null
+    }));
+  }
+
+  /* ---------- SKEY ----------
+     Si la pieza ya trae SKEY de su PCF original (los spools) se conserva. Si no (las líneas de los skids), se deduce
+     con las reglas editables de src/data/pcf-skey.json: gana la primera regla del mismo tipo cuya expresión coincide
+     con la descripción. */
+  function compileRules(cfg) {
+    const rules = [], bad = [];
+    ((cfg && cfg.reglas) || []).forEach(r => {
+      const t = String(r.tipo || '').toUpperCase(), skey = String(r.skey || '').toUpperCase();
+      if (!t || !skey) return;
+      try { rules.push({ t, re: r.si ? new RegExp(r.si, 'i') : null, skey }); }
+      catch (e) { bad.push(`${t} «${r.si}»`); }
+    });
+    return { rules, bad };
+  }
+  function skeyFor(comp, rules) {
+    if (comp.skey) return { skey: comp.skey, from: 'pcf' };
+    if (comp.t === 'PIPE') return { skey: '', from: 'caño' };
+    const d = toAscii(comp.d).toUpperCase();
+    const r = rules.find(x => x.t === comp.t && (!x.re || x.re.test(d)));
+    return r ? { skey: r.skey, from: 'regla' } : { skey: '', from: 'falta' };
+  }
+
+  /* ---------- Preparar, verificar y escribir ---------- */
+  // mode 'planta': coordenadas de planta (ew / cw / brw, calculadas por scene.js); 'original': las del PCF de origen.
+  function prepare(line, mode, rules) {
+    const useW = mode === 'planta';
+    return line.comps.map(c => {
+      const sk = skeyFor(c, rules);
+      return {
+        t: c.t, d: toAscii(c.d), spec: toAscii(c.spec || line.spec || ''), skey: sk.skey, skeyFrom: sk.from,
+        e: (useW ? c.ew : c.e) || [], c: (useW ? c.cw : c.c) || null, br: (useW ? c.brw : c.br) || null
+      };
+    });
+  }
+
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const finite = p => Array.isArray(p) && p.length >= 3 && p.slice(0, 3).every(Number.isFinite);
+  const fmtBore = b => String(Math.round((+b || 0) * 1000) / 1000);
+
+  function validate(comps) {
+    const errors = [], warnings = [];
+    const byType = {}, pipeMm = {}, skeyCount = { pcf: 0, regla: 0, falta: 0 }, missingSkey = {};
+    const shortPipes = [], ends = [];
+    if (!comps.length) errors.push('La línea no tiene piezas.');
+    comps.forEach((c, i) => {
+      byType[c.t] = (byType[c.t] || 0) + 1;
+      const pts = c.e.concat(c.c ? [c.c] : [], c.br ? [c.br] : []);
+      if (pts.some(p => !finite(p))) errors.push(`${c.t} «${c.d}»: tiene coordenadas inválidas.`);
+      if (c.t === 'OLET') { if (!c.c || !c.br) errors.push(`OLET «${c.d}»: le falta el punto central o la derivación.`); }
+      else if (!c.e.length) errors.push(`${c.t} «${c.d}»: no tiene extremos.`);
+      if (c.skeyFrom in skeyCount) skeyCount[c.skeyFrom]++;
+      if (c.skeyFrom === 'falta') missingSkey[c.t] = (missingSkey[c.t] || 0) + 1;
+      if (c.t === 'PIPE' && c.e.length >= 2 && finite(c.e[0]) && finite(c.e[1])) {
+        const L = dist(c.e[0], c.e[1]), b = fmtBore(c.e[0][3]);
+        pipeMm[b] = (pipeMm[b] || 0) + L;
+        if (L < PIPE_MIN) shortPipes.push({ d: c.d, L });
+      }
+      c.e.forEach(p => { if (finite(p)) ends.push({ p, i }); });
+      if (c.br && finite(c.br)) ends.push({ p: c.br, i });
+    });
+    // Extremo libre: no coincide con ningún extremo de OTRA pieza. Deben quedar solo los límites de la línea,
+    // las boquillas, los instrumentos, los venteos y los tapones.
+    const loose = ends.filter(a => !ends.some(b => b.i !== a.i && dist(a.p, b.p) < TOL))
+      .map(a => ({ t: comps[a.i].t, d: comps[a.i].d, p: a.p.slice(0, 3) }));
+    if (shortPipes.length) warnings.push(`${shortPipes.length} caño(s) de menos de ${PIPE_MIN} mm.`);
+    const nMiss = Object.values(missingSkey).reduce((s, n) => s + n, 0);
+    if (nMiss) warnings.push(`${nMiss} pieza(s) sin SKEY (${Object.entries(missingSkey).map(([t, n]) => `${n} ${t}`).join(', ')}): Plant 3D puede no reconocerlas. Se completan en src/data/pcf-skey.json.`);
+    const noSpec = comps.filter(c => !c.spec).length;
+    if (noSpec) warnings.push(`${noSpec} pieza(s) sin PIPING-SPEC.`);
+    return { errors, warnings, stats: { byType, pipeMm, skeyCount, missingSkey, loose, shortPipes } };
+  }
+
+  const num = v => { let r = Math.round(v * 10000) / 10000; if (Object.is(r, -0)) r = 0; return r.toFixed(4); };
+  const pt = (p, bore) => `${num(p[0])} ${num(p[1])} ${num(p[2])}` + (bore ? ` ${num(p[3] || 0)}` : '');
+
+  function writePcf(ref, spec, comps) {
+    const L = [
+      'ISOGEN-FILES ISOGEN.FLS',
+      'UNITS-BORE INCH',
+      'UNITS-CO-ORDS MM',
+      'UNITS-WEIGHT KGS',
+      'UNITS-BOLT-DIA MM',
+      'UNITS-BOLT-LENGTH MM',
+      `PIPELINE-REFERENCE ${toAscii(ref)}`
+    ];
+    if (spec) L.push(`    PIPING-SPEC ${spec}`);
+    comps.forEach(c => {
+      L.push(c.t);
+      c.e.forEach(p => L.push(`    END-POINT ${pt(p, true)}`));
+      if (c.c) L.push(`    CENTRE-POINT ${pt(c.c, false)}`);
+      if (c.br) L.push(`    BRANCH1-POINT ${pt(c.br, true)}`);
+      if (c.skey) L.push(`    SKEY ${c.skey}`);
+      if (c.d) L.push(`    ITEM-DESCRIPTION ${c.d}`);
+      // Plant 3D toma el spec de cada pieza, no el de la cabecera: sin esta línea los caños entran como
+      // placeholder y cada junta bridada suma un P3dConnector placeholder (probado en Plant 3D, 19/12/2026).
+      const s = c.spec || spec;
+      if (s) L.push(`    PIPING-SPEC ${s}`);
+    });
+    return L.join('\r\n') + '\r\n';
+  }
+
+  /* ---------- Lectura de PCF (previsualizador de la maqueta y prueba de ida y vuelta) ----------
+     Mismas reglas que scripts/import_pcf.py: devuelve las piezas en el formato de obra-spools.json
+     ({ t, e: [[x,y,z,bore]...], c, b: [x,y,z,bore], desc, skey, spec }) y cuenta lo que no pudo leer
+     (tipos de pieza desconocidos o piezas sin geometría) para avisarlo en vez de perderlo sin decir nada. */
+  const PARSE_TYPES = new Set(['PIPE', 'ELBOW', 'FLANGE', 'TEE', 'VALVE', 'REDUCER-CONCENTRIC', 'REDUCER-ECCENTRIC',
+    'CAP', 'COUPLING', 'OLET', 'INSTRUMENT', 'UNION', 'PLUG']);
+  const PARSE_SKIP = new Set(['GASKET', 'BOLT', 'WELD', 'SUPPORT']);
+  const GEOM_KW = new Set(['END-POINT', 'CENTRE-POINT', 'BRANCH1-POINT']);
+  function parse(text) {
+    let ref = '', spec = '', cur = null, unknown = null;
+    const comps = [], skipped = {};
+    const count = k => { skipped[k] = (skipped[k] || 0) + 1; };
+    const flush = () => {
+      if (cur && !PARSE_SKIP.has(cur.t)) {
+        // Las OLET no tienen extremos: se definen por el punto central (sobre el caño principal) y la derivación
+        if (cur.e.length || (cur.c && cur.b)) comps.push(cur); else count(`${cur.t} (sin geometría)`);
+      }
+      cur = null;
+    };
+    String(text || '').split(/\r?\n/).forEach(raw => {
+      if (!raw.trim()) return;
+      const line = raw.trim(), parts = line.split(/\s+/), kw = parts[0].toUpperCase();
+      const rest = line.slice(parts[0].length).trim();
+      if (!/^\s/.test(raw)) {
+        unknown = null;
+        if (kw === 'PIPELINE-REFERENCE') { flush(); if (!ref) ref = rest; }
+        else if (kw === 'PIPING-SPEC') { if (!spec) spec = rest; }
+        else if (PARSE_TYPES.has(kw) || PARSE_SKIP.has(kw)) { flush(); cur = { t: kw, e: [], c: null, b: null, desc: '', skey: '', spec }; }
+        else { flush(); unknown = kw; }
+        return;
+      }
+      if (kw === 'PIPING-SPEC') { if (cur) cur.spec = rest; else if (!spec) spec = rest; return; }
+      if (!cur) {
+        // Un bloque desconocido con puntos es una pieza que no se reconoce (las cabeceras no tienen puntos)
+        if (unknown && GEOM_KW.has(kw)) { count(unknown); unknown = null; }
+        return;
+      }
+      const nums = parts.slice(1).map(Number);
+      if (kw === 'END-POINT' && nums.length >= 4) cur.e.push(nums.slice(0, 4));
+      else if (kw === 'CENTRE-POINT' && nums.length >= 3) cur.c = nums.slice(0, 3);
+      else if (kw === 'BRANCH1-POINT' && nums.length >= 4) cur.b = nums.slice(0, 4);
+      else if (kw === 'SKEY' && parts[1]) cur.skey = parts[1];
+      else if (kw === 'ITEM-DESCRIPTION' || kw === 'DESCRIPTION') cur.desc = rest;
+    });
+    flush();
+    return { ref, spec, comps, skipped };
+  }
+
+  const safeName = s => toAscii(s).replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+|_+$/g, '');
+
+  // line: { id, spec, comps } · opts: { mode: 'planta' | 'original', skeyCfg, date: 'AAAA-MM-DD' }
+  function exportLine(line, opts) {
+    const o = opts || {};
+    const mode = o.mode === 'original' ? 'original' : 'planta';
+    const { rules, bad } = compileRules(o.skeyCfg);
+    const comps = prepare(line, mode, rules);
+    const report = validate(comps);
+    bad.forEach(b => report.warnings.push(`Regla de SKEY inválida en pcf-skey.json: ${b}.`));
+    const specs = [...new Set(comps.map(c => c.spec))];
+    if (specs.length > 1) report.warnings.push(`La línea tiene ${specs.length} specs (${specs.map(s => s || 'sin spec').join(', ')}): se baja un PCF por spec.`);
+    const date = o.date || new Date().toISOString().slice(0, 10);
+    const files = specs.map(sp => {
+      const part = comps.filter(c => c.spec === sp);
+      return {
+        spec: sp,
+        n: part.length,
+        name: `${safeName(line.id)}_${safeName(sp) || 'SIN-SPEC'}_${mode}_${date}.pcf`,
+        text: writePcf(line.id, sp, part)
+      };
+    });
+    return { mode, files, report, comps };
+  }
+
+  const api = { TOL, PIPE_MIN, toAscii, fromSkid, fromSpool, compileRules, skeyFor, prepare, validate, writePcf, exportLine, parse };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  if (typeof window !== 'undefined') window.MaquetaPCF = api;
+})();

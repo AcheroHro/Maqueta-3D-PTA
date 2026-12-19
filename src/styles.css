@@ -371,3 +371,39 @@ label.chk.sm{font-size:11px;margin:0}
 .mq-ex-h{margin-top:8px;color:var(--mute);border-top:1px dashed var(--line);padding-top:6px}
 .mq-ex{opacity:.78}
 #mqList{margin-bottom:10px}
+
+/* Exportar PCF (fase 1, 19/12) */
+.pcf-dlg{
+  position:fixed;right:12px;top:62px;
+  width:min(390px,calc(100% - 24px));max-height:calc(100% - 76px);overflow-y:auto;
+  display:flex;flex-direction:column;gap:7px;
+  background:var(--panel);backdrop-filter:blur(8px);
+  border:1px solid var(--line);border-left:4px solid #d946ef;border-radius:10px;
+  padding:10px 13px 12px;box-shadow:var(--shadow);z-index:16;font-size:12.5px;
+}
+.pcf-dlg[hidden]{display:none}
+.pcf-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pcf-h b{font-size:14.5px}
+.pcf-dlg select{font:inherit;font-size:12.5px;padding:5px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel-solid);color:var(--ink);width:100%}
+.pcf-hint,.pcf-note{margin:0;color:var(--mute);font-size:11.5px}
+.pcf-opts{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.pcf-opts label{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.pcf-rep{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line-soft);padding-top:7px}
+.pcf-meta span{color:var(--mute);font-size:11.5px}
+.pcf-rep ul{margin:0;padding-left:18px}
+.pcf-err{color:var(--bad);font-weight:600}
+.pcf-warn{color:var(--warn)}
+.pcf-grid{display:grid;grid-template-columns:auto 1fr;gap:3px 10px}
+.pcf-grid > span:nth-child(odd){color:var(--mute)}
+.pcf-grid small{color:var(--mute)}
+.pcf-loose{color:var(--mute);font-size:11.5px}
+.pcf-files code{font-family:var(--mono);font-size:11px;word-break:break-all}
+.pcf-files span{color:var(--mute);font-size:11px}
+.pcf-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pcf-foot button:disabled{opacity:.5;cursor:not-allowed}
+.pcf-status{color:var(--mute);font-size:11.5px;word-break:break-all}
+#info .i-pcf{margin-top:7px}
+body.pcf-open #info{display:none}
+@media(max-width:760px){
+  .pcf-dlg{top:auto;bottom:8px;left:8px;right:8px;width:auto;max-height:48vh;padding:9px 11px}
+}

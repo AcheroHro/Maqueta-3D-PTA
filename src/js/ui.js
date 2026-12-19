@@ -250,8 +250,10 @@
         }
       } catch (e) { /* fallback offline */ }
       const clone = document.documentElement.cloneNode(true);
-      ['view', 'layers', 'legend', 'searchResults', 'flowSimBar', 'avBar', 'avLeg', 'avList', 'mtoTable', 'pnList', 'tpList', 'tqList', 'lzList']
+      ['view', 'layers', 'legend', 'searchResults', 'flowSimBar', 'avBar', 'avLeg', 'avList', 'mtoTable', 'pnList', 'tpList', 'tqList', 'lzList', 'pcfLine', 'pcfRep', 'pcfStatus']
         .forEach(id => { const el = clone.querySelector('#' + id); if (el) el.innerHTML = ''; });
+      const pcfC = clone.querySelector('#pcfDlg'); if (pcfC) pcfC.setAttribute('hidden', '');
+      const bodyC = clone.querySelector('body'); if (bodyC) bodyC.classList.remove('pcf-open');
       saveText('<!DOCTYPE html>\n' + clone.outerHTML);
     });
   }
@@ -330,7 +332,7 @@
       renderFlowSimBar();
       if (selTop && selTop.obj) {
         formatInfo(selTop.inf, selTop.pt, selTop.obj);
-        if (onSelectHook) onSelectHook(selTop.obj, selTop.inf, selTop.pt);
+        runSelectHooks(selTop.obj, selTop.inf, selTop.pt);
       }
     });
     if (simApi.onModeChange) {
@@ -350,7 +352,7 @@
     renderFlowSimBar();
     if (selTop && selTop.obj) {
       formatInfo(selTop.inf, selTop.pt, selTop.obj);
-      if (onSelectHook) onSelectHook(selTop.obj, selTop.inf, selTop.pt);
+      runSelectHooks(selTop.obj, selTop.inf, selTop.pt);
     }
   });
 
@@ -361,6 +363,12 @@
   let selMats = []; // [mesh, origMat]
   let selTop = null;          // { obj, inf, pt } de lo seleccionado (revisión técnica 14/12)
   let onSelectHook = null;    // el panel de Control de Obra agrega el selector de estado al inspector
+  const selectHooks = [];     // otros agregados al inspector (botón «Exportar PCF de esta línea»)
+  let pickHook = null;        // si devuelve true, el toque lo usa otra herramienta (elegir la línea a exportar en PCF)
+  function runSelectHooks(top, inf, pt) {
+    if (onSelectHook) onSelectHook(top, inf, pt);
+    selectHooks.forEach(h => h(top, inf, pt));
+  }
 
   function clearSelection() {
     selMats.forEach(([m, orig]) => {
@@ -462,7 +470,7 @@
     });
     formatInfo(inf, worldPt, topObj);
     selTop = { obj: topObj, inf, pt: worldPt ? worldPt.clone() : null };
-    if (onSelectHook) onSelectHook(topObj, inf, worldPt);
+    runSelectHooks(topObj, inf, worldPt);
   }
 
   /* ---------- Buscador de Tags P&ID / BOM ---------- */
@@ -812,6 +820,7 @@
       if (inf) break;
     }
     if (!top) top = hits[0].object;
+    if (pickHook && pickHook(hits)) return;
     selectObject(top, inf, hitPt);
 
     // Doble toque (en celular o mouse) enfoca suavemente el elemento seleccionado
@@ -2437,30 +2446,6 @@
     const PCF_OD = CTL.SP_OD || { 0.5: 0.0213, 0.75: 0.0267, 1: 0.0334, 1.25: 0.0422, 1.5: 0.0483, 2: 0.0603, 3: 0.0889, 4: 0.1143 };
     const PCF_FL = { 0.5: 0.089, 0.75: 0.099, 1: 0.108, 1.25: 0.117, 1.5: 0.127, 2: 0.152, 3: 0.190, 4: 0.229 };
 
-    function parsePcfClient(text) {
-      const comps = [];
-      let cur = null;
-      const SKIP = /^(GASKET|BOLT|WELD|SUPPORT)$/;
-      const VALID = /^(PIPE|ELBOW|FLANGE|TEE|VALVE|REDUCER-CONCENTRIC|REDUCER-ECCENTRIC|CAP|COUPLING|OLET|INSTRUMENT)$/;
-      const flush = () => { if (cur && !SKIP.test(cur.t) && cur.e.length) comps.push(cur); cur = null; };
-      text.split(/\r?\n/).forEach(raw => {
-        if (!raw.trim()) return;
-        const ind = /^\s/.test(raw);
-        const parts = raw.trim().split(/\s+/);
-        const kw = parts[0].toUpperCase();
-        if (!ind) {
-          flush();
-          if (VALID.test(kw)) cur = { t: kw, e: [], c: null, b: null, desc: '' };
-        } else if (cur) {
-          if (kw === 'END-POINT' && parts.length >= 5) cur.e.push(parts.slice(1, 5).map(Number));
-          else if (kw === 'CENTRE-POINT' && parts.length >= 4) cur.c = parts.slice(1, 4).map(Number);
-          else if (kw === 'BRANCH1-POINT' && parts.length >= 5) cur.b = parts.slice(1, 5).map(Number);
-          else if (kw === 'ITEM-DESCRIPTION' || kw === 'DESCRIPTION') cur.desc = raw.trim().slice(kw.length).trim();
-        }
-      });
-      flush();
-      return comps;
-    }
     function clearPcfPreview() {
       if (pcfPrevGroup) {
         pcfPrevGroup.traverse(m => { if (m.isMesh && m.geometry) m.geometry.dispose(); });
@@ -2482,10 +2467,12 @@
     }
     function loadPcfPreview(name, text) {
       clearPcfPreview();
-      const comps = parsePcfClient(text);
-      if (!comps.length) { alertBox('No se encontraron componentes válidos en el archivo .pcf.'); return; }
-      // Centrar en el primer punto del PCF para ubicarlo fácil con los controles X/Y/Z
-      const p0 = comps[0].e[0];
+      // Mismo lector que la prueba de ida y vuelta (src/js/pcf-export.js) y que scripts/import_pcf.py
+      const parsed = window.MaquetaPCF.parse(text), comps = parsed.comps;
+      const skipped = Object.keys(parsed.skipped).map(k => `${parsed.skipped[k]} ${k}`).join(', ');
+      if (!comps.length) { alertBox(`No se encontraron componentes válidos en el archivo .pcf.${skipped ? ` Piezas no reconocidas: ${skipped}.` : ''}`); return; }
+      // Centrar en el primer punto del PCF para ubicarlo fácil con los controles X/Y/Z (una OLET no tiene extremos: usa su centro)
+      const p0 = comps[0].e[0] || comps[0].c;
       const P = a => new V((a[0] - p0[0]) / 1000, (a[2] - p0[2]) / 1000, -(a[1] - p0[1]) / 1000);
       const grp = new THREE.Group();
       grp.name = 'pcfPreview';
@@ -2499,9 +2486,16 @@
         m.userData.info = { t: `Preview PCF · ${name}`, d: desc || 'Componente PCF en previsualización' };
         grp.add(m);
       };
+      const odOf = dn => PCF_OD[dn] || dn * 0.0254 * 1.15;
       comps.forEach(c => {
+        if (c.t === 'OLET') {
+          // Sin extremos: cuerpo desde el centro (sobre el caño principal) hasta la boca de la derivación
+          const bn = c.b[3] || 0.5;
+          addCyl(P(c.c), P(c.b), odOf(bn) * 0.75, odOf(bn) * 0.75, c.desc || 'Olet PCF');
+          return;
+        }
         const dn = c.e[0][3] || 2;
-        const od = PCF_OD[dn] || dn * 0.0254 * 1.15;
+        const od = odOf(dn);
         const a = P(c.e[0]), b = c.e[1] ? P(c.e[1]) : a;
         if (c.t === 'FLANGE') {
           const d = a.clone().sub(b), L = Math.max(d.length(), 0.02);
@@ -2518,8 +2512,14 @@
           addCyl(P(c.c), P(c.b), od * 0.65, od * 0.65, c.desc || 'Tee PCF');
         } else if (c.t === 'VALVE') {
           addCyl(a, b, od * 0.9, od * 0.9, c.desc || 'Válvula PCF');
+        } else if (c.t === 'UNION') {
+          addCyl(a, b, od * 0.8, od * 0.8, c.desc || 'Unión doble PCF');
+        } else if (c.t === 'COUPLING') {
+          addCyl(a, b, od * 0.66, od * 0.66, c.desc || 'Cupla PCF');
+        } else if (c.t === 'CAP' || c.t === 'PLUG') {
+          addCyl(a, b, od * 0.62, od * 0.62, c.desc || (c.t === 'CAP' ? 'Casquete PCF' : 'Tapón PCF'));
         } else if (c.e.length >= 2) {
-          addCyl(a, b, od / 2, od / 2, c.desc || 'Caño PCF', true);
+          addCyl(a, b, od / 2, od / 2, c.desc || (c.t === 'PIPE' ? 'Caño PCF' : `${c.t} PCF`), c.t === 'PIPE');
         }
       });
       pcfPrevGroup = grp;
@@ -2527,7 +2527,7 @@
       scene.add(pcfPrevGroup);
       applyPcfTransform();
       if (pcfPrevCtrls) pcfPrevCtrls.hidden = false;
-      if (pcfPrevStatus) pcfPrevStatus.textContent = `Cargado: ${name} (${comps.length} piezas en magenta). Ajustá X/Y/Z o rotá para verificar.`;
+      if (pcfPrevStatus) pcfPrevStatus.textContent = `Cargado: ${name} (${comps.length} piezas en magenta). Ajustá X/Y/Z o rotá para verificar.${skipped ? ` Quedaron afuera, sin reconocer: ${skipped}.` : ''}`;
       flyToObjs([pcfPrevGroup]);
     }
     if (pcfDrop) {
@@ -2559,6 +2559,231 @@
     setTab('capas');
     window.__ctlUI = { items: itemList, PUNCH, pins, buildMTO, setColMode, setTab, stateOf, setState, exportEstado, importEstado, mtoRows, mtoCSV, itemOfObj, TP: () => TP, JNT, LZ, comisExport, comisImport, setPrbSub, STORE, tqSet, lzSet, tpMatOf, abStateOf, pngLegend };
     document.querySelectorAll('#ctlSaved, .ctl-saved').forEach(el => { el.textContent = storageStatusText(); el.classList.toggle('bad', !STORE.ok); });
+  })();
+
+  /* ---------- Exportar PCF (fase 1, 19/12): una línea de skid o un spool de obra, tal como está en la maqueta ----------
+     Se elige tocando la cañería con el panel abierto, desde la lista o con «Exportar PCF de esta línea» en el inspector.
+     La línea elegida se resalta en magenta; el archivo sale con los ajustes de obra ya aplicados. */
+  (function pcfExportUI() {
+    const REG = app.pcfReg, PCF = window.MaquetaPCF;
+    const dlg = document.getElementById('pcfDlg'), btn = document.getElementById('btnPcf');
+    if (!dlg || !btn) return;
+    if (!REG || !REG.size || !PCF) { btn.hidden = true; return; }
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const SKEY_CFG = (window.__MAQUETA_DATA__ && window.__MAQUETA_DATA__.PCF_SKEY) || {};
+    const MODE_KEY = 'maqueta-pcf-coordenadas-v1';
+    const MODE_NOTE = {
+      planta: 'Todas las líneas en un mismo sistema: mm, Z hacia arriba, origen de la maqueta. Sirve para juntar skids y spools en un modelo de planta.',
+      original: 'Las coordenadas del PCF de origen (el del skid o el del spool). Sirve para reimportar en el mismo modelo del que salió.'
+    };
+    let mode = 'planta';
+    try { if (localStorage.getItem(MODE_KEY) === 'original') mode = 'original'; } catch (e) { /* sin guardado */ }
+    let cur = null, lastExp = null, xrayPrev = null, objsOf = null, hl = [];
+    const HL = new THREE.MeshStandardMaterial({ color: 0xd946ef, emissive: 0x7e22ce, emissiveIntensity: 0.55, metalness: 0.1, roughness: 0.45 });
+
+    // Línea PCF a la que pertenece un objeto 3D: spools por su grupo, piezas de skid por la línea de su información
+    function lineOf(o) {
+      while (o) {
+        const ud = o.userData || {};
+        if (ud.pcfLine && REG.has(ud.pcfLine)) return ud.pcfLine;
+        if (ud.info && ud.info.ln && REG.has(ud.info.ln)) return ud.info.ln;
+        o = o.parent;
+      }
+      return null;
+    }
+    function objsOfLine(id) {
+      if (!objsOf) {
+        objsOf = new Map();
+        const add = (k, o) => { if (!objsOf.has(k)) objsOf.set(k, []); objsOf.get(k).push(o); };
+        scene.traverse(o => {
+          const ud = o.userData || {};
+          if (ud.pcfLine && REG.has(ud.pcfLine)) add(ud.pcfLine, o);
+          else if (ud.info && ud.info.ln && REG.has(ud.info.ln) && !(o.parent && lineOf(o.parent) === ud.info.ln)) add(ud.info.ln, o);
+        });
+      }
+      return objsOf.get(id) || [];
+    }
+
+    function unhighlight() {
+      clearSelection();
+      hl.forEach(([m, mat]) => { m.material = mat; });
+      hl = [];
+    }
+    function highlight(id) {
+      unhighlight();
+      const objs = objsOfLine(id), seen = new Set();
+      objs.forEach(o => o.traverse(m => {
+        if (!m.isMesh || m.isInstancedMesh || !m.material || seen.has(m)) return;
+        seen.add(m); hl.push([m, m.material]); m.material = HL;
+      }));
+      // Si las cañerías, válvulas u obra están ocultas, se prenden para ver lo que se exporta
+      let changed = false;
+      objs.forEach(o => {
+        let p = o; while (p && !(p.userData && p.userData.layer)) p = p.parent;
+        const l = p && p.userData.layer;
+        if ((l === 'pip' || l === 'val' || l === 'obra') && vis[l] === false) {
+          vis[l] = true; changed = true;
+          const cb = document.querySelector(`#layers input[data-l="${l}"]`); if (cb) cb.checked = true;
+        }
+      });
+      if (changed) applyVis();
+      return objs;
+    }
+    function frame(objs) {
+      const box = new THREE.Box3();
+      objs.forEach(o => box.expandByObject(o));
+      if (box.isEmpty()) return;
+      const c = box.getCenter(new V()), sz = box.getSize(new V());
+      // La línea se encuadra en el área libre de la vista: entre el encabezado, el panel de capas y este panel
+      // (abajo en el celular, a la derecha en la PC). Se aleja la cámara lo que haga falta para que entre completa.
+      const vw = window.innerWidth, vh = window.innerHeight, rect = dlg.getBoundingClientRect();
+      const hdr = document.querySelector('header'), sideR = sideEl && sideEl.open ? sideEl.getBoundingClientRect() : null;
+      const sheet = rect.height > 0 && rect.top > vh * 0.3;
+      const A = {
+        top: hdr ? hdr.getBoundingClientRect().bottom : 0,
+        bottom: sheet ? rect.top : vh,
+        left: sideR && sideR.width && !sheet ? sideR.right : 0,
+        right: !sheet && rect.height > 0 && rect.left > vw * 0.5 ? rect.left : vw
+      };
+      const fit = Math.min(1.8, Math.max(1, vw / Math.max(1, A.right - A.left), vh / Math.max(1, A.bottom - A.top)));
+      const dist = Math.max(1.6, sz.length() * 1.35) * fit;
+      const side = c.x > 3.5 ? 1 : -1;
+      const p = c.clone().add(new V(side * dist * 0.72, dist * 0.45, -dist * 0.55));
+      const cam = getActiveCam();
+      const d = p.distanceTo(c), visH = 2 * d * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2), visW = visH * cam.aspect;
+      const fwd = c.clone().sub(p).normalize(), right = new V().crossVectors(fwd, new V(0, 1, 0)).normalize();
+      const up = new V().crossVectors(right, fwd);
+      const dx = (A.left + A.right) / 2 - vw / 2, dy = (A.top + A.bottom) / 2 - vh / 2;   // px desde el centro de la pantalla
+      const shift = right.multiplyScalar(-dx / vw * visW).addScaledVector(up, dy / vh * visH);
+      p.add(shift); c.add(shift);
+      flyTo([p.x, Math.max(0.3, p.y), p.z], [c.x, c.y, c.z], 650);
+    }
+    function setXray(on) {
+      if (!xrayApi) return;
+      if (xrayChk) xrayChk.checked = !!on;
+      xrayApi.set(!!on);
+    }
+
+    function fillList() {
+      const groups = new Map();
+      REG.forEach(r => { if (!groups.has(r.group)) groups.set(r.group, []); groups.get(r.group).push(r); });
+      $('pcfLine').innerHTML = '<option value="">Elegí una línea o tocala en la maqueta…</option>' +
+        [...groups].map(([g, rs]) => `<optgroup label="${esc(g)}">` +
+          rs.map(r => `<option value="${esc(r.id)}">${esc(r.id)}${r.title ? ' · ' + esc(r.title) : ''} (${r.comps.length} piezas)</option>`).join('') +
+          '</optgroup>').join('');
+    }
+
+    function render() {
+      const r = cur && REG.get(cur);
+      $('pcfModeNote').textContent = MODE_NOTE[mode];
+      $('pcfStatus').textContent = '';
+      if (!r) {
+        lastExp = null;
+        $('pcfRep').innerHTML = '<p class="pcf-hint">Con este panel abierto, tocá una cañería de un skid o un spool de obra: queda resaltada en magenta y acá aparece el control antes de bajarla.</p>';
+        $('pcfGo').disabled = true;
+        $('pcfGo').textContent = 'Descargar PCF';
+        return;
+      }
+      lastExp = PCF.exportLine(r, { mode, skeyCfg: SKEY_CFG });
+      const R = lastExp.report, S = R.stats, sk = S.skeyCount;
+      const types = Object.entries(S.byType).map(([t, n]) => `${n} ${t}`).join(' · ');
+      const pipes = Object.entries(S.pipeMm).sort((a, b) => +b[0] - +a[0]).map(([b, mm]) => `${b}": ${(mm / 1000).toFixed(2)} m`).join(' · ') || '—';
+      const looseList = S.loose.slice(0, 8).map(x => `<li>${esc(x.t)} · ${esc(x.d || 'sin descripción')}</li>`).join('') +
+        (S.loose.length > 8 ? `<li>… y ${S.loose.length - 8} más</li>` : '');
+      $('pcfRep').innerHTML =
+        `<div class="pcf-meta"><b>${esc(r.id)}</b>${r.title ? ' · ' + esc(r.title) : ''}${r.area ? `<br><span>${esc(r.area)}</span>` : ''}</div>` +
+        (R.errors.length ? `<ul class="pcf-err">${R.errors.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '') +
+        (R.warnings.length ? `<ul class="pcf-warn">${R.warnings.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '') +
+        `<div class="pcf-grid">` +
+          `<span>Piezas</span><span>${esc(types)}</span>` +
+          `<span>Caño</span><span>${esc(pipes)}</span>` +
+          `<span>SKEY</span><span>${sk.pcf} del PCF original · ${sk.regla} deducidos (confirmar en la importación piloto) · ${sk.falta} sin SKEY</span>` +
+          `<span>Extremos libres</span><span>${S.loose.length}<small> (deben ser solo los límites de la línea, boquillas, instrumentos, venteos y tapones)</small></span>` +
+        `</div>` +
+        (looseList ? `<ul class="pcf-loose">${looseList}</ul>` : '') +
+        `<div class="pcf-files">${lastExp.files.map(f => `<code>${esc(f.name)}</code> <span>(${f.n} piezas)</span>`).join('<br>')}</div>`;
+      $('pcfGo').disabled = R.errors.length > 0;
+      $('pcfGo').textContent = lastExp.files.length > 1 ? `Descargar ${lastExp.files.length} PCF` : 'Descargar PCF';
+    }
+
+    function setLine(id, fly) {
+      cur = id && REG.has(id) ? id : null;
+      $('pcfLine').value = cur || '';
+      if (cur) { const objs = highlight(cur); if (fly) frame(objs); } else unhighlight();
+      render();
+      requestRender(3);
+    }
+    function open(id) {
+      if (dlg.hidden) {
+        dlg.hidden = false;
+        document.body.classList.add('pcf-open');
+        btn.classList.add('on');
+        pickHook = onPick;
+        if (window.matchMedia('(max-width:760px)').matches) setSideOpen(false);
+        xrayPrev = xrayChk ? xrayChk.checked : null;
+        if ($('pcfXray').checked) setXray(true);
+      }
+      setLine(id || cur, true);
+    }
+    function close() {
+      if (dlg.hidden) return;
+      dlg.hidden = true;
+      document.body.classList.remove('pcf-open');
+      btn.classList.remove('on');
+      pickHook = null;
+      unhighlight();
+      if (xrayPrev !== null) setXray(xrayPrev);
+      requestRender(3);
+    }
+    function onPick(hits) {
+      for (const h of hits) {
+        const id = lineOf(h.object);
+        if (id) { setLine(id, false); return true; }
+      }
+      $('pcfStatus').textContent = 'Eso no es una línea exportable: tocá una cañería de un skid o un spool de obra.';
+      return true;   // con el panel abierto el toque no selecciona otras cosas
+    }
+    function downloadFile(name, text) {
+      const blob = new Blob([text], { type: 'application/octet-stream' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    }
+
+    fillList();
+    document.querySelectorAll('input[name="pcfMode"]').forEach(inp => {
+      inp.checked = inp.value === mode;
+      inp.addEventListener('change', () => {
+        if (!inp.checked) return;
+        mode = inp.value === 'original' ? 'original' : 'planta';
+        try { localStorage.setItem(MODE_KEY, mode); } catch (e) { /* sin guardado */ }
+        render();
+      });
+    });
+    btn.addEventListener('click', () => { if (dlg.hidden) open(); else close(); });
+    $('pcfClose').addEventListener('click', close);
+    $('pcfLine').addEventListener('change', e => setLine(e.target.value, true));
+    $('pcfXray').addEventListener('change', e => setXray(e.target.checked));
+    $('pcfGo').addEventListener('click', () => {
+      if (!lastExp || lastExp.report.errors.length) return;
+      lastExp.files.forEach((f, i) => setTimeout(() => downloadFile(f.name, f.text), i * 450));
+      $('pcfStatus').textContent = `Bajado: ${lastExp.files.map(f => f.name).join(', ')}`;
+    });
+    window.addEventListener('keydown', e => { if (e.key === 'Escape' && !dlg.hidden) close(); });
+    // Inspector: atajo para exportar la línea de la pieza tocada
+    selectHooks.push(top => {
+      const old = infoBox.querySelector('.i-pcf'); if (old) old.remove();
+      const id = top && lineOf(top);
+      if (!id) return;
+      const box = document.createElement('div');
+      box.className = 'i-pcf';
+      box.innerHTML = `<button type="button" class="sm">Exportar PCF de esta línea (${esc(id)})</button>`;
+      box.querySelector('button').addEventListener('click', () => open(id));
+      infoBox.appendChild(box);
+    });
+    window.__pcfUI = { open, close, setLine, current: () => cur, lastExport: () => lastExp, lineOf };
   })();
 
   /* ---------- API programática para captura 60 fps (frame-capture) y enlaces con estado (?cut=&xray=&explode=) ---------- */
