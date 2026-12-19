@@ -1,4 +1,4 @@
-// ui.js — Interacción CAD, buscador P&ID, medidor 3D, cortes, flujos, HTML offline, PNG y tema
+// ui.js — Interacción CAD, buscador P&ID, medidor 3D, cortes, flujos, HTML offline y tema
 (function () {
   const container = document.getElementById('view');
   const app = window.initMaquetaScene(container);
@@ -832,134 +832,6 @@
     } else {
       lastTap = { t: nowT, x: e.clientX, y: e.clientY, obj: top };
     }
-  });
-
-  /* ---------- Exportación PNG HD ---------- */
-  // Revisión técnica 14/12: el PNG lleva lo que se ve en pantalla de los rótulos (cotas, pines, medidor, etiquetas)
-  // y un cajetín con planta, fecha, vista, % de avance y versión del modelo.
-  function rrect(ctx, x, y, w, h, r) {
-    r = Math.max(0, Math.min(r, w / 2, h / 2));
-    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
-  }
-  function drawCssLabels(ctx, k, layerRect) {
-    const els = labelRenderer.domElement.querySelectorAll(':scope > *');
-    els.forEach(el => {
-      if (el.style.display === 'none') return;
-      const r = el.getBoundingClientRect();
-      if (r.width < 1 || r.height < 1) return;
-      const cs = getComputedStyle(el);
-      if (cs.visibility === 'hidden' || cs.display === 'none') return;
-      const x = (r.left - layerRect.left) * k, y = (r.top - layerRect.top) * k, w = r.width * k, h = r.height * k;
-      if (x > ctx.canvas.width || y > ctx.canvas.height || x + w < 0 || y + h < 0) return;
-      const rad = (parseFloat(cs.borderTopLeftRadius) || 0) * k;
-      ctx.save();
-      ctx.globalAlpha = parseFloat(cs.opacity || '1');
-      rrect(ctx, x, y, w, h, rad);
-      if (cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent') { ctx.fillStyle = cs.backgroundColor; ctx.fill(); }
-      const bw = parseFloat(cs.borderTopWidth) || 0;
-      if (bw > 0 && cs.borderTopStyle !== 'none') {
-        ctx.lineWidth = bw * k; ctx.strokeStyle = cs.borderTopColor;
-        if (cs.borderTopStyle === 'dashed') ctx.setLineDash([3 * k, 2 * k]);
-        ctx.stroke(); ctx.setLineDash([]);
-      }
-      const fs = (parseFloat(cs.fontSize) || 11) * k;
-      ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${fs}px ${cs.fontFamily}`;
-      ctx.fillStyle = cs.color; ctx.textBaseline = 'middle';
-      const lines = (el.innerText || el.textContent || '').split('\n').map(s => s.trim()).filter(Boolean);
-      const lh = (parseFloat(cs.lineHeight) || fs / k * 1.2) * k;
-      const pl = (parseFloat(cs.paddingLeft) || 0) * k;
-      const center = cs.textAlign === 'center' || el.classList.contains('pin');
-      lines.forEach((t, i) => {
-        const yy = y + h / 2 + (i - (lines.length - 1) / 2) * lh;
-        if (center) { ctx.textAlign = 'center'; ctx.fillText(t, x + w / 2, yy); }
-        else { ctx.textAlign = 'left'; ctx.fillText(t, x + pl + bw * k, yy); }
-      });
-      ctx.restore();
-    });
-  }
-  function drawTitleBlock(ctx, k) {
-    const meta = window.__MODEL_META || {};
-    const vista = 'Vista libre';
-    const pctEl = document.getElementById('avPct');
-    const leg = window.__ctlUI && window.__ctlUI.pngLegend ? window.__ctlUI.pngLegend() : null;
-    const rows = [
-      ['AES San Nicolás · Planta de Agua', 700, 13],
-      [meta.proyecto || 'Skids de dilución ácido y soda', 600, 11.5],
-      [`Fecha: ${new Date().toLocaleDateString('es-AR')}   ·   Vista: ${vista}${leg ? '   ·   Modo: ' + leg.title : ''}`, 400, 11],
-      [`Avance de obra: ${pctEl ? pctEl.textContent : '-'}  (${meta.estadoObra || ''})`, 400, 11],
-      [`Maqueta versión ${meta.version || ''} · ${meta.responsable || ''}`, 400, 10]
-    ];
-    const pad = 10 * k, lh = 17 * k;
-    ctx.save();
-    let w = 0;
-    rows.forEach(([t, fw, fs]) => { ctx.font = `${fw} ${fs * k}px system-ui, Segoe UI, Arial, sans-serif`; w = Math.max(w, ctx.measureText(t).width); });
-    w += 2 * pad; const h = rows.length * lh + 2 * pad - 4 * k;
-    const x = ctx.canvas.width - w - 12 * k, y = ctx.canvas.height - h - 12 * k;
-    ctx.fillStyle = 'rgba(255,255,255,0.94)'; ctx.strokeStyle = '#14171a'; ctx.lineWidth = 1.5 * k;
-    ctx.fillRect(x, y, w, h); ctx.strokeRect(x, y, w, h);
-    ctx.beginPath(); ctx.moveTo(x, y + pad + lh * 2 - 3 * k); ctx.lineTo(x + w, y + pad + lh * 2 - 3 * k); ctx.lineWidth = 1 * k; ctx.stroke();
-    ctx.fillStyle = '#14171a'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-    rows.forEach(([t, fw, fs], i) => { ctx.font = `${fw} ${fs * k}px system-ui, Segoe UI, Arial, sans-serif`; ctx.fillText(t, x + pad, y + pad + lh * (i + 0.5) - 2 * k); });
-
-    if (leg && leg.items && leg.items.length) {
-      const lPad = 8 * k, lLh = 15 * k, sw = 10 * k;
-      let lw = 0;
-      ctx.font = `600 ${11 * k}px system-ui, Segoe UI, Arial, sans-serif`;
-      lw = Math.max(lw, ctx.measureText(leg.title).width);
-      ctx.font = `400 ${10.5 * k}px system-ui, Segoe UI, Arial, sans-serif`;
-      leg.items.forEach(it => { lw = Math.max(lw, sw + 6 * k + ctx.measureText(it.label).width); });
-      lw += 2 * lPad;
-      const lhTot = (leg.items.length + 1) * lLh + 2 * lPad - 2 * k;
-      const lx = ctx.canvas.width - lw - 12 * k, ly = y - lhTot - 8 * k;
-      if (ly > 8 * k) {
-        ctx.fillStyle = 'rgba(255,255,255,0.94)'; ctx.strokeStyle = '#14171a'; ctx.lineWidth = 1.2 * k;
-        ctx.fillRect(lx, ly, lw, lhTot); ctx.strokeRect(lx, ly, lw, lhTot);
-        ctx.fillStyle = '#14171a'; ctx.font = `600 ${11 * k}px system-ui, Segoe UI, Arial, sans-serif`;
-        ctx.fillText(leg.title, lx + lPad, ly + lPad + lLh * 0.5 - 1 * k);
-        ctx.font = `400 ${10.5 * k}px system-ui, Segoe UI, Arial, sans-serif`;
-        leg.items.forEach((it, i) => {
-          const yy = ly + lPad + lLh * (i + 1.5) - 1 * k;
-          ctx.fillStyle = it.color;
-          ctx.fillRect(lx + lPad, yy - sw / 2, sw, sw);
-          ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 0.8 * k;
-          ctx.strokeRect(lx + lPad, yy - sw / 2, sw, sw);
-          ctx.fillStyle = '#14171a';
-          ctx.fillText(it.label, lx + lPad + sw + 6 * k, yy);
-        });
-      }
-    }
-    ctx.restore();
-    return vista;
-  }
-  document.getElementById('btnPng').addEventListener('click', () => {
-    const prevDpr = renderer.getPixelRatio();
-    renderer.setPixelRatio(Math.min(2.5, (window.devicePixelRatio || 1) * 1.5));
-    const cam = getActiveCam();
-    renderer.render(scene, cam);
-    labelRenderer.render(scene, cam);
-    const src = renderer.domElement;
-    let url, vista = '';
-    const cv = document.createElement('canvas');
-    cv.width = src.width; cv.height = src.height;
-    const ctx = cv.getContext && cv.getContext('2d');
-    if (ctx) {
-      ctx.drawImage(src, 0, 0);
-      const lr = labelRenderer.domElement.getBoundingClientRect();
-      const k = lr.width ? cv.width / lr.width : 1;
-      try { drawCssLabels(ctx, k, lr); } catch (e) { console.warn('Rótulos en PNG:', e); }
-      vista = drawTitleBlock(ctx, k);
-      url = cv.toDataURL('image/png');
-    } else {
-      url = src.toDataURL('image/png');
-    }
-    renderer.setPixelRatio(prevDpr);
-    if (window.__requestRender) window.__requestRender(3);
-    const a = document.createElement('a');
-    a.href = url;
-    const slug = String(vista || 'vista').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
-    a.download = `maqueta-skids-AES-${new Date().toISOString().slice(0, 10)}-${slug}.png`;
-    a.click();
   });
 
   /* ---------- Atajos de teclado ---------- */
@@ -2377,7 +2249,7 @@
     renderStoreBox(); saveChip();
     if (!STORE.ok) setTimeout(() => alertBox('Este navegador no deja guardar: al terminar, bajá el estado de obra en JSON.'), 400);
 
-    /* =================== 5. MODO AS-BUILT, LEYENDA PNG Y PREVISUALIZADOR PCF =================== */
+    /* =================== 5. MODO AS-BUILT Y PREVISUALIZADOR PCF =================== */
     const AB_ST = {
       ok:  { n: 'Confirmado / PCF', c: 0x1f9d55, op: 1 },
       est: { n: 'Estimado / a confirmar', c: 0xf0a020, op: 1 },
@@ -2410,42 +2282,6 @@
       return (abCache[id] = isEst ? 'est' : 'ok');
     }
     function abMatOf(id) { return abMat[abStateOf(id)]; }
-
-    function pngLegend() {
-      if (colMode === 'av') {
-        const cnt = { mon: 0, pre: 0, pen: 0, ter: 0, sr: 0 };
-        itemList.forEach(it => cnt[stateOf(it.id)]++);
-        return {
-          title: 'Avance de obra',
-          items: ST_KEYS.filter(k => cnt[k]).map(k => ({ color: hex(ST[k].c), label: `${ST[k].n}: ${cnt[k]}` }))
-        };
-      }
-      if (colMode === 'tp') {
-        return {
-          title: 'Circuitos de prueba',
-          items: TP.packs.map(p => {
-            const n = TP_ITEMS.filter(it => TP.asig[it.id] === p.id).length;
-            return { color: hex(tpColor(p.id)), label: `${p.id} · ${p.nombre.slice(0, 32)} (${n})` };
-          })
-        };
-      }
-      if (colMode === 'ab') {
-        const cnt = { ok: 0, est: 0, pen: 0 };
-        itemList.forEach(it => cnt[abStateOf(it.id)]++);
-        return {
-          title: 'Verificación As-Built',
-          items: Object.keys(AB_ST).filter(k => cnt[k]).map(k => ({ color: hex(AB_ST[k].c), label: `${AB_ST[k].n}: ${cnt[k]}` }))
-        };
-      }
-      if (tqG && tqG.visible) {
-        const cnt = {}; TQ_KEYS.forEach(k => { cnt[k] = 0; }); JNT.forEach(J => cnt[tqOf(J)]++);
-        return {
-          title: 'Torqueo de bridas',
-          items: TQ_KEYS.filter(k => cnt[k]).map(k => ({ color: hex(TQST[k][1]), label: `${TQST[k][0]}: ${cnt[k]}` }))
-        };
-      }
-      return null;
-    }
 
     /* ---- Previsualizador drag & drop de archivos .pcf en 3D ---- */
     const pcfDrop = $('pcfDrop'), pcfPrevStatus = $('pcfPrevStatus'), pcfPrevCtrls = $('pcfPrevCtrls');
@@ -2567,7 +2403,7 @@
     renderPunch();
     setTab('capas');
     const avStates = ST_KEYS.map(k => ({ k, n: ST[k].n, c: '#' + ST[k].c.toString(16).padStart(6, '0') }));
-    window.__ctlUI = { items: itemList, PUNCH, pins, buildMTO, setColMode, setTab, stateOf, setState, avStates, exportEstado, importEstado, mtoRows, mtoCSV, itemOfObj, TP: () => TP, JNT, LZ, comisExport, comisImport, setPrbSub, STORE, tqSet, lzSet, tpMatOf, abStateOf, pngLegend };
+    window.__ctlUI = { items: itemList, PUNCH, pins, buildMTO, setColMode, setTab, stateOf, setState, avStates, exportEstado, importEstado, mtoRows, mtoCSV, itemOfObj, TP: () => TP, JNT, LZ, comisExport, comisImport, setPrbSub, STORE, tqSet, lzSet, tpMatOf, abStateOf };
     document.querySelectorAll('#ctlSaved, .ctl-saved').forEach(el => { el.textContent = storageStatusText(); el.classList.toggle('bad', !STORE.ok); });
   })();
 

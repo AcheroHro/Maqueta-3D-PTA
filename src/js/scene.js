@@ -9,7 +9,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
   const UP = new V(0, 1, 0);
   const mm = (x, y, z = 0) => new V(x / 1000, y / 1000, z / 1000);
 
-  /* ---------- DATOS DEL MODELO: alimentan el título, el subtítulo y las exportaciones PNG / CSV / JSON ---------- */
+  /* ---------- DATOS DEL MODELO: alimentan el título, el subtítulo y las exportaciones CSV / JSON ---------- */
   const MODEL_META = Object.assign({}, (window.__MAQUETA_DATA__ && window.__MAQUETA_DATA__.MODEL_META) || {});
   window.__MODEL_META = MODEL_META;
   document.title = `Maqueta 3D · ${MODEL_META.proyecto} · versión ${MODEL_META.version} (Offline)`;
@@ -23,10 +23,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
   const OBRA_CFG = Object.assign({}, (window.__MAQUETA_DATA__ && window.__MAQUETA_DATA__.OBRA_CFG) || {});
 
   /* ---------- Renderer & Scene ---------- */
-  const renderer = new THREE.WebGLRenderer({
-    antialias: true,
-    preserveDrawingBuffer: true
-  });
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
