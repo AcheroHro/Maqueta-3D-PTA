@@ -50,14 +50,15 @@ window.initMaquetaScene = function initMaquetaScene(container) {
   controls.maxDistance = 38;
 
   /* ---------- Iluminación ---------- */
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x848c94, 1.15);
+  const hemi = new THREE.HemisphereLight(0xf4f8ff, 0x7a838e, 1.15);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(0xffffff, 1.55);
+  const sun = new THREE.DirectionalLight(0xfff8ee, 1.55);
   sun.position.set(-7, 14, -5);
   sun.castShadow = true;
   sun.shadow.bias = -0.0003;
   sun.shadow.normalBias = 0.004; // corregido (antes 0.02 provocaba peter-panning)
+  sun.shadow.radius = 2.5;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 42 });
   sun.target.position.set(3.57, 0.4, 4.02);
@@ -67,6 +68,11 @@ window.initMaquetaScene = function initMaquetaScene(container) {
   fill.position.set(10, 6, 11);
   scene.add(fill);
 
+  // Luz de contra (rim light) fría y sutil para recortar válvulas epoxi negras y bastidores de skid
+  const rim = new THREE.DirectionalLight(0xd6e6ff, 0.42);
+  rim.position.set(8, 9, -8);
+  scene.add(rim);
+
   /* ---------- Materiales y servicios ---------- */
   const mats = {};
   const M = (c, o = {}) => {
@@ -74,6 +80,15 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     if (!mats[k]) {
       mats[k] = new THREE.MeshStandardMaterial(
         Object.assign({ color: c, roughness: 0.58, metalness: 0.12 }, o)
+      );
+    }
+    return mats[k];
+  };
+  const MP = (c, o = {}) => {
+    const k = 'P:' + c + JSON.stringify(o);
+    if (!mats[k]) {
+      mats[k] = new THREE.MeshPhysicalMaterial(
+        Object.assign({ color: c, roughness: 0.34, metalness: 0.0 }, o)
       );
     }
     return mats[k];
@@ -89,9 +104,9 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     vac:  { c: 0x8f877f, n: 'Colector vaciado / drenajes' }
   };
 
-  const STEEL = M(0x6c757e, { metalness: 0.52, roughness: 0.42 });
-  const STEEL_DS = M(0x6c757e, { metalness: 0.52, roughness: 0.42, side: THREE.DoubleSide });
-  const INOX  = M(0xc8cfd6, { metalness: 0.78, roughness: 0.28 });
+  const STEEL = M(0x6c757e, { metalness: 0.72, roughness: 0.36, envMapIntensity: 1.1 });
+  const STEEL_DS = M(0x6c757e, { metalness: 0.72, roughness: 0.36, envMapIntensity: 1.1, side: THREE.DoubleSide });
+  const INOX  = M(0xcfd6dd, { metalness: 0.92, roughness: 0.24, envMapIntensity: 1.25 });
   const FRAME = M(0x88929b, { metalness: 0.42, roughness: 0.48 });
   const BODY  = M(0x3a4048, { roughness: 0.48, metalness: 0.22 });
   const WHEEL = M(0x285bb0, { roughness: 0.4 });
@@ -99,23 +114,23 @@ window.initMaquetaScene = function initMaquetaScene(container) {
   const POS   = M(0x348a46, { roughness: 0.45 });
   const INSTR = M(0xd8bf28, { roughness: 0.4 });
   const WHITE = M(0xf3f4f2, { roughness: 0.38 });
-  const CONC  = M(0xc9c6bf, { roughness: 0.94, side: THREE.DoubleSide });
-  const WALL  = M(0xa8a49c, { roughness: 0.95, side: THREE.DoubleSide });
-  const OLD   = M(0x959189, { roughness: 0.98, side: THREE.DoubleSide });
-  const CANAL = M(0x8bb5d4, { roughness: 0.78, side: THREE.DoubleSide });
-  const ENV_M = M(0xb8a394, { roughness: 0.92, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
-  const ENV_H = M(0x99a0a8, { roughness: 0.9, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
-  const GRATE = M(0x2b2e31, { metalness: 0.6, roughness: 0.45 });
-  const INS   = M(0xd8dde2, { metalness: 0.55, roughness: 0.32, transparent: true, opacity: 0.58 });
-  const TRACE = M(0xd93829, { roughness: 0.45 });
-  const VIO   = M(0x5b3f8f, { roughness: 0.45 });
-  const ORA   = M(0xe85d1a, { roughness: 0.45 });
-  const YEL   = M(0xe8b21a, { roughness: 0.45 });
-  const RED   = M(0xb3262e, { roughness: 0.45 });
-  const PTFE  = M(0xf5f2ea, { roughness: 0.32, side: THREE.DoubleSide });
-  const GASK  = M(0x2e3136, { roughness: 0.75, side: THREE.DoubleSide });
+  const CONC  = M(0xc9c6bf, { roughness: 0.94, metalness: 0.0, side: THREE.DoubleSide });
+  const WALL  = M(0xa8a49c, { roughness: 0.95, metalness: 0.0, side: THREE.DoubleSide });
+  const OLD   = M(0x959189, { roughness: 0.98, metalness: 0.0, side: THREE.DoubleSide });
+  const CANAL = M(0x8bb5d4, { roughness: 0.78, metalness: 0.0, side: THREE.DoubleSide });
+  const ENV_M = M(0xb8a394, { roughness: 0.92, metalness: 0.0, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
+  const ENV_H = M(0x99a0a8, { roughness: 0.9, metalness: 0.0, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
+  const GRATE = M(0x2b2e31, { metalness: 0.72, roughness: 0.42, envMapIntensity: 1.05 });
+  const INS   = M(0xd8dde2, { metalness: 0.65, roughness: 0.28, envMapIntensity: 1.1, transparent: true, opacity: 0.58 });
+  const TRACE = M(0xd93829, { roughness: 0.42, metalness: 0.0 });
+  const VIO   = M(0x5b3f8f, { roughness: 0.42, metalness: 0.0 });
+  const ORA   = M(0xe85d1a, { roughness: 0.42, metalness: 0.0 });
+  const YEL   = M(0xe8b21a, { roughness: 0.42, metalness: 0.0 });
+  const RED   = M(0xb3262e, { roughness: 0.42, metalness: 0.0 });
+  const PTFE  = MP(0xf6f4ee, { metalness: 0.0, roughness: 0.24, clearcoat: 0.45, clearcoatRoughness: 0.22, reflectivity: 0.6, side: THREE.DoubleSide });
+  const GASK  = M(0x282b30, { roughness: 0.88, metalness: 0.0, side: THREE.DoubleSide });
   const TIE_M = M(0xff4f00, { roughness: 0.35, metalness: 0.15 });
-  const DARK_IN = M(0x1b1e22, { roughness: 0.9, side: THREE.DoubleSide });
+  const DARK_IN = M(0x1b1e22, { roughness: 0.9, metalness: 0.0, side: THREE.DoubleSide });
 
   const OD  = { 15: 0.0213, 20: 0.0267, 25: 0.0334, 32: 0.0422, 40: 0.0483, 50: 0.0603, 80: 0.0889, 100: 0.1143 };
   const FL  = { 15: 0.089,  20: 0.099,  25: 0.108,  32: 0.117,  40: 0.127,  50: 0.152,  80: 0.190,  100: 0.229 };
@@ -175,18 +190,38 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     return mesh;
   }
 
-  function box(w, h, d, mat) { return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); }
+  /* Caché de geometrías compartidas (reduce buffers GPU duplicados en móviles) */
+  const GEO_CACHE = new Map();
+  const gKey = (tag, ...nums) => tag + ':' + nums.map(n => Math.round((n || 0) * 10000)).join(',');
+  function cachedGeo(key, factory) {
+    let g = GEO_CACHE.get(key);
+    if (!g) { g = factory(); GEO_CACHE.set(key, g); }
+    return g;
+  }
+
+  function box(w, h, d, mat) {
+    return new THREE.Mesh(cachedGeo(gKey('B', w, h, d), () => new THREE.BoxGeometry(w, h, d)), mat);
+  }
   function cylX(r, l, mat, r2) {
-    const g = new THREE.CylinderGeometry(r2 ?? r, r, l, 22);
-    g.rotateZ(-Math.PI / 2);
+    const rt = r2 ?? r;
+    const g = cachedGeo(gKey('CX', rt, r, l), () => {
+      const geo = new THREE.CylinderGeometry(rt, r, l, 22);
+      geo.rotateZ(-Math.PI / 2);
+      return geo;
+    });
     return new THREE.Mesh(g, mat);
   }
   function cylY(r, l, mat, r2, open = false) {
-    return new THREE.Mesh(new THREE.CylinderGeometry(r2 ?? r, r, l, 22, 1, open), mat);
+    const rt = r2 ?? r;
+    const g = cachedGeo(gKey(open ? 'CYO' : 'CY', rt, r, l), () => new THREE.CylinderGeometry(rt, r, l, 22, 1, open));
+    return new THREE.Mesh(g, mat);
   }
   function cylZ(r, l, mat) {
-    const g = new THREE.CylinderGeometry(r, r, l, 22);
-    g.rotateX(Math.PI / 2);
+    const g = cachedGeo(gKey('CZ', r, l), () => {
+      const geo = new THREE.CylinderGeometry(r, r, l, 22);
+      geo.rotateX(Math.PI / 2);
+      return geo;
+    });
     return new THREE.Mesh(g, mat);
   }
   function at(m, x, y, z) { m.position.set(x, y, z); return m; }
@@ -196,7 +231,8 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     const L = d.length();
     if (L < 1e-4) return null;
     const r = (typeof dn === 'number' && dn < 1 ? dn : OD[dn]) / 2;
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 20), mat);
+    const geo = cachedGeo(gKey('P', r, L), () => new THREE.CylinderGeometry(r, r, L, 20));
+    const m = new THREE.Mesh(geo, mat);
     m.userData.pipeLen = L;
     m.position.copy(a).addScaledVector(d, 0.5);
     m.quaternion.setFromUnitVectors(UP, d.normalize());
@@ -206,8 +242,9 @@ window.initMaquetaScene = function initMaquetaScene(container) {
   function run(g, pts, dn, mat, info, layer = 'pip') {
     for (let i = 0; i < pts.length - 1; i++) pipe(g, pts[i], pts[i + 1], dn, mat, i === 0 ? info : (info ? { ...info, tag: undefined } : null), layer);
     const r = (typeof dn === 'number' && dn < 1 ? dn : OD[dn]) * 0.54;
+    const sGeo = cachedGeo(gKey('S', r), () => new THREE.SphereGeometry(r, 16, 12));
     for (let i = 1; i < pts.length - 1; i++) {
-      const s = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), mat);
+      const s = new THREE.Mesh(sGeo, mat);
       s.position.copy(pts[i]);
       put(g, s, info ? { ...info, tag: undefined } : null, layer);
     }
@@ -216,7 +253,9 @@ window.initMaquetaScene = function initMaquetaScene(container) {
   function reducer(g, a, b, dn1, dn2, mat, info, layer = 'pip') {
     const d = new V().subVectors(b, a);
     const L = d.length();
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(OD[dn2] / 2, OD[dn1] / 2, L, 20), mat);
+    const r1 = OD[dn1] / 2, r2 = OD[dn2] / 2;
+    const geo = cachedGeo(gKey('R', r2, r1, L), () => new THREE.CylinderGeometry(r2, r1, L, 20));
+    const m = new THREE.Mesh(geo, mat);
     m.position.copy(a).addScaledVector(d, 0.5);
     m.quaternion.setFromUnitVectors(UP, d.normalize());
     return put(g, m, info, layer);
@@ -429,19 +468,19 @@ window.initMaquetaScene = function initMaquetaScene(container) {
      ======================================================================== */
   const DET = {};
   // Materiales extra
-  const ALU   = M(0xc3cad1, { metalness: 0.82, roughness: 0.3 });      // cuerpo actuador aluminio anodizado
-  const CAPB  = M(0x23466f, { metalness: 0.3, roughness: 0.38 });      // tapas del actuador (epoxi azul)
-  const BLK   = M(0x1c1f22, { metalness: 0.1, roughness: 0.55 });      // solenoide, conectores, perillas
-  const ZINC  = M(0x9aa2a8, { metalness: 0.88, roughness: 0.32 });     // bulonería zincada
-  const GRIP  = M(0xc8302a, { metalness: 0.0, roughness: 0.55 });      // empuñadura vinílica roja
-  const YLW   = M(0xf2c418, { roughness: 0.4 });
+  const ALU   = M(0xc3cad1, { metalness: 0.86, roughness: 0.28, envMapIntensity: 1.18 }); // cuerpo actuador aluminio anodizado
+  const CAPB  = M(0x23466f, { metalness: 0.28, roughness: 0.36 });      // tapas del actuador (epoxi azul)
+  const BLK   = M(0x1c1f22, { metalness: 0.08, roughness: 0.52 });      // solenoide, conectores, perillas
+  const ZINC  = M(0xa0a8b0, { metalness: 0.90, roughness: 0.28, envMapIntensity: 1.22 }); // bulonería zincada
+  const GRIP  = M(0xc8302a, { metalness: 0.0, roughness: 0.52 });       // empuñadura vinílica roja
+  const YLW   = M(0xf2c418, { roughness: 0.38, metalness: 0.0 });
   const GLASS = M(0xdfeaf2, { metalness: 0.0, roughness: 0.05, transparent: true, opacity: 0.28 });
   const BOWL  = M(0xbcd9ee, { metalness: 0.0, roughness: 0.1, transparent: true, opacity: 0.55 });
-  const PU    = M(0x2a62c9, { roughness: 0.45 });                      // tubing de poliuretano azul
-  const BRASS = M(0xb08d3c, { metalness: 0.85, roughness: 0.35 });
+  const PU    = M(0x2a62c9, { roughness: 0.38, metalness: 0.0 });       // tubing de poliuretano azul
+  const BRASS = M(0xb8943e, { metalness: 0.90, roughness: 0.28, envMapIntensity: 1.25 });
   // Apariencia según las 16 fotos de obra del 14/12/2026 (pedido del usuario: solo apariencia, ninguna cota cambia)
-  BODY.color.setHex(0x16181b); BODY.roughness = 0.34; BODY.metalness = 0.12;   // fundición pintada epoxi negra brillante (Valam, Grundfos)
-  WHEEL.color.setHex(0x16181b); WHEEL.roughness = 0.38; WHEEL.metalness = 0.1;  // volantes negros (Valam)
+  BODY.color.setHex(0x1a1d22); BODY.roughness = 0.28; BODY.metalness = 0.10; BODY.envMapIntensity = 1.15;   // fundición pintada epoxi negra brillante (Valam, Grundfos)
+  WHEEL.color.setHex(0x1a1d22); WHEEL.roughness = 0.34; WHEEL.metalness = 0.08; WHEEL.envMapIntensity = 1.1; // volantes negros (Valam)
   const F14 = {
     tag:   M(0x1d5fb4, { roughness: 0.5 }),                                       // precinto azul Valam
     plate: M(0xc9ccce, { metalness: 0.85, roughness: 0.3 }),                      // chapa de características
@@ -473,23 +512,54 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     c.add(at(box(0.004, 0.05, 0.022, F14.tag), x, y, z));
     c.add(at(box(0.002, 0.07, 0.05, M(0xf1f2ef, { roughness: 0.3, transparent: true, opacity: 0.8 })), x + 0.004, y - 0.05, z));
   }
-  // Ajuste PBR de los materiales base (sin cambiar colores)
-  [[STEEL, 0.62, 0.36], [STEEL_DS, 0.62, 0.36], [INOX, 0.9, 0.22], [ACT, 0.75, 0.32], [FRAME, 0.35, 0.5]]
-    .forEach(([m, me, ro]) => { m.metalness = me; m.roughness = ro; });
 
-  /* --- Texturas procedurales (carátulas y pantallas) --- */
+  /* --- Texturas procedurales (carátulas, pantallas y micro-rugosidad metálica offline) --- */
   const texCache = {};
-  function canvasTex(key, w, h, draw) {
+  function canvasTex(key, w, h, draw, linear = false) {
     if (texCache[key] !== undefined) return texCache[key];
     let t = null;
     try {
       const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
       const g = cv.getContext && cv.getContext('2d');
-      if (g) { draw(g, w, h); t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; }
+      if (g) {
+        draw(g, w, h);
+        t = new THREE.CanvasTexture(cv);
+        t.colorSpace = linear ? THREE.NoColorSpace : THREE.SRGBColorSpace;
+        t.anisotropy = 4;
+        if (linear) { t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping; }
+      }
     } catch (e) { t = null; }
     texCache[key] = t;
     return t;
   }
+  // Micro-rugosidad cepillada (INOX / ALU) y acero laminado/galvanizado (STEEL / A53B) 100% offline
+  const brushedRoughTex = canvasTex('metal_brushed', 128, 128, (g, w, h) => {
+    g.fillStyle = '#c8c8c8'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y++) {
+      const v = 182 + ((y * 37 + (y % 5) * 19) % 44);
+      g.fillStyle = `rgb(${v},${v},${v})`;
+      g.fillRect(0, y, w, 1);
+    }
+  }, true);
+  const rolledRoughTex = canvasTex('metal_rolled', 128, 128, (g, w, h) => {
+    g.fillStyle = '#d4d4d4'; g.fillRect(0, 0, w, h);
+    let seed = 1337;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    for (let i = 0; i < 600; i++) {
+      const v = Math.floor(175 + rnd() * 58);
+      g.fillStyle = `rgba(${v},${v},${v},0.35)`;
+      g.fillRect(rnd() * w, rnd() * h, 4 + rnd() * 14, 2 + rnd() * 8);
+    }
+  }, true);
+
+  // Ajuste PBR de los materiales base (sin cambiar colores)
+  [[STEEL, 0.72, 0.36, 1.10, rolledRoughTex], [STEEL_DS, 0.72, 0.36, 1.10, rolledRoughTex],
+   [INOX, 0.92, 0.24, 1.25, brushedRoughTex], [ALU, 0.86, 0.28, 1.18, brushedRoughTex],
+   [ACT, 0.78, 0.30, 1.15, brushedRoughTex], [FRAME, 0.38, 0.48, 1.05, rolledRoughTex]]
+    .forEach(([m, me, ro, envI, rMap]) => {
+      m.metalness = me; m.roughness = ro; m.envMapIntensity = envI;
+      if (rMap) m.roughnessMap = rMap;
+    });
   // Carátula de manómetro: escala 270°, rango y unidad
   function dialTex(max, unit, val) {
     return canvasTex(`dial${max}${unit}${val}`, 256, 256, (g, w) => {
@@ -1394,6 +1464,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       bar.castShadow = bar.receiveShadow = true;
       gr.add(bar);
     }
+    detMerge(gr);
     gr.userData.layer = 'civ';
     registerTag(gr, { t: 'Reja / tapa de resumidero', area: name, d: 'Rejilla metálica desmontable sobre resumidero en la canaleta de descarga de 50 mm' }, 'civ');
     g.add(gr);
@@ -2384,7 +2455,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     SKID_PCF_SKIP = true;
     buildSkid(sg, S.v, tx, S.area);   // estructura, bombas y equipos; la cañería la arma pcfBuild más abajo
     SKID_PCF_SKIP = false;
-    S.sg = sg; S.tg = tg; S.yb = yb;
+    S.sg = sg; S.tg = tg; S.bg = bg; S.yb = yb;
   });
 
   /* ========================================================================
@@ -2836,14 +2907,31 @@ window.initMaquetaScene = function initMaquetaScene(container) {
   scene.updateMatrixWorld(true);
 
 
-  const OBRA_COL = []; // { mat, svc: {c,m,r}, obra: {c,m,r} }
+  const OBRA_COL = []; // { mat, svc: {c,m,r,cc,rm,ei}, obra: {c,m,r,cc,rm,ei} }
   let obraOn = true;
-  function obraMat(base, svcHex, obraHex, obraMetal = 0.12, obraRough = 0.58) {
-    const m = base.clone();
+  function obraMat(base, svcHex, obraHex, obraMetal = 0.12, obraRough = 0.58, opts = {}) {
+    const m = opts.physical
+      ? new THREE.MeshPhysicalMaterial({
+          color: base.color.getHex(),
+          metalness: base.metalness,
+          roughness: base.roughness,
+          side: base.side,
+          clearcoat: opts.clearcoat || 0,
+          clearcoatRoughness: opts.clearcoatRoughness ?? 0.28,
+          reflectivity: opts.reflectivity ?? 0.55
+        })
+      : base.clone();
     OBRA_COL.push({
       mat: m,
-      svc: { c: svcHex, m: base.metalness, r: base.roughness },
-      obra: { c: obraHex, m: obraMetal, r: obraRough }
+      svc: { c: svcHex, m: base.metalness, r: base.roughness, cc: 0, rm: null, ei: 1.0 },
+      obra: {
+        c: obraHex,
+        m: obraMetal,
+        r: obraRough,
+        cc: opts.clearcoat || 0,
+        rm: opts.roughnessMap || null,
+        ei: opts.envMapIntensity ?? 1.0
+      }
     });
     return m;
   }
@@ -2854,6 +2942,9 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       e.mat.color.setHex(k.c);
       e.mat.metalness = k.m;
       e.mat.roughness = k.r;
+      e.mat.envMapIntensity = k.ei;
+      if ('clearcoat' in e.mat) e.mat.clearcoat = k.cc;
+      if (e.mat.roughnessMap !== k.rm) e.mat.roughnessMap = k.rm;
       e.mat.needsUpdate = true;
       if (e.mat.__flowGhost) {
         e.mat.__flowGhost.color.setHex(k.c);
@@ -2862,16 +2953,19 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     });
   }
 
-  const GALV_HEX = 0xb9bfc5;       // caño metálico (línea superior, retorno, interconexiones)
+  const GALV_HEX = 0xbec5cc;       // caño metálico (línea superior, retorno, interconexiones)
   const AIR_HEX = 0x2a62c9;        // aire de instrumentos azul (visto en obra)
-  const FRAME_OBRA = 0x232528;     // estructura de skids pintada de negro
+  const FRAME_OBRA = 0x25282d;     // estructura de skids pintada de negro
+  const METAL_PIPE_OPTS = { envMapIntensity: 1.15, roughnessMap: rolledRoughTex };
+  const PLASTIC_PIPE_OPTS = { physical: true, clearcoat: 0.30, clearcoatRoughness: 0.28, reflectivity: 0.55, envMapIntensity: 1.05 };
+  const AIR_PIPE_OPTS = { physical: true, clearcoat: 0.22, clearcoatRoughness: 0.32, envMapIntensity: 1.0 };
 
   SETS.forEach(S => {
     const v = S.v;
-    const plasticHex = S.isSoda ? 0xedece6 : 0x7a8188; // Soda: blanco · Ácido: CPVC gris
+    const plasticHex = S.isSoda ? 0xefeee8 : 0x7c848c; // Soda: blanco · Ácido: CPVC gris Sch.80
     const mk = new Map();
-    const get = (key, base, svcHex, obraHex, mt, rg) => {
-      if (!mk.has(key)) mk.set(key, obraMat(base, svcHex, obraHex, mt, rg));
+    const get = (key, base, svcHex, obraHex, mt, rg, opts) => {
+      if (!mk.has(key)) mk.set(key, obraMat(base, svcHex, obraHex, mt, rg, opts));
       return mk.get(key);
     };
     const m98 = M(SVC[v.k98].c), mDem = M(SVC.dem.c), mDil = M(SVC[v.kdil].c), mAir = M(SVC.air.c), mVac = M(SVC.vac.c);
@@ -2879,33 +2973,33 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     S.sg.traverse(o => {
       if (!o.isMesh) return;
       const mat = o.material;
-      if (mat === FRAME) { o.material = get('frame', FRAME, FRAME.color.getHex(), FRAME_OBRA, 0.3, 0.55); return; }
-      if (mat === mDem) { o.material = get('dem', mat, SVC.dem.c, GALV_HEX, 0.6, 0.35); return; }
-      if (mat === mDil) { o.material = get('dil', mat, SVC[v.kdil].c, GALV_HEX, 0.6, 0.35); return; }
-      if (mat === mAir) { o.material = get('air', mat, SVC.air.c, AIR_HEX, 0.2, 0.45); return; }
-      if (mat === mVac) { o.material = get('vac', mat, SVC.vac.c, plasticHex, 0.05, 0.5); return; }
+      if (mat === FRAME) { o.material = get('frame', FRAME, FRAME.color.getHex(), FRAME_OBRA, 0.35, 0.46, { envMapIntensity: 1.05, roughnessMap: rolledRoughTex }); return; }
+      if (mat === mDem) { o.material = get('dem', mat, SVC.dem.c, GALV_HEX, 0.78, 0.32, METAL_PIPE_OPTS); return; }
+      if (mat === mDil) { o.material = get('dil', mat, SVC[v.kdil].c, GALV_HEX, 0.78, 0.32, METAL_PIPE_OPTS); return; }
+      if (mat === mAir) { o.material = get('air', mat, SVC.air.c, AIR_HEX, 0.0, 0.36, AIR_PIPE_OPTS); return; }
+      if (mat === mVac) { o.material = get('vac', mat, SVC.vac.c, plasticHex, 0.0, 0.34, PLASTIC_PIPE_OPTS); return; }
       if (mat === m98) {
         // En obra: tramos bajos (admisión, bombas) en plástico; tramos altos (retorno/impulsión) metálicos
         o.getWorldPosition(tmp);
         const yLoc = S.sg.worldToLocal(tmp.clone()).y;
         o.material = yLoc > 1.30
-          ? get('98hi', mat, SVC[v.k98].c, GALV_HEX, 0.6, 0.35)
-          : get('98lo', mat, SVC[v.k98].c, plasticHex, 0.05, 0.5);
+          ? get('98hi', mat, SVC[v.k98].c, GALV_HEX, 0.78, 0.32, METAL_PIPE_OPTS)
+          : get('98lo', mat, SVC[v.k98].c, plasticHex, 0.0, 0.34, PLASTIC_PIPE_OPTS);
       }
     });
   });
 
   // 13/12 (dato del usuario): el embudo abierto, conectado a la descarga L10, toma el color de su bajada (CPVC gris / blanco) en las dos caras
   SETS.forEach(S => {
-    const plasticHex = S.isSoda ? 0xedece6 : 0x7a8188;
-    const fm = obraMat(M(SVC[S.v.k98].c, { side: THREE.DoubleSide }), SVC[S.v.k98].c, plasticHex, 0.05, 0.5);
+    const plasticHex = S.isSoda ? 0xefeee8 : 0x7c848c;
+    const fm = obraMat(M(SVC[S.v.k98].c, { side: THREE.DoubleSide }), SVC[S.v.k98].c, plasticHex, 0.0, 0.34, PLASTIC_PIPE_OPTS);
     S.sg.traverse(o => { const i = o.userData && o.userData.info; if (i && /^Embudo abierto/.test(i.t || '')) o.traverse(m => { if (m.isMesh) m.material = fm; }); });
   });
 
   const obraG = new THREE.Group();
   scene.add(obraG);
   const OBRA_INFO = (t, d, area, extra = {}) => Object.assign({ t, d, area, mat: 'Según obra (verificar)' }, extra);
-  const TRAY = M(0xc6cbd0, { metalness: 0.7, roughness: 0.35, side: THREE.DoubleSide });
+  const TRAY = M(0xc6cbd0, { metalness: 0.78, roughness: 0.32, envMapIntensity: 1.12, roughnessMap: rolledRoughTex, side: THREE.DoubleSide });
   const OBRA_SPOOLS = (window.__MAQUETA_DATA__ && window.__MAQUETA_DATA__.OBRA_SPOOLS) || {};
   // --- Spools dibujados por el usuario en su app (PCF) y ubicados en la maqueta (12/12/2026) ---
   //     place: origen del PCF en mundo (O), eje X del PCF (ux) y eje Z del PCF (uz) en mundo.
@@ -3016,9 +3110,10 @@ window.initMaquetaScene = function initMaquetaScene(container) {
           // 1) Bridas extremas 2" Cl.150 (152 mm OD, 20 mm esp.) y cuerpo inferior tipo diafragma
           const flR = (SP_FL[dn] || od * 2.6) / 2;
           [-1, 1].forEach(sg2 => {
-            const f = new THREE.Mesh(new THREE.CylinderGeometry(flR, flR, 0.02, 24), vw);
+            const f = new THREE.Mesh(cachedGeo(gKey('VFL', flR, 0.02), () => new THREE.CylinderGeometry(flR, flR, 0.02, 24)), vw);
             f.rotation.z = Math.PI / 2;
             f.position.set(sg2 * (L / 2 - 0.01), 0, 0);
+            f.userData.vflg = 1;
             vg.add(f);
           });
           const bodyCyl = new THREE.Mesh(new THREE.CylinderGeometry(od * 0.58, od * 0.58, L - 0.036, 20), vw);
@@ -3070,6 +3165,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
             spk.rotation.y = -ang;
             vg.add(spk);
           }
+          detMerge(vg);
           vg.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.layer = layer; } });
           put(g, vg, ii, layer);
         } else if ((key === 'salida_soda' || key.startsWith('ad_main_3in')) && Math.abs(dn - 3) < 0.05) {
@@ -3094,9 +3190,10 @@ window.initMaquetaScene = function initMaquetaScene(container) {
           // 1) Bridas extremas 3" Cl.150 (190 mm OD, 22 mm esp.) y cuerpo pasaje tipo diafragma
           const flR = (SP_FL[dn] || od * 2.14) / 2;
           [-1, 1].forEach(sg2 => {
-            const f = new THREE.Mesh(new THREE.CylinderGeometry(flR, flR, 0.022, 28), vBlk);
+            const f = new THREE.Mesh(cachedGeo(gKey('VFL', flR, 0.022), () => new THREE.CylinderGeometry(flR, flR, 0.022, 28)), vBlk);
             f.rotation.z = Math.PI / 2;
             f.position.set(sg2 * (L / 2 - 0.011), 0, 0);
+            f.userData.vflg = 1;
             vg.add(f);
           });
           const bodyCyl = new THREE.Mesh(new THREE.CylinderGeometry(od * 0.56, od * 0.56, L - 0.04, 22), vBlk);
@@ -3141,11 +3238,12 @@ window.initMaquetaScene = function initMaquetaScene(container) {
           // Precinto azul VALAM colgando del volante (solo en salida de soda)
           if (!isSaunders) blueTag(vg, 0.095, yW - 0.025, 0.085);
 
+          detMerge(vg);
           vg.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.layer = layer; } });
           put(g, vg, ii, layer);
         } else if (c.skey === 'VBSC') {
           // Válvula esférica roscada ½" 3 piezas (tipo GENEBRE) en spools de aire
-          const vm = M(0xc2c8ce, { metalness: 0.80, roughness: 0.28 });
+          const vm = M(0xc2c8ce, { metalness: 0.85, roughness: 0.26, envMapIntensity: 1.2, roughnessMap: brushedRoughTex });
           const vSt = key.startsWith('manifold_aire_soda') ? ux.clone().negate() : st; // manija hacia costado libre de la batea (+X)
           const side = new V().crossVectors(d, vSt).normalize();
           const vg = new THREE.Group();
@@ -3157,6 +3255,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
           vg.add(new THREE.Mesh(new THREE.SphereGeometry(od * 0.90, 14, 10), vm));
           vg.add(at(cylY(0.0045, 0.022, INOX), 0, od * 0.85, 0));
           vg.add(at(box(0.068, 0.006, 0.011, M(0x1d4ed8, { roughness: 0.40 })), 0.028, od * 1.18, 0));
+          detMerge(vg);
           vg.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.layer = layer; } });
           put(g, vg, ii, layer);
         } else if (c.skey === 'VTSC' || key === 'alimentacion_aire') {
@@ -5452,8 +5551,8 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         });
       }
     });
-    const studMat = M(0x8b9197, { metalness: 0.85, roughness: 0.34 });     // B7 zincado
-    const nutMat = M(0x5d6369, { metalness: 0.8, roughness: 0.4 });       // 2H
+    const studMat = M(0x90979e, { metalness: 0.90, roughness: 0.28, envMapIntensity: 1.22 }); // B7 zincado
+    const nutMat = M(0x5d646b, { metalness: 0.85, roughness: 0.34, envMapIntensity: 1.15 });  // 2H
     const studGeo = new THREE.CylinderGeometry(1, 1, 1, 8);
     const nutGeo = new THREE.CylinderGeometry(1, 1, 1, 6);
     const mtx = new THREE.Matrix4();
@@ -5465,7 +5564,8 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         arr.forEach((it, i) => im.setMatrixAt(i, mtx.compose(it.p, it.q, it.s)));
         im.instanceMatrix.needsUpdate = true;
         im.computeBoundingSphere && im.computeBoundingSphere();
-        im.castShadow = true; im.receiveShadow = true;
+        // Bulones de 12–16 mm no proyectan sombra útil en shadowMap de 18 m, pero sí la reciben (ahorro GPU móvil)
+        im.castShadow = false; im.receiveShadow = true;
         im.userData.layer = layer; im.userData.bolts = 1;
         im.raycast = () => {};
         scene.add(im);
@@ -5475,24 +5575,96 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     window.__bolts = { flanges: fl.length, joints: groups.size, studs: nBolts, list: JOINTS };
   })();
 
-  /* ---------- DETALLE: materiales realistas con reflejos de ambiente (PMREMGenerator + sala tipo RoomEnvironment) ---------- */
-  const PBR = { env: null, base: { h: hemi.intensity, s: sun.intensity, f: fill.intensity } };
+  /* ---------- OPTIMIZACIÓN: fusión de sub-mallas cosméticas repetidas (casquillos SW, esferas codo, tuercas anclaje) ----------
+     Agrupa mallas sin userData.info dentro de su mismo grupo padre por (capa + material), manteniendo intactos
+     el raycasting, los Tags P&ID, el Torqueo de Bridas (JOINTS) y el semáforo de avance/Test Pack. */
+  (function optPass() {
+    const jointMeshes = new Set();
+    ((window.__bolts && window.__bolts.list) || []).forEach(j => {
+      if (j.m) jointMeshes.add(j.m);
+      if (j.ms) j.ms.forEach(m => jointMeshes.add(m));
+    });
+    const dynGroups = new Set([flowGroup, simBeaconGroup]);
+    Object.values(SIM_TANKS).forEach(tk => { if (tk && tk.group) dynGroups.add(tk.group); });
+    const inDyn = o => { for (let p = o; p; p = p.parent) if (dynGroups.has(p)) return true; return false; };
+
+    const buckets = new Map();
+    scene.updateMatrixWorld(true);
+    scene.traverse(m => {
+      if (!m.isMesh || m.isInstancedMesh || !m.parent || !m.geometry) return;
+      if (m.children.length > 0) return;
+      const u = m.userData || {};
+      if (u.info || u.vflg || u.keep || u.bolts || u.pipeLen) return;
+      if (jointMeshes.has(m) || inDyn(m)) return;
+      const mat = m.material;
+      if (!mat || Array.isArray(mat) || mat.map) return;
+      const key = `${m.parent.uuid}|${u.layer || ''}|${mat.uuid}|${m.castShadow ? 1 : 0}|${m.receiveShadow ? 1 : 0}`;
+      let b = buckets.get(key);
+      if (!b) { b = { parent: m.parent, layer: u.layer || null, mat, cs: m.castShadow, rs: m.receiveShadow, list: [] }; buckets.set(key, b); }
+      b.list.push(m);
+    });
+
+    let mergedCount = 0, batches = 0;
+    const mat4 = new THREE.Matrix4();
+    buckets.forEach(b => {
+      if (b.list.length < 2) return;
+      const geos = [];
+      let n = 0;
+      b.list.forEach(m => {
+        m.updateMatrix();
+        const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+        mat4.copy(m.matrix);
+        g.applyMatrix4(mat4);
+        n += g.attributes.position.count;
+        geos.push(g);
+      });
+      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+      let o = 0;
+      geos.forEach(g => {
+        const c = g.attributes.position.count;
+        pos.set(g.attributes.position.array, o * 3);
+        if (g.attributes.normal) nor.set(g.attributes.normal.array, o * 3);
+        if (g.attributes.uv) uv.set(g.attributes.uv.array, o * 2);
+        o += c;
+        g.dispose();
+      });
+      const mergedGeo = new THREE.BufferGeometry();
+      mergedGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      mergedGeo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      mergedGeo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      mergedGeo.computeBoundingSphere();
+      mergedGeo.computeBoundingBox();
+      const mesh = new THREE.Mesh(mergedGeo, b.mat);
+      mesh.castShadow = b.cs;
+      mesh.receiveShadow = b.rs;
+      if (b.layer) mesh.userData.layer = b.layer;
+      b.list.forEach(m => b.parent.remove(m));
+      b.parent.add(mesh);
+      mergedCount += b.list.length;
+      batches++;
+    });
+    window.__optStats = { mergedMeshes: mergedCount, batches, drawCallsSaved: mergedCount - batches, cachedGeos: GEO_CACHE.size };
+  })();
+
+  /* ---------- DETALLE: materiales realistas con reflejos de ambiente (PMREMGenerator + sala industrial tipo RoomEnvironment) ---------- */
+  const PBR = { env: null, base: { h: hemi.intensity, s: sun.intensity, f: fill.intensity, r: rim.intensity } };
   function roomEnvScene() {
     const s = new THREE.Scene();
     const geo = new THREE.BoxGeometry();
-    const room = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ side: THREE.BackSide }));
+    const room = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xd8dfe8, roughness: 0.9, side: THREE.BackSide }));
     room.position.set(-0.757, 13.219, 0.717); room.scale.set(31.713, 28.305, 28.591); s.add(room);
-    const pl = new THREE.PointLight(0xffffff, 900, 28, 2); pl.position.set(0.418, 16.199, 0.300); s.add(pl);
-    const bm = new THREE.MeshStandardMaterial();
+    const pl = new THREE.PointLight(0xfffaf0, 900, 28, 2); pl.position.set(0.418, 16.199, 0.300); s.add(pl);
+    const bm = new THREE.MeshStandardMaterial({ color: 0x9aa4b0, roughness: 0.85 });
     [[-10.906, 2.009, 1.846, -0.195, 2.328, 7.905, 4.651], [-5.607, -0.754, -0.758, 0.994, 1.970, 1.534, 3.955],
      [6.167, 0.857, 7.803, 0.561, 3.927, 6.285, 3.687], [-2.017, 0.018, 6.124, 0.333, 2.002, 4.566, 2.064],
      [2.291, -0.756, -2.621, -0.286, 1.546, 1.552, 1.496], [-2.193, -0.369, -5.547, 0.516, 3.875, 3.487, 2.986]]
       .forEach(([x, y, z, r, a, b, c]) => { const m = new THREE.Mesh(geo, bm); m.position.set(x, y, z); m.rotation.y = r; m.scale.set(a, b, c); s.add(m); });
-    const lm = i => { const m = new THREE.MeshBasicMaterial(); m.color.setScalar(i); return m; };
-    [[50, -16.116, 14.37, 8.208, 0.1, 2.428, 2.739], [50, -16.109, 18.021, -8.207, 0.1, 2.425, 2.751],
-     [17, 14.904, 12.198, -1.832, 0.15, 4.265, 6.331], [43, -0.462, 8.89, 14.520, 4.38, 5.441, 0.088],
-     [20, 3.235, 11.486, -12.541, 2.5, 2.0, 0.1], [100, 0.0, 20.0, 0.0, 1.0, 0.1, 1.0]]
-      .forEach(([i, x, y, z, a, b, c]) => { const m = new THREE.Mesh(geo, lm(i)); m.position.set(x, y, z); m.scale.set(a, b, c); s.add(m); });
+    const lm = (i, hex = 0xffffff) => { const m = new THREE.MeshBasicMaterial({ color: hex }); m.color.multiplyScalar(i); return m; };
+    // Paneles de luz con contraste cielo frío (cenital) + luz cálida lateral para reflejos limpios en cañerías INOX/A53B/CPVC
+    [[48, -16.116, 14.37, 8.208, 0.1, 2.428, 2.739, 0xfff4e4], [48, -16.109, 18.021, -8.207, 0.1, 2.425, 2.751, 0xfff4e4],
+     [22, 14.904, 12.198, -1.832, 0.15, 4.265, 6.331, 0xdceaff], [42, -0.462, 8.89, 14.520, 4.38, 5.441, 0.088, 0xeef4ff],
+     [24, 3.235, 11.486, -12.541, 2.5, 2.0, 0.1, 0xe4eeff], [95, 0.0, 20.0, 0.0, 6.0, 0.1, 2.2, 0xf2f7ff]]
+      .forEach(([i, x, y, z, a, b, c, hex]) => { const m = new THREE.Mesh(geo, lm(i, hex)); m.position.set(x, y, z); m.scale.set(a, b, c); s.add(m); });
     return s;
   }
   function setPBR(on) {
@@ -5506,15 +5678,113 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     const ok = on && PBR.env;
     scene.environment = ok ? PBR.env : null;
     renderer.toneMapping = ok ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
-    renderer.toneMappingExposure = ok ? 1.1 : 1;
-    hemi.intensity = ok ? 0.55 : PBR.base.h;
-    sun.intensity = ok ? 2.3 : PBR.base.s;
-    fill.intensity = ok ? 0.35 : PBR.base.f;
+    renderer.toneMappingExposure = ok ? 1.08 : 1;
+    hemi.intensity = ok ? 0.52 : PBR.base.h;
+    sun.intensity = ok ? 2.25 : PBR.base.s;
+    fill.intensity = ok ? 0.34 : PBR.base.f;
+    rim.intensity = ok ? 0.42 : PBR.base.r * 0.6;
     scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); });
   }
   const pbrChk = document.getElementById('pbrOn');
   if (pbrChk) pbrChk.addEventListener('change', e => setPBR(e.target.checked));
   setPBR(!pbrChk || pbrChk.checked);
+
+  /* ---------- Diagnóstico liviano de rendimiento GPU (para consola y QA) ---------- */
+  window.__perfStats = () => ({
+    drawCalls: renderer.info.render.calls,
+    triangles: renderer.info.render.triangles,
+    geometries: renderer.info.memory.geometries,
+    textures: renderer.info.memory.textures,
+    opt: window.__optStats || null,
+    bolts: window.__bolts ? { flanges: window.__bolts.flanges, joints: window.__bolts.joints, studs: window.__bolts.studs } : null
+  });
+
+  /* ---------- Modo Rayos X (envolventes civil/estructura/tanques translúcidos; cañerías y válvulas opacas) ---------- */
+  const XRAY_LAYERS = new Set(['civ', 'env', 'bas', 'tk', 'est']);
+  const xraySaved = new Map();     // mesh -> original material
+  const xrayMatCache = new WeakMap();
+  let xrayActive = false;
+  function layerOfMesh(m) {
+    for (let p = m; p && p !== scene; p = p.parent) {
+      if (p.userData && p.userData.layer) return p.userData.layer;
+    }
+    return null;
+  }
+  function getXrayMat(orig) {
+    let xm = xrayMatCache.get(orig);
+    if (!xm) {
+      xm = new THREE.MeshStandardMaterial({
+        color: orig.color ? orig.color.clone() : new THREE.Color(0x94a3b8),
+        roughness: 0.65,
+        metalness: 0.05,
+        transparent: true,
+        opacity: 0.14,
+        depthWrite: false,
+        side: orig.side ?? THREE.FrontSide
+      });
+      xrayMatCache.set(orig, xm);
+    }
+    return xm;
+  }
+  const xrayApi = {
+    isActive: () => xrayActive,
+    set(on) {
+      const next = !!on;
+      if (next === xrayActive) return;
+      xrayActive = next;
+      if (next) {
+        scene.traverse(m => {
+          if (!m.isMesh || m.isInstancedMesh || !m.material || Array.isArray(m.material)) return;
+          if (m.userData && (m.userData.bolts || m.userData.isSectionGuide)) return;
+          const lyr = layerOfMesh(m);
+          if (!XRAY_LAYERS.has(lyr)) return;
+          if (!xraySaved.has(m)) xraySaved.set(m, m.material);
+          m.material = getXrayMat(m.material);
+        });
+      } else {
+        xraySaved.forEach((origMat, m) => { m.material = origMat; });
+        xraySaved.clear();
+      }
+      if (window.__requestRender) window.__requestRender(3);
+    }
+  };
+
+  /* ---------- Vista explosionada escalonada (Exploder: obra → tanques → bases → skids) ---------- */
+  const explodeParts = [];
+  if (obraG) explodeParts.push({ obj: obraG, base: obraG.position.clone(), delta: new V(0, 0.78, 0), stage: 0 });
+  SETS.forEach(S => {
+    if (S.tg) explodeParts.push({ obj: S.tg, base: S.tg.position.clone(), delta: new V(0, 1.15, 0), stage: 1 });
+    if (S.bg) explodeParts.push({ obj: S.bg, base: S.bg.position.clone(), delta: new V(0, 0.36, 0), stage: 2 });
+    if (S.sg) explodeParts.push({ obj: S.sg, base: S.sg.position.clone(), delta: new V(S.isSoda ? 0.68 : -0.68, 0.45, 0), stage: 3 });
+  });
+  const boltMeshes = [];
+  scene.traverse(o => { if (o.isInstancedMesh && o.userData && o.userData.bolts) boltMeshes.push(o); });
+  let explodeT = 0;
+  const smoothstep = x => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
+  const explodeApi = {
+    get: () => explodeT,
+    set(t) {
+      explodeT = Math.max(0, Math.min(1, Number(t) || 0));
+      const maxStage = 3;
+      const span = 1 / (1 + maxStage * 0.45);
+      explodeParts.forEach(p => {
+        const start = p.stage * 0.45 * span;
+        const k = smoothstep((explodeT - start) / span);
+        p.obj.position.copy(p.base).addScaledVector(p.delta, k);
+      });
+      const hideBolts = explodeT > 0.005;
+      boltMeshes.forEach(im => {
+        if (hideBolts) {
+          if (im.userData.__prevVis === undefined) im.userData.__prevVis = im.visible;
+          im.visible = false;
+        } else if (im.userData.__prevVis !== undefined) {
+          im.visible = im.userData.__prevVis;
+          delete im.userData.__prevVis;
+        }
+      });
+      if (window.__requestRender) window.__requestRender(3);
+    }
+  };
 
   /* ---------- Datos para el panel de Control de Obra (semáforo, MTO y pendientes) ---------- */
   window.__ctl = { PCF_USED, PCF_ATTR, OBRA_SPOOLS, SPOOL_USE, SP_OD };
@@ -5524,7 +5794,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     getActiveCam: () => perspCam,
     controls,
     SVC, TAG_INDEX, SNAP_POINTS, ghostMats, allLabels,
-    setFlowMode, updateFlows, setObraColors, simApi,
+    setFlowMode, updateFlows, setObraColors, simApi, explodeApi, xrayApi,
     dims: { W, LZ, TW, GAP, TOT, WALL_TOP, PASILLO_Y, BASE_ACID, BASE_SODA, hLocal }
   };
 };
