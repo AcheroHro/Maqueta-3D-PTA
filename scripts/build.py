@@ -31,6 +31,7 @@ def build() -> None:
     three_bundle = read_text(VENDOR / "three-bundle.js")
     scene_js = read_text(SRC / "js" / "scene.js")
     ui_js = read_text(SRC / "js" / "ui.js")
+    pcf_js = read_text(SRC / "js" / "pcf-export.js")
 
     data_payload = {
         "MODEL_META": read_json(DATA / "model-meta.json"),
@@ -38,6 +39,7 @@ def build() -> None:
         "PCF_SK": read_json(DATA / "pcf-skids.json"),
         "OBRA_SPOOLS": read_json(DATA / "obra-spools.json"),
         "AV_DEFAULT": read_json(DATA / "avance-default.json"),
+        "PCF_SKEY": read_json(DATA / "pcf-skey.json"),
     }
     data_js = (
         "window.__MAQUETA_DATA__ = "
@@ -50,6 +52,7 @@ def build() -> None:
         "/*__STYLES__*/": styles,
         "/*__THREE_BUNDLE__*/": three_bundle,
         "/*__MAQUETA_DATA__*/": data_js,
+        "/*__PCF_EXPORT_JS__*/": pcf_js,
         "/*__SCENE_JS__*/": scene_js,
         "/*__UI_JS__*/": ui_js,
     }

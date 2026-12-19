@@ -2476,6 +2476,31 @@ window.initMaquetaScene = function initMaquetaScene(container) {
      ======================================================================== */
   const PCF_OFF = 218;
   const PCF_USED = {};   // lista de componentes realmente dibujados por skid (para el MTO del panel)
+
+  /* ---------- Registro para «Exportar PCF» (19/12) ----------
+     Cada línea de skid y cada spool de obra se anota acá TAL COMO SE DIBUJA (con los ajustes de obra ya aplicados),
+     en las coordenadas originales de su PCF. Al terminar la escena se agregan las coordenadas de planta (ver el final). */
+  const PCFX = window.MaquetaPCF || null;
+  const PCF_REG = new Map();
+  function pcfRegAdd(rec) {
+    let id = rec.id, n = 2;
+    while (PCF_REG.has(id)) id = `${rec.id}-${n++}`;
+    rec.id = id;
+    PCF_REG.set(id, rec);
+    return id;
+  }
+  function pcfRegSkid(S, key, pre, list) {
+    if (!PCFX) return;
+    const byLine = new Map();
+    list.forEach(c => { if (!byLine.has(c.l)) byLine.set(c.l, []); byLine.get(c.l).push(c); });
+    [...byLine.keys()].sort((a, b) => a.localeCompare(b, 'es', { numeric: true })).forEach(l => {
+      const [desc, spec] = PCF_ATTR[key][l] || ['', ''];
+      pcfRegAdd({
+        id: `${pre}-${l}`, src: 'skid', group: S.isSoda ? 'Skid Soda' : 'Skid Ácido', area: S.area,
+        title: desc, spec, grp: S.sg, toLocal: pcfP, comps: PCFX.fromSkid(byLine.get(l), spec)
+      });
+    });
+  }
   const PCF_DN = { 0.5: 15, 0.75: 20, 1: 25, 1.25: 32, 1.5: 40, 2: 50, 3: 80, 4: 100, 6: 150 };
   if (OD[150] === undefined) OD[150] = 0.1683;   // 6" (boca del embudo abierto)
   const PCF_IN = { 15: '½"', 20: '¾"', 25: '1"', 32: '1¼"', 40: '1½"', 50: '2"', 80: '3"', 100: '4"', 150: '6"' };
@@ -2605,6 +2630,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
       list.push(c);
     });
     PCF_USED[key] = { list, area: S.area, pre };
+    pcfRegSkid(S, key, pre, list);
     list.forEach(c => {
       const sk = PCF_SVC[c.l] || 'dem';
       const mat = mats[sk];
@@ -3019,6 +3045,12 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     g = spg;
     const uy = new V().crossVectors(uz, ux).normalize();
     const P = a => O.clone().addScaledVector(ux, a[0] / 1000).addScaledVector(uy, a[1] / 1000).addScaledVector(uz, a[2] / 1000);
+    if (PCFX) {
+      spg.userData.pcfLine = pcfRegAdd({
+        id: spTag, src: 'spool', group: 'Interconexión (spools de obra)', area: spg.userData.spoolArea,
+        title: spg.userData.spoolTitle, ref: sp.ref || key, spec: sp.spec || '', grp: spg, toLocal: P, comps: PCFX.fromSpool(sp)
+      });
+    }
     let first = true;
     const inf = c => { const base = first ? info : { ...info, tag: undefined }; first = false;
       return { ...base, d: (base.d || '') + ' · Pieza: ' + c.desc }; };
@@ -5820,6 +5852,20 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     }
   };
 
+  /* ---------- Registro PCF: coordenadas de planta ----------
+     Se calculan acá, con la escena recién armada y sin despiece ni otros movimientos de la interfaz.
+     Planta = mm con Z hacia arriba y el origen de la maqueta: X = x, Y = −z, Z = y (la misma terna que usa pcfP). */
+  scene.updateMatrixWorld(true);
+  PCF_REG.forEach(rec => {
+    const toPlant = p => { const w = rec.grp.localToWorld(rec.toLocal(p)); return [w.x * 1000, -w.z * 1000, w.y * 1000]; };
+    rec.comps.forEach(c => {
+      c.ew = c.e.map(p => toPlant(p).concat(p[3]));
+      c.cw = c.c ? toPlant(c.c) : null;
+      c.brw = c.br ? toPlant(c.br).concat(c.br[3]) : null;
+    });
+    delete rec.toLocal;
+  });
+
   /* ---------- Datos para el panel de Control de Obra (semáforo, MTO y pendientes) ---------- */
   window.__ctl = { PCF_USED, PCF_ATTR, OBRA_SPOOLS, SPOOL_USE, SP_OD };
   return {
@@ -5829,6 +5875,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     controls,
     SVC, TAG_INDEX, SNAP_POINTS, ghostMats, allLabels,
     setFlowMode, updateFlows, setObraColors, simApi, explodeApi, xrayApi,
+    pcfReg: PCF_REG,
     dims: { W, LZ, TW, GAP, TOT, WALL_TOP, PASILLO_Y, BASE_ACID, BASE_SODA, hLocal }
   };
 };

@@ -24,6 +24,7 @@
   <div class="toolbar-group">
     <button id="btnMeasure" title="Medidor 3D punto a punto (M)">Medir</button>
     <button id="btnHtml" title="Descargar maqueta en un solo archivo HTML 100% offline">HTML</button>
+    <button id="btnPcf" aria-controls="pcfDlg" title="Exportar una línea de skid o un spool de obra a archivo PCF (para Plant 3D)">PCF</button>
     <button id="btnPng" title="Descargar captura PNG en alta resolución">PNG</button>
     <button id="btnTheme" class="icon-btn" title="Tema claro / oscuro">☾</button>
   </div>
@@ -35,6 +36,27 @@
   <button id="btnMeasClear" class="sm">Limpiar</button>
   <button id="btnMeasExit" class="sm">Salir (Esc)</button>
 </div>
+
+<section id="pcfDlg" class="pcf-dlg" hidden role="dialog" aria-labelledby="pcfTitle">
+  <div class="pcf-h">
+    <b id="pcfTitle">Exportar PCF</b>
+    <button type="button" id="pcfClose" class="sm icon-btn" aria-label="Cerrar exportar PCF" title="Cerrar (Esc)">✕</button>
+  </div>
+  <p class="pcf-hint">Tocá una cañería en la maqueta o elegila en la lista. Sale tal como está en la maqueta, con los ajustes de obra.</p>
+  <select id="pcfLine" aria-label="Línea o spool a exportar"></select>
+  <div class="pcf-opts" role="radiogroup" aria-label="Coordenadas del PCF">
+    <span>Coordenadas:</span>
+    <label><input type="radio" name="pcfMode" value="planta"> De planta</label>
+    <label><input type="radio" name="pcfMode" value="original"> Originales del PCF</label>
+  </div>
+  <p class="pcf-note" id="pcfModeNote"></p>
+  <label class="chk sm"><input type="checkbox" id="pcfXray" checked> Ver con Rayos X mientras elijo</label>
+  <div id="pcfRep" class="pcf-rep"></div>
+  <div class="pcf-foot">
+    <button type="button" id="pcfGo" class="on" disabled>Descargar PCF</button>
+    <span id="pcfStatus" class="pcf-status" aria-live="polite"></span>
+  </div>
+</section>
 
 <details id="side" open>
   <summary>Control de Obra · Capas, MTO y Pendientes</summary>
@@ -284,6 +306,9 @@
 </script>
 <script>
 /*__MAQUETA_DATA__*/
+</script>
+<script>
+/*__PCF_EXPORT_JS__*/
 </script>
 <script>
 /*__SCENE_JS__*/
