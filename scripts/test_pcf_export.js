@@ -84,7 +84,7 @@ const MUESTRA = [
   'MATERIALS', '    ITEM-CODE 123',
   'FLANGE-BLIND', '    END-POINT 0 0 0 2', '    END-POINT 0 0 20 2',
   'OLET', '    CENTRE-POINT 0 0 100', '    BRANCH1-POINT 0 60 100 0.5', '    SKEY SKSW', '    ITEM-DESCRIPTION SOCKOLET 1/2"',
-  'UNION', '    END-POINT 0 0 200 0.5', '    END-POINT 0 0 224 0.5',
+  'UNION', '    END-POINT 0 0 200 0.5  THDF', '    END-POINT 0 0 224 0.5  THDF',   // Plant 3D agrega el tipo de extremo
   'PLUG', '    END-POINT 0 0 300 0.5', '    END-POINT 0 0 321 0.5',
   'PIPE', '    ITEM-DESCRIPTION CANO SIN PUNTOS',
   'GASKET', '    END-POINT 0 0 0 2', '    END-POINT 0 0 3 2', ''
@@ -143,14 +143,15 @@ let pyNote = '';
 // Controles puntuales de las reglas de SKEY y del texto ASCII
 const { rules } = PCF.compileRules(SKEY_CFG);
 const expect = [
-  ['VALVE', 'VALV. RETENCION A DIAFRAGMA 3" CL150 RF VALAM pos.71 (L=262)', 'VCFL'],
+  ['VALVE', 'VALV. RETENCION A DIAFRAGMA 3" CL150 RF VALAM pos.71 (L=262)', 'CKFL'],
   ['VALVE', 'VALV. DIAFRAGMA 3" CL150 RF SAUNDERS pos.70', 'VDFL'],
   ['VALVE', 'VALV. ESFERICA 1/2" 1000 WOG ROSCADA BSPT pos.58 (entrada)', 'VBSC'],
   ['VALVE', 'VALV. ESFERICA 2" CL150 RF B16.10 pos.5', 'VBFL'],
   ['VALVE', 'VALV. MARIPOSA 3" WAFER CL150 c/ACT. NEUM. pos.22', ''],
   ['FLANGE', 'BRIDA 3" SO RF CL150 ASME B16.5 A105', 'FLSO'],
   ['FLANGE', 'BRIDA 3" WN RF CL150 SCH40 ASME B16.5 A105', 'FLWN'],
-  ['FLANGE', 'BRIDA 1-1/4" VAN STONE CPVC pos.53 (entrada bomba)', 'FLLJ'],
+  ['FLANGE', 'BRIDA 1-1/4" VAN STONE CPVC pos.53 (entrada bomba)', 'FLSI'],
+  ['FLANGE', 'BRIDA 2" SW RF CL150 ASME B16.5 A105', 'FLSI'],
   ['ELBOW', 'CODO 90 1/2" ROSCADO CL.3000 BSPT ASTM A105 pos.62', 'ELSC'],
   ['ELBOW', 'CODO 90 DEG 2" SW 3000 pos.8', 'ELSW'],
   ['TEE', 'TD-1041: TEE 3" BW SCH40 B16.9 (dilucion)', 'TEBW'],
