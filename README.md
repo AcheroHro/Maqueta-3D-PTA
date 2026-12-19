@@ -65,6 +65,8 @@ muestra el control antes de bajar el archivo (piezas, metros de caño por diáme
 - **Coordenadas de planta**: todas las líneas en un mismo sistema (mm, Z arriba, origen de la maqueta), para juntar skids y spools.
   **Originales del PCF**: las del PCF de origen, para reimportar en el mismo modelo del que salió.
 - Un PCF por línea y por spec, solo ASCII, `UNITS-BORE INCH` y `UNITS-CO-ORDS MM`.
+- `PIPING-SPEC` en la cabecera **y en cada pieza**: Plant 3D busca cada pieza en el spec que trae ella misma; sin esa
+  línea los caños entran como placeholder y cada junta bridada suma un `P3dConnector` placeholder.
 - SKEY: los spools conservan el de su PCF original; en las líneas de los skids se deduce con `src/data/pcf-skey.json`.
   Los deducidos hay que confirmarlos con una **importación piloto de una sola línea** en Plant 3D; si alguno no se reconoce,
   se corrige la regla y se vuelve a correr `python3 scripts/build.py`.

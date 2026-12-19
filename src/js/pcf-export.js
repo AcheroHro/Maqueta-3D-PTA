@@ -5,7 +5,8 @@
 // Convenciones (las mismas de la skill de Plant 3D del usuario):
 //   - un PCF por línea y por spec; coordenadas en mm y diámetros en pulgadas (UNITS-BORE INCH);
 //   - archivo solo ASCII (½ → 1/2, sin acentos ni °);
-//   - el PIPING-SPEC tiene que coincidir exactamente con el nombre del spec en Plant 3D.
+//   - el PIPING-SPEC tiene que coincidir exactamente con el nombre del spec en Plant 3D y va en la cabecera
+//     y también en cada pieza (Plant 3D lee el de la pieza para buscarla en el catálogo del spec).
 (function () {
   'use strict';
 
@@ -149,6 +150,10 @@
       if (c.br) L.push(`    BRANCH1-POINT ${pt(c.br, true)}`);
       if (c.skey) L.push(`    SKEY ${c.skey}`);
       if (c.d) L.push(`    ITEM-DESCRIPTION ${c.d}`);
+      // Plant 3D toma el spec de cada pieza, no el de la cabecera: sin esta línea los caños entran como
+      // placeholder y cada junta bridada suma un P3dConnector placeholder (probado en Plant 3D, 19/12/2026).
+      const s = c.spec || spec;
+      if (s) L.push(`    PIPING-SPEC ${s}`);
     });
     return L.join('\r\n') + '\r\n';
   }

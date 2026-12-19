@@ -58,6 +58,12 @@ lines.forEach(line => {
     if (head['UNITS-BORE'] !== 'INCH' || head['UNITS-CO-ORDS'] !== 'MM') fail(line.id, 'faltan las unidades en la cabecera');
     if (r.ref !== line.id) fail(line.id, 'PIPELINE-REFERENCE distinto del id de la línea');
     if (f.spec && r.spec !== f.spec) fail(line.id, `PIPING-SPEC ${r.spec} en vez de ${f.spec}`);
+    // Cada pieza lleva su propio PIPING-SPEC: sin él Plant 3D pone caños y juntas placeholder
+    if (f.spec) {
+      const blocks = f.text.split('\r\n').reduce((acc, l) => { if (/^\S/.test(l)) acc.push([l]); else if (acc.length) acc[acc.length - 1].push(l); return acc; }, []);
+      const sinSpec = blocks.filter(b => b.some(l => /^\s+(END-POINT|CENTRE-POINT)\b/.test(l)) && !b.includes(`    PIPING-SPEC ${f.spec}`));
+      if (sinSpec.length) fail(line.id, `${f.name}: ${sinSpec.length} pieza(s) sin PIPING-SPEC propio (${sinSpec[0][0]}…)`);
+    }
     if (Object.keys(r.skipped).length) fail(line.id, `${f.name}: el lector dejó piezas afuera: ${JSON.stringify(r.skipped)}`);
     back.push(...r.comps);
   });
