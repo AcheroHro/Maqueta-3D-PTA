@@ -87,13 +87,56 @@
       const sk = skeyFor(c, rules);
       return {
         t: c.t, d: toAscii(c.d), spec: toAscii(c.spec || line.spec || ''), skey: sk.skey, skeyFrom: sk.from,
-        e: (useW ? c.ew : c.e) || [], c: (useW ? c.cw : c.c) || null, br: (useW ? c.brw : c.br) || null
+        // copias: fitPlant corre extremos y no tiene que tocar los datos de la maqueta
+        e: ((useW ? c.ew : c.e) || []).map(p => p.slice()), c: (useW ? c.cw : c.c) || null, br: (useW ? c.brw : c.br) || null
       };
     });
   }
 
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   const finite = p => Array.isArray(p) && p.length >= 3 && p.slice(0, 3).every(Number.isFinite);
+
+  /* ---------- Largo de las bridas según el catálogo de Plant 3D ----------
+     En Plant 3D la brida slip-on va de la cara al punto donde termina el caño adentro de la brida (4,1 mm en los
+     spools exportados por Plant), no de la cara al respaldo. Si el PCF trae la brida con todo su espesor, Plant la
+     pone con su largo de catálogo, la cara queda corrida y la junta con la válvula no conecta. Acá la cara queda
+     donde está, el otro extremo se acerca a la cara y el caño se alarga lo mismo (el caño entra en la brida).
+     Las reglas están en src/data/pcf-skey.json → largoPlant. */
+  function compilePlant(cfg) {
+    return ((cfg && cfg.largoPlant && cfg.largoPlant.bridas) || [])
+      .map(r => ({ skey: String(r.skey || '').toUpperCase(), mm: +r.mm }))
+      .filter(r => r.skey && r.mm > 0);
+  }
+  function fitPlant(comps, rules) {
+    const out = { n: 0, addMm: 0, skipped: [] };
+    if (!rules || !rules.length) return out;
+    const at = (p, i) => comps.filter((c, j) => j !== i && c.e.concat(c.br ? [c.br] : []).some(q => finite(q) && dist(p, q) < TOL));
+    comps.forEach((f, i) => {
+      if (f.t !== 'FLANGE' || f.e.length !== 2 || !f.e.every(finite)) return;
+      const r = rules.find(x => x.skey === f.skey);
+      if (!r) return;
+      const L = dist(f.e[0], f.e[1]);
+      if (L <= r.mm + TOL) return;                       // ya tiene el largo de Plant (spools exportados por Plant)
+      const n = [at(f.e[0], i), at(f.e[1], i)];
+      const isPipe = k => n[k].length === 1 && n[k][0].t === 'PIPE';
+      const k = isPipe(1) && !isPipe(0) ? 1 : isPipe(0) && !isPipe(1) ? 0 : -1;   // extremo del lado del caño
+      const skip = why => out.skipped.push({ d: f.d, why });
+      if (k < 0) return skip(isPipe(0) ? 'tiene caño de los dos lados' : 'no va sobre un caño');
+      const face = f.e[1 - k], back = f.e[k], pipe = n[k][0];
+      const pk = pipe.e.findIndex(q => finite(q) && dist(q, back) < TOL);
+      const far = pipe.e[1 - pk];
+      if (pk < 0 || !finite(far)) return skip('caño sin extremos válidos');
+      const u = [0, 1, 2].map(a => (back[a] - face[a]) / L);
+      const lp = dist(back, far);
+      if (lp < 1e-6 || [0, 1, 2].reduce((s, a) => s + u[a] * (far[a] - back[a]) / lp, 0) < 0.999) return skip('el caño no sigue el eje de la brida');
+      const np = [0, 1, 2].map(a => face[a] + u[a] * r.mm);
+      f.e[k] = np.concat([back[3]]);
+      pipe.e[pk] = np.concat([pipe.e[pk][3]]);
+      out.n++;
+      out.addMm += L - r.mm;
+    });
+    return out;
+  }
   const fmtBore = b => String(Math.round((+b || 0) * 1000) / 1000);
 
   function validate(comps) {
@@ -214,7 +257,13 @@
     const mode = o.mode === 'original' ? 'original' : 'planta';
     const { rules, bad } = compileRules(o.skeyCfg);
     const comps = prepare(line, mode, rules);
+    const fit = fitPlant(comps, compilePlant(o.skeyCfg));
     const report = validate(comps);
+    report.stats.plantFit = fit;
+    if (fit.skipped.length) {
+      const why = [...new Set(fit.skipped.map(s => s.why))].join('; ');
+      report.warnings.push(`${fit.skipped.length} brida(s) quedan con su espesor completo porque ${why} (${fit.skipped[0].d || 'sin descripción'}${fit.skipped.length > 1 ? '…' : ''}): Plant 3D puede dejar desconectada esa junta.`);
+    }
     bad.forEach(b => report.warnings.push(`Regla de SKEY inválida en pcf-skey.json: ${b}.`));
     const specs = [...new Set(comps.map(c => c.spec))];
     if (specs.length > 1) report.warnings.push(`La línea tiene ${specs.length} specs (${specs.map(s => s || 'sin spec').join(', ')}): se baja un PCF por spec.`);
@@ -231,7 +280,7 @@
     return { mode, files, report, comps };
   }
 
-  const api = { TOL, PIPE_MIN, toAscii, fromSkid, fromSpool, compileRules, skeyFor, prepare, validate, writePcf, exportLine, parse };
+  const api = { TOL, PIPE_MIN, toAscii, fromSkid, fromSpool, compileRules, skeyFor, prepare, compilePlant, fitPlant, validate, writePcf, exportLine, parse };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.MaquetaPCF = api;
 })();

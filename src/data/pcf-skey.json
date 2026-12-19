@@ -37,5 +37,11 @@
     { "tipo": "CAP", "si": "ROSC|BSPT|NPT", "skey": "KASC" },
     { "tipo": "CAP", "si": "", "skey": "KASW" },
     { "tipo": "OLET", "si": "SOCKOLET", "skey": "SKSW" }
-  ]
+  ],
+  "largoPlant": {
+    "nota": "Largo de puerto a puerto que usa el catálogo de Plant 3D para cada SKEY de brida, en mm. En la brida slip-on el caño entra en la brida: Plant la mide de la cara al extremo del caño (4,1 mm en todos los spools exportados por Plant 3D, de 1\" a 3\"), no de la cara al respaldo. Al exportar, la cara queda en su lugar, el otro extremo se acerca a la cara y el caño se alarga lo mismo. Con la brida de espesor completo, Plant 3D dejaba sin conectar las juntas de L01 brida SO-válvula (importación piloto del 19/12/2026). Las bridas que ya miden esto (spools) no se tocan.",
+    "bridas": [
+      { "skey": "FLSO", "mm": 4.1 }
+    ]
+  }
 }

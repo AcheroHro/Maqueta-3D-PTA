@@ -39,7 +39,8 @@ Object.entries(SPOOLS).forEach(([key, sp]) => lines.push({ id: `SPOOL-${key}`, s
 
 const close = (a, b) => Math.abs(a - b) < 1e-3;
 const sameP = (a, b, n) => !!a && !!b && a.length >= n && b.length >= n && a.slice(0, n).every((v, i) => close(v, b[i]));
-let fails = 0, nFiles = 0, nComps = 0;
+let fails = 0, nFiles = 0, nComps = 0, nFit = 0, nSkip = 0;
+const RULES = PCF.compileRules(SKEY_CFG).rules, PLANT = PCF.compilePlant(SKEY_CFG);
 const tot = { pcf: 0, regla: 0, falta: 0 }, missing = {};
 const fail = (id, msg) => { fails++; console.log(`  FALLA ${id}: ${msg}`); };
 
@@ -72,11 +73,62 @@ lines.forEach(line => {
   const ordered = [];
   out.files.forEach(f => src.forEach((c, i) => { if (c.spec === f.spec) ordered.push(i); }));
   if (back.length !== src.length) { fail(line.id, `${back.length} piezas leídas de ${src.length}`); return; }
+  // Ajuste al largo de Plant 3D: solo cambian las bridas de largoPlant y los caños pegados a ellas; la cara de la
+  // brida y el extremo lejano del caño no se mueven y no aparecen extremos libres nuevos.
+  const raw = PCF.prepare(line, 'original', RULES);
+  const fit = out.report.stats.plantFit;
+  let moved = 0;
+  src.forEach((c, i) => {
+    const r0 = raw[i], tag = `${line.id} pieza ${i + 1} (${c.t})`;
+    const same = c.e.map((p, j) => sameP(p, r0.e[j], 4));
+    if (same.every(Boolean)) return;
+    const L0 = Math.hypot(...[0, 1, 2].map(a => r0.e[0][a] - r0.e[1][a])), L1 = Math.hypot(...[0, 1, 2].map(a => c.e[0][a] - c.e[1][a]));
+    if (c.e.length !== 2) return fail(tag, 'el ajuste al largo de Plant movió una pieza sin dos extremos');
+    if (c.t === 'FLANGE') {
+      moved++;
+      if (same.filter(Boolean).length !== 1) fail(tag, 'la cara de la brida se movió');
+      const want = (PLANT.find(x => x.skey === c.skey) || {}).mm;
+      if (!want || !close(L1, want)) fail(tag, `brida de ${L1.toFixed(2)} mm, Plant 3D usa ${want} mm`);
+    } else if (c.t !== 'PIPE') fail(tag, 'el ajuste al largo de Plant movió una pieza que no es brida ni caño');
+    else {
+      if (L1 <= L0) fail(tag, 'el caño tendría que alargarse');
+      const dir = e => [0, 1, 2].map(a => e[1][a] - e[0][a]);
+      const d0 = dir(r0.e), d1 = dir(c.e);
+      if ([0, 1, 2].reduce((t, a) => t + d0[a] * d1[a], 0) / (L0 * L1) < 0.999999) fail(tag, 'el caño cambió de dirección');
+      c.e.forEach((p, j) => {
+        if (same[j]) return;
+        const ok = src.some((f, fi) => f.t === 'FLANGE' && f.e.some((q, qj) => sameP(q, p, 3) && !sameP(q, raw[fi].e[qj], 3)));
+        if (!ok) fail(tag, 'un extremo del caño se movió sin una brida ajustada al lado');
+      });
+    }
+  });
+  if (moved !== fit.n) fail(line.id, `${moved} bridas movidas y el reporte dice ${fit.n}`);
+  // Toda brida de largoPlant queda con ese largo o figura en el aviso de las que no se pudieron ajustar
+  const long = src.filter(c => c.t === 'FLANGE' && c.e.length === 2 && PLANT.some(x => x.skey === c.skey &&
+    Math.hypot(...[0, 1, 2].map(a => c.e[0][a] - c.e[1][a])) > x.mm + PCF.TOL)).length;
+  if (long !== fit.skipped.length) fail(line.id, `${long} brida(s) sin el largo de Plant 3D y ${fit.skipped.length} avisada(s)`);
+  // Una brida con un solo caño de un lado y ningún caño del otro siempre se puede ajustar
+  src.forEach((c, i) => {
+    if (c.t !== 'FLANGE' || c.e.length !== 2 || !PLANT.some(x => x.skey === c.skey)) return;
+    const L = Math.hypot(...[0, 1, 2].map(a => c.e[0][a] - c.e[1][a]));
+    if (L <= PLANT.find(x => x.skey === c.skey).mm + PCF.TOL) return;
+    const pipesAt = p => raw.filter((x, j) => j !== i && x.t === 'PIPE' && x.e.some(q => sameP(q, p, 3))).length;
+    const np = c.e.map(pipesAt);
+    if ((np[0] === 1 && np[1] === 0) || (np[0] === 0 && np[1] === 1)) fail(`${line.id} pieza ${i + 1} (FLANGE)`, 'tiene un caño de un solo lado y no se llevó al largo de Plant 3D');
+  });
+  if (fit.skipped.length && !out.report.warnings.some(w => /espesor completo/.test(w))) fail(line.id, 'faltó el aviso de las bridas sin ajustar');
+  nSkip += fit.skipped.length;
+  if (line.id.startsWith('SPOOL-') && fit.n) fail(line.id, 'se ajustaron bridas de un spool que ya viene de Plant 3D');
+  const loose0 = PCF.validate(raw).stats.loose.length;
+  if (out.report.stats.loose.length !== loose0) fail(line.id, `extremos libres: ${out.report.stats.loose.length} con el ajuste, ${loose0} sin él`);
+  nFit += fit.n;
+
   ordered.forEach((iSrc, k) => {
     const a = line.comps[iSrc], b = back[k], tag = `${line.id} pieza ${iSrc + 1} (${a.t})`;
     nComps++;
     if (a.t !== b.t) return fail(tag, `tipo ${b.t}`);
-    if (a.e.length !== b.e.length || a.e.some((p, j) => !sameP(p, b.e[j], 4))) fail(tag, 'extremos distintos');
+    const ae = src[iSrc].e;   // extremos ya ajustados al largo de Plant (controlados arriba)
+    if (ae.length !== b.e.length || ae.some((p, j) => !sameP(p, b.e[j], 4))) fail(tag, 'extremos distintos');
     if (!!a.c !== !!b.c || (a.c && !sameP(a.c, b.c, 3))) fail(tag, 'centro distinto');
     if (!!a.br !== !!b.b || (a.br && !sameP(a.br, b.b, 4))) fail(tag, 'derivación distinta');
     if (src[iSrc].skey !== b.skey) fail(tag, `SKEY ${b.skey} en vez de ${src[iSrc].skey}`);
@@ -171,7 +223,7 @@ expect.forEach(([t, d, want]) => {
 const asc = PCF.toAscii('Válvula 1½" a 90° · Peñón «test»');
 if (asc !== 'Valvula 1-1/2" a 90 DEG - Penon "test"') fail('ASCII', asc);
 
-console.log(`${lines.length} líneas · ${nFiles} archivos · ${nComps} piezas comparadas`);
+console.log(`${lines.length} líneas · ${nFiles} archivos · ${nComps} piezas comparadas · ${nFit} bridas llevadas al largo de Plant 3D (${nSkip} avisadas sin ajustar)`);
 console.log(`SKEY: ${tot.pcf} del PCF original · ${tot.regla} deducidos por regla · ${tot.falta} sin SKEY` +
   (tot.falta ? ` (${Object.entries(missing).map(([t, n]) => `${n} ${t}`).join(', ')})` : ''));
 if (pyNote) console.log(pyNote);

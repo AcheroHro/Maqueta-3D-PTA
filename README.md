@@ -67,6 +67,10 @@ muestra el control antes de bajar el archivo (piezas, metros de caño por diáme
 - Un PCF por línea y por spec, solo ASCII, `UNITS-BORE INCH` y `UNITS-CO-ORDS MM`.
 - `PIPING-SPEC` en la cabecera **y en cada pieza**: Plant 3D busca cada pieza en el spec que trae ella misma; sin esa
   línea los caños entran como placeholder y cada junta bridada suma un `P3dConnector` placeholder.
+- Bridas slip-on con el largo de Plant 3D (4,1 mm de la cara al extremo del caño, como en los spools que salen de Plant):
+  la cara queda en su lugar y el caño se alarga lo que entra en la brida. Con el espesor completo, Plant 3D corre la
+  cara y la junta con la válvula no conecta. Los largos se editan en `src/data/pcf-skey.json` → `largoPlant`; las bridas
+  que no van sobre un caño (por ejemplo, sobre una reducción) quedan como están y el panel lo avisa.
 - SKEY: los spools conservan el de su PCF original; en las líneas de los skids se deduce con `src/data/pcf-skey.json`.
   Los deducidos hay que confirmarlos con una **importación piloto de una sola línea** en Plant 3D; si alguno no se reconoce,
   se corrige la regla y se vuelve a correr `python3 scripts/build.py`.

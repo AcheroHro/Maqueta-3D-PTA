@@ -2698,6 +2698,7 @@
         `<div class="pcf-grid">` +
           `<span>Piezas</span><span>${esc(types)}</span>` +
           `<span>Caño</span><span>${esc(pipes)}</span>` +
+          (S.plantFit && S.plantFit.n ? `<span>Bridas SO</span><span>${S.plantFit.n} con el largo de Plant 3D: el caño entra en la brida y suma ${Math.round(S.plantFit.addMm)} mm</span>` : '') +
           `<span>SKEY</span><span>${sk.pcf} del PCF original · ${sk.regla} deducidos (confirmar en la importación piloto) · ${sk.falta} sin SKEY</span>` +
           `<span>Extremos libres</span><span>${S.loose.length}<small> (deben ser solo los límites de la línea, boquillas, instrumentos, venteos y tapones)</small></span>` +
         `</div>` +
