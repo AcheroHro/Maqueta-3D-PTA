@@ -3244,7 +3244,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         } else if (c.skey === 'VBSC') {
           // Válvula esférica roscada ½" 3 piezas (tipo GENEBRE) en spools de aire
           const vm = M(0xc2c8ce, { metalness: 0.85, roughness: 0.26, envMapIntensity: 1.2, roughnessMap: brushedRoughTex });
-          const vSt = key.startsWith('manifold_aire_soda') ? ux.clone().negate() : st; // manija hacia costado libre de la batea (+X)
+          const vSt = key.startsWith('manifold_aire_') ? ux.clone().negate() : st; // manija hacia costado libre de la batea (+X)
           const side = new V().crossVectors(d, vSt).normalize();
           const vg = new THREE.Group();
           vg.position.copy(mid);
@@ -4647,6 +4647,40 @@ window.initMaquetaScene = function initMaquetaScene(container) {
         pM(0, 0, 1740.748),
         pM(-861.496, 0, 1740.748),
         pM(-861.496, 0, 674.764)
+      ], speed: 1.30
+    });
+  }
+
+  // --- Manifold de alimentación de aire ½" para futuras válvulas de salida de ácido diluido (PCF 18/12/2026) ---
+  // Nace en la salida superior de la válvula esférica ½" SKA-L13-V2 (colector L13 Skid Ácido, x=395, y=1435, z=-100),
+  // sube 565 mm, cruza 861,5 mm hacia el costado libre (+X) de la batea y baja con 4 derivaciones ½" orientadas
+  // hacia la salida de ácido diluido (+Z, manijas hacia el costado libre) + 1 válvula de purga inferior.
+  if (OBRA_SPOOLS.manifold_aire_acido) {
+    const uxMA = new V(-1, 0, 0), uzMA = new V(0, 1, 0), uyMA = new V(0, 0, 1);
+    const wV2A = SETS[0].sg.localToWorld(mm(395, 1435, -100));                // salida superior válvula SKA-L13-V2
+    const OMA = wV2A.clone().addScaledVector(uzMA, -1.160);                   // (0, 0, 1160) en PCF = wV2A
+    const pMA = (x, y, z) => OMA.clone().addScaledVector(uxMA, x / 1000).addScaledVector(uyMA, y / 1000).addScaledVector(uzMA, z / 1000);
+    const mAirManA = obraMat(M(SVC.air.c), SVC.air.c, 0x2a6fb8, 0.45, 0.42);  // azul aire de instrumentos
+    const manInfoA = OBRA_INFO('Manifold alimentación aire ½" salida ácido (PCF 18/12)',
+      'Spool del usuario (PCF "Manifold aire acido-CS150-1/2\""): conectado a la válvula esférica ½" SKA-L13-V2 del colector L13 del Skid de Ácido; sube 565 mm, cruza 861,5 mm y baja con 4 tees ½" SW 3000 + 4 válvulas esféricas ½" orientadas hacia las futuras válvulas de ácido diluido (manijas hacia el costado libre) + 1 válvula esférica ½" de purga inferior.',
+      'Batea 1 · Ácido', { tag: 'OBRA-MANIF-AIRE-A', svc: SVC.air.n, dn: '½" SW 3000 · AES-THD3000', mat: 'ASTM A53 sin costura · codos/tees SW 3000 · 5 válvulas esféricas ½" roscadas' });
+    placeSpool(obraG, 'manifold_aire_acido', OMA, uxMA, uzMA, mAirManA, manInfoA, 'obra');
+
+    const pTopMA = pMA(-861.496, 0, 1740.748);
+    const pBotMA = pMA(-861.496, 0, 565.272);
+    label(obraG, 'Manifold aire ½" válv. salida ácido (PCF 18/12)', pTopMA.clone().add(new V(0, 0.18, 0)), 'lbl obra', 'obra');
+    addSnap(obraG, wV2A, 'Conexión manifold aire a SKA-L13-V2');
+    addSnap(obraG, pBotMA, 'Purga inferior manifold aire salida ácido');
+
+    // Flujo P&ID de aire ½" desde SKA-L13-V2 hacia el manifold de salida de ácido
+    pendingFlows.push({
+      id: 'air_manif_acid', parentId: 'air_skid_acid_L',
+      group: scene, direct: true, r: OD[15] / 2, mode: 'air', chem: 'acid', color: SVC.air.c,
+      pts: [
+        wV2A.clone(),
+        pMA(0, 0, 1740.748),
+        pMA(-861.496, 0, 1740.748),
+        pMA(-861.496, 0, 674.764)
       ], speed: 1.30
     });
   }
