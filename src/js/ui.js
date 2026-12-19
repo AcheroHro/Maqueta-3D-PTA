@@ -393,6 +393,35 @@
       const lMm = Math.round(pipeLen * 1000);
       rows.push(['Largo caño', lMm >= 1000 ? `${lMm} mm (${pipeLen.toFixed(2).replace('.', ',')} m)` : `${lMm} mm`]);
     }
+    // Cota sobre piso de batea (+mm) o pasillo central: referencia rápida para verificar con cinta en obra
+    const cotaPisoOf = pt => {
+      if (!pt) return null;
+      const x = pt.x, y = pt.y;
+      const xAEnd = dims.W + dims.TW;
+      const xSStart = dims.W + dims.TW + dims.GAP;
+      const oxS = dims.W + 2 * dims.TW + dims.GAP;
+      if (x <= xAEnd) {
+        const lx = Math.max(0, Math.min(dims.W, x));
+        return { mm: Math.round((y - (dims.BASE_ACID + dims.hLocal(lx))) * 1000), ref: 'batea Ácido' };
+      }
+      if (x >= xSStart) {
+        const lx = Math.max(0, Math.min(dims.W, x - oxS));
+        return { mm: Math.round((y - (dims.BASE_SODA + dims.hLocal(lx))) * 1000), ref: 'batea Soda' };
+      }
+      return { mm: Math.round((y - dims.PASILLO_Y) * 1000), ref: 'pasillo' };
+    };
+    let refPt = worldPt;
+    if (topObj && topObj.isObject3D) {
+      const bb = new THREE.Box3().setFromObject(topObj);
+      if (!bb.isEmpty()) {
+        const sz = bb.getSize(new V());
+        if (sz.y < 0.85 && sz.length() < 3.0) refPt = bb.getCenter(new V());
+      }
+    }
+    const cotaPiso = cotaPisoOf(refPt || worldPt);
+    if (cotaPiso) {
+      rows.push(['Cota s/piso', `${cotaPiso.mm >= 0 ? '+' : ''}${cotaPiso.mm} mm (${cotaPiso.ref})`]);
+    }
     if (inf.mat)  rows.push(['Material', inf.mat]);
     if (inf.pq)   rows.push(['P / Q diseño', inf.pq]);
     if (inf.bom)  rows.push(['Pos. BOM', inf.bom]);
@@ -426,11 +455,8 @@
       const gx = Math.round(worldPt.x * 1000);
       const gy = Math.round(worldPt.y * 1000);
       const gz = Math.round(worldPt.z * 1000);
-      const isSodaSide = worldPt.x > 3.5;
-      const lx = isSodaSide ? worldPt.x - 4.0 : worldPt.x;
-      const baseRef = isSodaSide ? dims.BASE_SODA : dims.BASE_ACID;
-      const hPl = Math.round((worldPt.y - (baseRef + dims.hLocal(lx))) * 1000);
-      cotaHtml = `<div class="cota">X: ${gx} · Y planta: ${gy >= 0 ? '+' : ''}${gy} · Z: ${gz} mm &nbsp;|&nbsp; H s/platea: ${hPl >= 0 ? '+' : ''}${hPl} mm</div>`;
+      const cpPt = cotaPisoOf(worldPt);
+      cotaHtml = `<div class="cota">X: ${gx} · Y planta: ${gy >= 0 ? '+' : ''}${gy} · Z: ${gz} mm &nbsp;|&nbsp; Punto s/${cpPt.ref}: ${cpPt.mm >= 0 ? '+' : ''}${cpPt.mm} mm</div>`;
     }
     infoBox.innerHTML = `
       <div class="i-head">
@@ -1423,6 +1449,68 @@
         ta.remove();
       }
     });
+    function cutSheetCSV() {
+      const reg = app.pcfReg;
+      const fa = $('mtoArea').value, fo = $('mtoOrigen').value, fe = ($('mtoEstado') && $('mtoEstado').value) || 'all';
+      const q = s => `"${String(s == null ? '' : s).replace(/"/g, '""')}"`;
+      const withMg = mg.can > 0;
+      const recs = reg ? [...reg.values()] : [];
+      const rows = [];
+      const sumByDn = new Map();
+      let totalMm = 0;
+      recs.sort((a, b) => (areaKey(a.area) + a.group + a.id).localeCompare(areaKey(b.area) + b.group + b.id, 'es', { numeric: true }))
+        .forEach(rec => {
+          const area = areaKey(rec.area);
+          const isEx = isExistId(rec.id);
+          const origen = isEx ? 'Existente' : (rec.src === 'skid' ? 'Skid PCF' : 'Interconexión obra');
+          if (fa !== 'all' && area !== fa) return;
+          if (fo === 'all' ? origen === 'Existente' : origen !== fo) return;
+          if (fe !== 'all' && !stMatch(fe, rec.id)) return;
+          const stLbl = ST[stateOf(rec.id)] ? ST[stateOf(rec.id)].n : 'Sin relevar';
+          let cutN = 0;
+          (rec.comps || []).forEach(c => {
+            if (c.t !== 'PIPE' || !c.e || c.e.length < 2) return;
+            const pts = (c.ew && c.ew.length >= 2) ? c.ew : c.e;
+            const lMm = Math.round(len3(pts[0], pts[1]));
+            if (lMm < 1) return;
+            cutN++;
+            totalMm += lMm;
+            const dn = inch(c.e[0][3] || 0);
+            const spec = c.spec || rec.spec || '';
+            const base = [rec.id, rec.title || rec.ref || '', area, origen, stLbl, String(cutN), dn, String(lMm), spec];
+            if (withMg) base.push(String(mg.can), String(Math.ceil(lMm * (1 + mg.can / 100))));
+            rows.push(base);
+            const sk = `${dn}|${spec}`;
+            const cur = sumByDn.get(sk) || { dn, spec, cuts: 0, mm: 0 };
+            cur.cuts++; cur.mm += lMm; sumByDn.set(sk, cur);
+          });
+        });
+      const feTxt = $('mtoEstado') ? $('mtoEstado').options[$('mtoEstado').selectedIndex].text : 'Todos';
+      const meta = [`Hoja de cortes por spool · ${META.proyecto || 'skids'} · ${hoy()} · estado: ${feTxt} · ${rows.length} cortes · ${(totalMm / 1000).toFixed(2).replace('.', ',')} m netos`];
+      const head = ['Spool / Línea', 'Descripción', 'Área', 'Origen', 'Estado', 'Corte N°', 'DN', 'Largo neto (mm)', 'Spec']
+        .concat(withMg ? ['Desperdicio %', 'Largo c/desp. (mm)'] : []);
+      const lines = [meta.map(q).join(';'), head.map(q).join(';')].concat(rows.map(r => r.map(q).join(';')));
+      if (sumByDn.size) {
+        lines.push('');
+        lines.push(['RESUMEN POR DIÁMETRO Y SPEC', 'DN', 'Spec', 'Cortes', 'Total neto (m)', 'Barras 6 m (estim.)'].map(q).join(';'));
+        [...sumByDn.values()]
+          .sort((a, b) => a.dn.localeCompare(b.dn, 'es', { numeric: true }) || a.spec.localeCompare(b.spec, 'es'))
+          .forEach(s => {
+            const mNet = s.mm / 1000;
+            const mEff = withMg ? mNet * (1 + mg.can / 100) : mNet;
+            lines.push(['', s.dn, s.spec, String(s.cuts), mNet.toFixed(2).replace('.', ','), String(Math.ceil(mEff / 6))].map(q).join(';'));
+          });
+      }
+      return { csv: '﻿' + lines.join('\r\n'), cuts: rows.length, m: totalMm / 1000 };
+    }
+    if ($('mtoCutCsv')) {
+      $('mtoCutCsv').addEventListener('click', () => {
+        const res = cutSheetCSV();
+        if (!res.cuts) { alertBox('No hay cortes de caño para el filtro actual.'); return; }
+        download(`Cortes-spools-AES-${isoHoy()}.csv`, res.csv, 'text/csv;charset=utf-8');
+        alertBox(`Hoja de cortes bajada: ${res.cuts} cortes (${res.m.toFixed(1).replace('.', ',')} m).`);
+      });
+    }
 
 
     /* =================== 2b. CONSULTA RÁPIDA DE MATERIALES =================== */
