@@ -177,3 +177,16 @@ No se separa taller de campo. Las caras contra boquillas de equipos no cuentan (
 Interconexión o lo que falta montar) y cada línea de **Por línea** trae la suya. **Mapa uniones (CSV)** baja
 `Uniones-spools-AES-AAAA-MM-DD.csv` con una fila por junta (línea, estado, tipo, DN, cordones, las dos piezas, la línea del
 empalme y la posición en mm de planta) y el resumen por tipo y diámetro; respeta los filtros Área, Origen y Estado.
+
+### 9. Previsualizar y anclar un spool `.pcf`
+En **Capas → Previsualizar spool .pcf en 3D** se arrastra un `.pcf` (o se toca el recuadro para elegirlo) y el spool aparece
+en magenta. Sus extremos libres (los puntos donde no llega otra pieza, bridas y válvulas primero) se marcan **P1, P2…**; el
+elegido en **Extremo a apoyar** va en amarillo.
+- **X / Y / Z** son coordenadas de planta en mm, como en el PCF (X este, Y norte, Z elevación), del extremo elegido.
+- **Anclar en 3D:** el próximo toque en la maqueta apoya ese extremo. Tiene imán, en este orden: una boca abierta de una
+  línea PCF, el extremo de una brida o válvula PCF, los puntos de snap de bridas y boquillas o, si no hay nada cerca, el
+  punto tocado. Esc cancela. En el celular el panel se cierra para poder tocar y la indicación aparece abajo.
+- **Girar X / Y / Z 90°:** gira alrededor del eje de planta **sobre el extremo anclado**, que no se mueve ni un milímetro.
+- **Coordenadas del archivo:** vuelve a las coordenadas del PCF, sin giro. Si el archivo cae dentro de la maqueta (los que
+  exporta la maqueta, o Plant 3D con el mismo origen), se carga directamente así.
+- Cambiar de extremo no mueve el spool: el nuevo extremo toma su posición actual.

@@ -35,30 +35,63 @@
 
     /* ---- Previsualizador drag & drop de archivos .pcf en 3D ---- */
     const pcfDrop = $('pcfDrop'), pcfPrevStatus = $('pcfPrevStatus'), pcfPrevCtrls = $('pcfPrevCtrls');
-    let pcfPrevGroup = null, pcfRotStep = 0;
+    // pcfPrevGroup (en el mundo: posición = punto de anclaje, giro) → pcfInner (corrido -puerto): así el spool gira
+    // alrededor del extremo elegido y ese extremo queda clavado en las coordenadas X/Y/Z.
+    let pcfPrevGroup = null, pcfInner = null, pcfPorts = [], pcfPort = 0, pcfPicking = false, pcfFile = null;
+    const pcfQ = new THREE.Quaternion();
     const PCF_MAT = new THREE.MeshStandardMaterial({ color: 0xd946ef, metalness: 0.2, roughness: 0.4, emissive: 0x581c87, emissiveIntensity: 0.25 });
+    const PORT_MAT = new THREE.MeshBasicMaterial({ color: 0x22d3ee, depthTest: false, transparent: true, opacity: 0.9 });
+    const PORT_ON = new THREE.MeshBasicMaterial({ color: 0xfacc15, depthTest: false, transparent: true, opacity: 0.95 });
     const PCF_UP = new V(0, 1, 0);
     const PCF_OD = CTL.SP_OD || { 0.5: 0.0213, 0.75: 0.0267, 1: 0.0334, 1.25: 0.0422, 1.5: 0.0483, 2: 0.0603, 3: 0.0889, 4: 0.1143 };
     const PCF_FL = { 0.5: 0.089, 0.75: 0.099, 1: 0.108, 1.25: 0.117, 1.5: 0.127, 2: 0.152, 3: 0.190, 4: 0.229 };
+    // planta (mm, como el PCF: X este, Y norte, Z elevación) ↔ mundo de la maqueta (m, Y arriba)
+    const plantToW = (X, Y, Z) => new V(X / 1000, Z / 1000, -Y / 1000);
+    const wToPlant = w => [Math.round(w.x * 1000), Math.round(-w.z * 1000), Math.round(w.y * 1000)];
+    const inchTxt = b => { const IN = { 0.5: '½"', 0.75: '¾"', 1.25: '1¼"', 1.5: '1½"' }; return IN[b] || (b ? b + '"' : ''); };
 
+    // Extremos libres del PCF: los puntos donde no concurre otra pieza (a menos de 1 mm). Bridas y válvulas primero.
+    function findPcfPorts(comps) {
+      const pts = [];
+      comps.forEach((c, i) => {
+        (c.e || []).forEach(p => pts.push({ p, i, c }));
+        if (c.b && (c.t === 'TEE' || c.t === 'OLET')) pts.push({ p: c.b, i, c });
+      });
+      const d3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+      const free = pts.filter(x => !pts.some(y => y.i !== x.i && d3(x.p, y.p) < 1));
+      const pri = t => t === 'FLANGE' ? 0 : t === 'VALVE' ? 1 : 2;
+      const L = (free.length ? free : pts.slice(0, 1)).slice().sort((a, b) => pri(a.c.t) - pri(b.c.t));
+      return L.map((x, k) => ({ n: k + 1, p: x.p, t: x.c.t, d: x.c.desc || x.c.t, bore: x.p[3] || 0 }));
+    }
     function clearPcfPreview() {
+      pcfPickEnd();
       if (pcfPrevGroup) {
-        pcfPrevGroup.traverse(m => { if (m.isMesh && m.geometry) m.geometry.dispose(); });
+        pcfPrevGroup.traverse(m => { if (m.isMesh && m.geometry) m.geometry.dispose(); if (m.isCSS2DObject && m.element) m.element.remove(); });
         scene.remove(pcfPrevGroup);
-        pcfPrevGroup = null;
+        pcfPrevGroup = pcfInner = null;
       }
+      pcfPorts = []; pcfFile = null;
       if (pcfPrevCtrls) pcfPrevCtrls.hidden = true;
       if (pcfPrevStatus) pcfPrevStatus.textContent = '';
       if (window.__requestRender) window.__requestRender(2);
     }
     function applyPcfTransform() {
       if (!pcfPrevGroup) return;
-      const ox = (parseFloat($('pcfOx').value) || 0) / 1000;
-      const oy = (parseFloat($('pcfOy').value) || 0) / 1000;
-      const oz = (parseFloat($('pcfOz').value) || 0) / 1000;
-      pcfPrevGroup.position.set(ox, oy, oz);
-      pcfPrevGroup.rotation.set(0, pcfRotStep * Math.PI / 2, 0);
+      const v = id => parseFloat($(id).value) || 0;
+      pcfPrevGroup.position.copy(plantToW(v('pcfOx'), v('pcfOy'), v('pcfOz')));
+      pcfPrevGroup.quaternion.copy(pcfQ);
+      const pt = pcfPorts[pcfPort];
+      if (pt) pcfInner.position.copy(pt.local).negate();
+      pcfInner.children.forEach(m => { if (m.userData.portIdx != null) m.material = m.userData.portIdx === pcfPort ? PORT_ON : PORT_MAT; });
+      pcfPrevGroup.updateMatrixWorld(true);
       if (window.__requestRender) window.__requestRender(2);
+    }
+    const setXYZ = P => { $('pcfOx').value = P[0]; $('pcfOy').value = P[1]; $('pcfOz').value = P[2]; };
+    // Pone el extremo elegido en sus coordenadas del archivo y sin giro: si el PCF está en coordenadas de planta
+    // (los que exporta la maqueta o Plant 3D con el mismo origen), el spool cae justo donde fue diseñado.
+    function pcfToFile() {
+      const pt = pcfPorts[pcfPort]; if (!pt) return;
+      pcfQ.identity(); setXYZ(pt.p.slice(0, 3).map(Math.round)); applyPcfTransform();
     }
     function loadPcfPreview(name, text) {
       clearPcfPreview();
@@ -66,11 +99,11 @@
       const parsed = window.MaquetaPCF.parse(text), comps = parsed.comps;
       const skipped = Object.keys(parsed.skipped).map(k => `${parsed.skipped[k]} ${k}`).join(', ');
       if (!comps.length) { alertBox(`No se encontraron componentes válidos en el archivo .pcf.${skipped ? ` Piezas no reconocidas: ${skipped}.` : ''}`); return; }
-      // Centrar en el primer punto del PCF para ubicarlo fácil con los controles X/Y/Z (una OLET no tiene extremos: usa su centro)
+      // Geometría local centrada en el primer punto del PCF (una OLET no tiene extremos: usa su centro)
       const p0 = comps[0].e[0] || comps[0].c;
       const P = a => new V((a[0] - p0[0]) / 1000, (a[2] - p0[2]) / 1000, -(a[1] - p0[1]) / 1000);
-      const grp = new THREE.Group();
-      grp.name = 'pcfPreview';
+      const grp = new THREE.Group(), inner = new THREE.Group();
+      grp.name = 'pcfPreview'; grp.add(inner);
       const addCyl = (a, b, r1, r2, desc, isPipe = false) => {
         const d = new V().subVectors(b, a), L = d.length();
         if (L < 1e-4) return;
@@ -79,7 +112,7 @@
         m.position.copy(a).addScaledVector(d, 0.5);
         m.quaternion.setFromUnitVectors(PCF_UP, d.normalize());
         m.userData.info = { t: `Preview PCF · ${name}`, d: desc || 'Componente PCF en previsualización' };
-        grp.add(m);
+        inner.add(m);
       };
       const odOf = dn => PCF_OD[dn] || dn * 0.0254 * 1.15;
       comps.forEach(c => {
@@ -117,13 +150,103 @@
           addCyl(a, b, od / 2, od / 2, c.desc || (c.t === 'PIPE' ? 'Caño PCF' : `${c.t} PCF`), c.t === 'PIPE');
         }
       });
-      pcfPrevGroup = grp;
-      pcfRotStep = 0;
+      // Puertos: esfera y rótulo P1, P2… en cada extremo libre (no se tocan: el clic pasa a la maqueta)
+      pcfPorts = findPcfPorts(comps);
+      pcfPorts.forEach((pt, k) => {
+        pt.local = P(pt.p);
+        const r = Math.max(0.018, odOf(pt.bore || 2) * 0.45);
+        const m = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), PORT_MAT);
+        m.position.copy(pt.local); m.renderOrder = 30; m.userData.portIdx = k; m.userData.noRay = true;
+        inner.add(m);
+        if (CSS2DObject) {
+          const div = document.createElement('div'); div.className = 'lbl pcf-port'; div.textContent = 'P' + pt.n;
+          const l = new CSS2DObject(div); l.position.copy(pt.local).add(new V(0, r + 0.04, 0)); l.userData.noRay = true; inner.add(l);
+        }
+      });
+      const sel = $('pcfPortSel');
+      if (sel) sel.innerHTML = pcfPorts.map((pt, k) => `<option value="${k}">P${pt.n} · ${esc(String(pt.d).slice(0, 42))}${pt.bore ? ' · ' + inchTxt(pt.bore) : ''}</option>`).join('');
+      pcfPort = 0;
+      pcfPrevGroup = grp; pcfInner = inner; pcfFile = name;
       scene.add(pcfPrevGroup);
-      applyPcfTransform();
+      // Si el archivo trae coordenadas de planta que caen dentro de la maqueta, se muestra en su lugar
+      const box = new THREE.Box3();
+      scene.children.forEach(o => { if (o !== grp && o.isObject3D && o.visible && !o.isLight) box.expandByObject(o); });
+      const home = pcfPorts[0] ? plantToW(pcfPorts[0].p[0], pcfPorts[0].p[1], pcfPorts[0].p[2]) : null;
+      const inPlace = home && !box.isEmpty() && box.expandByScalar(1).containsPoint(home);
+      pcfQ.identity();
+      if (inPlace) pcfToFile();
+      else { if (!$('pcfOx').value) setXYZ([1400, -4000, 1000]); applyPcfTransform(); }
       if (pcfPrevCtrls) pcfPrevCtrls.hidden = false;
-      if (pcfPrevStatus) pcfPrevStatus.textContent = `Cargado: ${name} (${comps.length} piezas en magenta). Ajustá X/Y/Z o rotá para verificar.${skipped ? ` Quedaron afuera, sin reconocer: ${skipped}.` : ''}`;
+      if (pcfPrevStatus) pcfPrevStatus.textContent = `Cargado: ${name} (${comps.length} piezas en magenta, ${pcfPorts.length} extremo${pcfPorts.length === 1 ? '' : 's'} libre${pcfPorts.length === 1 ? '' : 's'}). ` +
+        (inPlace ? 'Quedó en las coordenadas del archivo. ' : 'Elegí el extremo y tocá «Anclar en 3D» para apoyarlo en una brida o boca. ') +
+        (skipped ? `Quedaron afuera, sin reconocer: ${skipped}.` : '');
       flyToObjs([pcfPrevGroup]);
+    }
+
+    /* «Anclar en 3D»: el próximo toque en la maqueta fija el extremo elegido. Imán, en orden: boca abierta de una línea
+       PCF (punta exacta), extremo de brida o válvula PCF, punto de snap de bridas y boquillas, o el punto tocado. */
+    let pcfEnds = null;
+    function pcfSnapEnds() {
+      if (pcfEnds) return pcfEnds;
+      pcfEnds = [];
+      const P = window.MaquetaPCF, reg = app.pcfReg;
+      if (!P || !reg) return pcfEnds;
+      P.openEnds([...reg.values()], 'planta', { gap: 6 }).forEach(b => pcfEnds.push({ w: plantToW(b.p[0], b.p[1], b.p[2]), pri: 0, lbl: `boca abierta de ${b.id} (${b.t})` }));
+      reg.forEach(rec => (rec.comps || []).forEach(c => {
+        if (c.t !== 'FLANGE' && c.t !== 'VALVE') return;
+        (c.ew || []).forEach(p => pcfEnds.push({ w: plantToW(p[0], p[1], p[2]), pri: 1, lbl: `${c.t === 'FLANGE' ? 'brida' : 'válvula'} de ${rec.id}` }));
+      }));
+      return pcfEnds;
+    }
+    function pcfSnap(pt) {
+      let best = null, bd = Infinity;
+      pcfSnapEnds().forEach(x => { const d = x.w.distanceTo(pt) + x.pri * 0.03; if (d < 0.16 && d < bd) { bd = d; best = x; } });
+      if (best) return { w: best.w.clone(), lbl: best.lbl };
+      let sn = null, sd = 0.16;
+      (SNAP_POINTS || []).forEach(x => { const d = x.pos.distanceTo(pt); if (d < sd) { sd = d; sn = x; } });
+      if (sn) return { w: sn.pos.clone(), lbl: sn.label || 'punto de snap' };
+      return { w: pt.clone(), lbl: 'punto tocado' };
+    }
+    function pcfPickEnd(msg) {
+      if (!pcfPicking) return;
+      pcfPicking = false;
+      if (pickHook === pcfOnPick) pickHook = null;
+      if (pcfPrevGroup) pcfPrevGroup.userData.noRay = false;
+      if ($('pcfPickBtn')) $('pcfPickBtn').classList.remove('on');
+      if (msg && pcfPrevStatus) pcfPrevStatus.textContent = msg;
+    }
+    function pcfOnPick(hits) {
+      if (!pcfPicking) return false;
+      const h = hits.find(x => { for (let o = x.object; o; o = o.parent) if (o === pcfPrevGroup) return false; return true; });
+      if (!h) return true;
+      const t = pcfSnap(h.point), P = wToPlant(t.w), pt = pcfPorts[pcfPort];
+      setXYZ(P); applyPcfTransform();
+      const msg = `P${pt ? pt.n : 1} apoyado en ${t.lbl}: X ${P[0]} · Y ${P[1]} · Z ${P[2]} mm. Girá con los botones: el extremo no se mueve.`;
+      pcfPickEnd(msg);
+      if (typeof infoBox !== 'undefined' && infoBox) infoBox.innerHTML = `<b>Spool PCF anclado</b><p>${esc(msg)}</p>`;
+      return true;
+    }
+    function pcfPickStart() {
+      if (!pcfPrevGroup) return;
+      if (pcfPicking) { pcfPickEnd('Anclaje cancelado.'); return; }
+      if (window.__pcfUI && window.__pcfUI.isOpen && window.__pcfUI.isOpen()) window.__pcfUI.close();
+      if (measuring) setMeasureMode(false);
+      if (window.matchMedia('(max-width:760px)').matches && typeof setSideOpen === 'function') setSideOpen(false);
+      pcfPicking = true;
+      pickHook = pcfOnPick;
+      pcfPrevGroup.userData.noRay = true;
+      $('pcfPickBtn').classList.add('on');
+      const pt = pcfPorts[pcfPort];
+      if (pcfPrevStatus) pcfPrevStatus.textContent = `Tocá una brida, válvula, boquilla o punto de la maqueta para apoyar P${pt ? pt.n : 1} (Esc cancela)…`;
+      // en el celular el panel se cierra para tocar la maqueta: la indicación va al cuadro de abajo
+      if (typeof infoBox !== 'undefined' && infoBox) infoBox.innerHTML = `<b>Anclar spool PCF</b><p>Tocá la brida, válvula o boca donde apoyar P${pt ? pt.n : 1}. Esc cancela.</p>`;
+    }
+    // giro de 90° alrededor de un eje de planta (X este, Y norte, Z vertical), siempre sobre el extremo anclado
+    const PLANT_AXIS = { x: new V(1, 0, 0), y: new V(0, 0, -1), z: new V(0, 1, 0) };
+    function pcfRotate(ax) {
+      if (!pcfPrevGroup) return;
+      pcfQ.premultiply(new THREE.Quaternion().setFromAxisAngle(PLANT_AXIS[ax], Math.PI / 2));
+      applyPcfTransform();
     }
     if (pcfDrop) {
       const readPcfFile = f => {
@@ -145,15 +268,25 @@
         readPcfFile(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]);
       });
       ['pcfOx', 'pcfOy', 'pcfOz'].forEach(id => { if ($(id)) $(id).addEventListener('input', applyPcfTransform); });
-      if ($('pcfRotY')) $('pcfRotY').addEventListener('click', () => { pcfRotStep = (pcfRotStep + 1) % 4; applyPcfTransform(); });
+      if ($('pcfPortSel')) $('pcfPortSel').addEventListener('change', () => {
+        // cambiar de extremo no mueve el spool: el nuevo extremo toma las coordenadas donde está ahora
+        const k = +$('pcfPortSel').value || 0, pt = pcfPorts[k];
+        if (!pt || !pcfInner) return;
+        const w = pcfInner.localToWorld(pt.local.clone());
+        pcfPort = k; setXYZ(wToPlant(w)); applyPcfTransform();
+      });
+      ['x', 'y', 'z'].forEach(ax => { const b = $('pcfRot' + ax.toUpperCase()); if (b) b.addEventListener('click', () => pcfRotate(ax)); });
+      if ($('pcfPickBtn')) $('pcfPickBtn').addEventListener('click', pcfPickStart);
+      if ($('pcfHome')) $('pcfHome').addEventListener('click', pcfToFile);
       if ($('pcfFit')) $('pcfFit').addEventListener('click', () => { if (pcfPrevGroup) flyToObjs([pcfPrevGroup]); });
       if ($('pcfClear')) $('pcfClear').addEventListener('click', clearPcfPreview);
+      window.addEventListener('keydown', e => { if (e.key === 'Escape' && pcfPicking) pcfPickEnd('Anclaje cancelado.'); });
     }
 
     renderPunch();
     setTab('capas');
     const avStates = ST_KEYS.map(k => ({ k, n: ST[k].n, c: '#' + ST[k].c.toString(16).padStart(6, '0') }));
-    window.__ctlUI = { items: itemList, PUNCH, pins, buildMTO, setColMode, setTab, stateOf, setState, avStates, exportEstado, importEstado, mtoRows, mtoCSV, itemOfObj, TP: () => TP, JNT, LZ, comisExport, comisImport, setPrbSub, STORE, tqSet, lzSet, tpMatOf, abStateOf, uniones: { list: () => weldList(), csv: () => weldCSV() }, informe: { html: informeHtml, whatsapp: whatsappText, print: printObraReport }, bocas: { calc: bocCalc, revisar: bocRevisar, render: renderBocas, reg: () => app.pcfReg } };
+    window.__ctlUI = { items: itemList, PUNCH, pins, buildMTO, setColMode, setTab, stateOf, setState, avStates, exportEstado, importEstado, mtoRows, mtoCSV, itemOfObj, TP: () => TP, JNT, LZ, comisExport, comisImport, setPrbSub, STORE, tqSet, lzSet, tpMatOf, abStateOf, pcfPrev: { load: loadPcfPreview, ports: () => pcfPorts, group: () => pcfPrevGroup, pick: pcfPickStart, rotate: pcfRotate, toFile: pcfToFile }, uniones: { list: () => weldList(), csv: () => weldCSV() }, informe: { html: informeHtml, whatsapp: whatsappText, print: printObraReport }, bocas: { calc: bocCalc, revisar: bocRevisar, render: renderBocas, reg: () => app.pcfReg } };
     document.querySelectorAll('#ctlSaved, .ctl-saved').forEach(el => { el.textContent = storageStatusText(); el.classList.toggle('bad', !STORE.ok); });
   })();
 

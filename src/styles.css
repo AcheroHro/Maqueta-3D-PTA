@@ -219,6 +219,7 @@ select option{background:var(--panel-solid);color:var(--ink)}
 .lbl.noz{font-size:10.5px;padding:1px 4.5px;border-radius:99px;background:#fff;color:#c81e1e;border-color:#c81e1e}
 .lbl.ti{font:600 10.5px var(--mono);background:#fff7ed;color:#c2410c;border-color:#fb923c}
 .lbl.dim{font:600 10.5px var(--mono);background:rgba(17,24,39,.88);color:#fef08a;border-color:#facc15}
+.lbl.pcf-port{font:700 10.5px var(--mono);background:#0e7490;color:#fff;border-color:#fff;padding:1px 5px}
 .lbl.meas{font:600 11px var(--mono);background:#ff4f00;color:#fff;border-color:#fff;padding:3px 7px}
 .lbl.obra{font:600 10.5px var(--font);background:#ecfdf5;color:#065f46;border:1px dashed #10b981}
 .lbl.sup{font:600 10.5px var(--font);background:#fffbeb;color:#92400e;border:1px dashed #d97706}
@@ -513,3 +514,8 @@ body.pcf-open #info{display:none}
 .boc-t{font-size:11px;color:var(--mute)}
 .boc-sub{margin-top:6px}
 .boc-sub summary{cursor:pointer;font-size:12px;color:var(--mute)}
+
+/* Previsualizador PCF: anclaje */
+.pcf-port-l{display:flex;flex-direction:column;gap:2px;font-size:11.5px;color:var(--mute);margin-top:4px}
+.pcf-port-l select{font:inherit;font-size:12px;padding:3px 4px;border:1px solid var(--line);border-radius:6px;background:var(--panel-solid);color:var(--ink);max-width:100%}
+#pcfPickBtn.on{background:var(--acc);border-color:var(--acc);color:#fff}

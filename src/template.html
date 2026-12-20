@@ -137,13 +137,22 @@
       </div>
       <div id="pcfPrevStatus" class="mto-n"></div>
       <div id="pcfPrevCtrls" hidden>
-        <div class="mto-mg" style="margin-top:4px">Posición (mm):
-          <label>X <input type="number" id="pcfOx" step="50" value="1400" style="width:58px"></label>
-          <label>Y <input type="number" id="pcfOy" step="50" value="1000" style="width:58px"></label>
-          <label>Z <input type="number" id="pcfOz" step="50" value="4000" style="width:58px"></label>
+        <label class="pcf-port-l">Extremo a apoyar <select id="pcfPortSel"></select></label>
+        <div class="mto-mg" style="margin-top:4px" title="Coordenadas de planta en mm, como en el PCF: X este, Y norte, Z elevación">Extremo en planta (mm):
+          <label>X <input type="number" id="pcfOx" step="50" style="width:66px"></label>
+          <label>Y <input type="number" id="pcfOy" step="50" style="width:66px"></label>
+          <label>Z <input type="number" id="pcfOz" step="50" style="width:66px"></label>
         </div>
         <div class="row-btn">
-          <button type="button" id="pcfRotY" class="sm">Rotar 90° Y</button>
+          <button type="button" id="pcfPickBtn" class="sm" title="El próximo toque en la maqueta apoya el extremo elegido (imán a bocas abiertas, bridas, válvulas y boquillas)">Anclar en 3D</button>
+          <button type="button" id="pcfHome" class="sm" title="Pone el spool en las coordenadas que trae el archivo, sin giro">Coordenadas del archivo</button>
+        </div>
+        <div class="row-btn">
+          <button type="button" id="pcfRotX" class="sm" title="Gira 90° alrededor del eje X de planta, sobre el extremo anclado">Girar X 90°</button>
+          <button type="button" id="pcfRotY" class="sm" title="Gira 90° alrededor del eje Y de planta, sobre el extremo anclado">Girar Y 90°</button>
+          <button type="button" id="pcfRotZ" class="sm" title="Gira 90° alrededor de la vertical, sobre el extremo anclado">Girar Z 90°</button>
+        </div>
+        <div class="row-btn">
           <button type="button" id="pcfFit" class="sm">Enfocar</button>
           <button type="button" id="pcfClear" class="sm">Quitar</button>
         </div>
