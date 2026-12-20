@@ -12,8 +12,8 @@ Maqueta 3D CAD interactiva **100% offline** para seguimiento de montaje, control
   - `avance-default.json`: estado de avance base por elemento.
   - `pcf-skey.json`: reglas para completar el SKEY al exportar PCF (ver punto 5).
 - `src/js/scene/` — Escena 3D Three.js, en partes que `build.py` junta en orden en un solo `scene.js`:
-  `00-base` (renderer, cámara, luces, materiales y `PIPE_SPEC_TABLE`, la tabla única de diámetros, bridas, largos de válvula y codos SW por DN), `10-biblioteca-valvulas-accesorios`, `20-equipos-civil-tanques`,
-  `30-skids`, `40-interconexion` (spools PCF de obra), `50-cotas-ergonomia`, `60-flujos-simulador` y
+  `00-base` (renderer, cámara, luces, materiales y `PIPE_SPEC_TABLE`, la tabla única de diámetros, bridas, largos de válvula y codos SW por DN), `10-biblioteca-valvulas-accesorios` (también los modelos de válvula de los spools y el manifold con manómetro), `20-equipos-civil-tanques`,
+  `30-skids`, `40-motor-spools` (motor que dibuja los spools PCF de obra), `45-interconexiones-obra` (interconexiones, aire, Agua Demi e instrumentos de obra), `50-cotas-ergonomia`, `60-flujos-simulador` y
   `70-detalle-render-registro` (bulonería, Rayos X, despiece, datos para el panel).
 - `src/js/pcf-export.js` — Exportador PCF (funciones puras, sin DOM): arma el archivo, completa SKEY, verifica la línea y cuenta bocas abiertas y juntas.
 - `src/js/ui/` — Interacción y panel de obra, en partes que `build.py` junta en orden en un solo `ui.js`:
@@ -42,7 +42,7 @@ Después de escribir la página corre la **prueba de la escena 3D** (`scripts/te
 - las uniones bridadas con espárragos;
 - los elementos de avance y el MTO completo.
 
-La tolerancia es 0,2 mm y no importa en qué orden se arman las piezas. Sirve para reordenar o partir el código (por ejemplo `40-interconexion`) y comprobar que la maqueta no se movió ni un milímetro. Si la escena cambió a propósito (una línea nueva, una cota corregida), revisá la lista de diferencias que muestra y guardá la foto nueva:
+La tolerancia es 0,2 mm y no importa en qué orden se arman las piezas. Sirve para reordenar o partir el código (por ejemplo cuando se partió `40-interconexion` en `40-motor-spools` y `45-interconexiones-obra`) y comprobar que la maqueta no se movió ni un milímetro. Si la escena cambió a propósito (una línea nueva, una cota corregida), revisá la lista de diferencias que muestra y guardá la foto nueva:
 ```bash
 node scripts/test_escena.js --actualizar
 ```
