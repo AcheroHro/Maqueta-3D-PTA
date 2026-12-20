@@ -39,7 +39,10 @@
 <section id="pcfDlg" class="pcf-dlg" hidden role="dialog" aria-labelledby="pcfTitle">
   <div class="pcf-h">
     <b id="pcfTitle">Exportar PCF <span id="pcfCount" class="pcf-count"></span></b>
-    <button type="button" id="pcfClose" class="sm icon-btn" aria-label="Cerrar exportar PCF" title="Cerrar (Esc)">✕</button>
+    <span class="pcf-hbtn">
+      <button type="button" id="pcfMin" class="sm pcf-min" aria-expanded="true" aria-controls="pcfDlg" title="Achicar el panel a una barra para ver la maqueta; los toques en la maqueta siguen sumando o sacando líneas">Minimizar</button>
+      <button type="button" id="pcfClose" class="sm icon-btn" aria-label="Cerrar exportar PCF" title="Cerrar (Esc)">✕</button>
+    </span>
   </div>
   <p class="pcf-hint">Tocá las cañerías en la maqueta, sus rótulos o marcalas en la lista: cada toque suma o saca la línea completa. Salen tal como están en la maqueta, con los ajustes de obra.</p>
   <div class="pcf-tools">

@@ -400,6 +400,7 @@
       if (fly && focus) frame(objsOfLine(focus));
     }
     function open(id) {
+      if (id && isMin()) setMin(false);
       if (dlg.hidden) {
         dlg.hidden = false;
         document.body.classList.add('pcf-open');
@@ -419,8 +420,19 @@
       }
       update();
     }
+    // Minimizar (20/12): el panel queda como una barra chica; la selección, los colores y los toques siguen igual
+    function setMin(on) {
+      on = !!on;
+      dlg.classList.toggle('min', on);
+      $('pcfMin').textContent = on ? 'Ver lista' : 'Minimizar';
+      $('pcfMin').setAttribute('aria-expanded', on ? 'false' : 'true');
+      if (on) $('pcfStatus').textContent = sel.size ? 'Tocá más cañerías para sumar o sacar líneas.' : 'Tocá las cañerías que quieras exportar.';
+      requestRender(2);
+    }
+    const isMin = () => dlg.classList.contains('min');
     function close() {
       if (dlg.hidden) return;
+      setMin(false);
       dlg.hidden = true;
       document.body.classList.remove('pcf-open');
       btn.classList.remove('on');
@@ -486,7 +498,8 @@
       const b = e.target.closest('[data-focus]'); if (!b) return;
       focus = b.dataset.focus; renderList(); render(); frame(objsOfLine(focus)); requestRender(3);
     });
-    btn.addEventListener('click', () => { if (dlg.hidden) open(); else close(); });
+    btn.addEventListener('click', () => { if (dlg.hidden) open(); else if (isMin()) setMin(false); else close(); });
+    $('pcfMin').addEventListener('click', () => setMin(!isMin()));
     $('pcfClose').addEventListener('click', close);
     $('pcfGo').addEventListener('click', () => {
       if (!lastSet || !lastSet.ok.length) return;
@@ -514,7 +527,7 @@
       infoBox.appendChild(box);
     });
     window.__pcfUI = {
-      open, close, isOpen: () => !dlg.hidden, toggle, select, setLine, lineOf, refresh, setFilter, addConnected,
+      open, close, isOpen: () => !dlg.hidden, minimize: setMin, isMinimized: isMin, toggle, select, setLine, lineOf, refresh, setFilter, addConnected,
       filter: () => avf, connections: () => conn(), neighbors: id => [...neighbors(id)].map(([k, n]) => ({ id: k, n })),
       selection: () => IDS.filter(id => sel.has(id)), current: () => focus, lastSet: () => lastSet,
       lastExport: () => { const it = lastSet && lastSet.items.find(x => x.id === focus); return it ? it.exp : null; },

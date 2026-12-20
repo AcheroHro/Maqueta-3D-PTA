@@ -406,6 +406,14 @@ label.chk.sm{font-size:11px;margin:0}
 body.pcf-open #info{display:none}
 /* fase 2: varias líneas, lista por skid, rótulos y ZIP */
 .pcf-count{font-weight:600;font-size:11.5px;color:#c026d3;margin-left:4px}
+/* Panel minimizado (pedido del usuario 20/12): queda una barra con el contador, Descargar y el último aviso;
+   los toques en la maqueta siguen sumando o sacando líneas y la selección no se pierde */
+.pcf-hbtn{display:inline-flex;align-items:center;gap:6px;flex:none}
+.pcf-min{min-height:32px;padding:0 12px;font-weight:600}
+.pcf-dlg.min{max-height:none;overflow:visible;gap:6px;padding:8px 11px}
+.pcf-dlg.min > :not(.pcf-h):not(.pcf-foot){display:none}
+.pcf-dlg.min .pcf-min{background:#d946ef;border-color:#a21caf;color:#fff}
+.pcf-dlg.min .pcf-status{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pcf-tools{display:flex;gap:6px}
 .pcf-tools input{flex:1;min-width:0;font:inherit;font-size:12.5px;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel-solid);color:var(--ink)}
 .pcf-list{flex:none;max-height:26vh;overflow-y:auto;border:1px solid var(--line-soft);border-radius:8px;padding:0 6px 4px}
@@ -447,4 +455,8 @@ body.pcf-open #info{display:none}
   .pcf-foot{bottom:-11px;margin-bottom:-11px;padding-bottom:11px}
   .pcf-dlg > .pcf-hint,.pcf-dlg > .pcf-note{display:none}
   .pcf-lab{font-size:10px}
+  .pcf-min{min-height:44px;min-width:96px;font-size:14px}
+  .pcf-dlg.min{max-height:none;padding:8px 10px}
+  .pcf-dlg.min .pcf-foot{bottom:auto;margin-bottom:0;padding-bottom:0}
+  .pcf-dlg.min #pcfGo{min-height:44px}
 }
