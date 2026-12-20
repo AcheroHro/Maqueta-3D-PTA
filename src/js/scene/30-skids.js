@@ -610,12 +610,7 @@
       });
     });
   }
-  const PCF_DN = { 0.5: 15, 0.75: 20, 1: 25, 1.25: 32, 1.5: 40, 2: 50, 3: 80, 4: 100, 6: 150 };
-  if (OD[150] === undefined) OD[150] = 0.1683;   // 6" (boca del embudo abierto)
-  const PCF_IN = { 15: '½"', 20: '¾"', 25: '1"', 32: '1¼"', 40: '1½"', 50: '2"', 80: '3"', 100: '4"', 150: '6"' };
   const pdn = b => PCF_DN[b] || (b >= 5 ? 150 : b >= 3.5 ? 100 : b >= 2.5 ? 80 : b >= 1.75 ? 50 : b >= 1.4 ? 40 : b >= 1.1 ? 32 : b >= 0.9 ? 25 : b >= 0.6 ? 20 : 15);
-  if (LEN[20] === undefined) LEN[20] = (LEN[15] + LEN[25]) / 2;
-  if (LEN[32] === undefined) LEN[32] = (LEN[25] + LEN[40]) / 2;
   const pcfP = p => new V((p[0] + PCF_OFF) / 1000, p[2] / 1000, -p[1] / 1000);
   const PCF_SVC = { L01: 'dem', L02: 'dem', L03: 'vac', L04: '98', L05: '98', L06: 'vac', L07: '98', L08: '98', L09: 'vac', L10: '98', L11: '98', L12: 'vac', L13: 'air', L14: 'dil', 'L01-HRL': 'dil', 'L01-B': 'dil' };
   const PCF_KEEP = PCF_KEEP_RE;   // 13/12: el embudo abierto ya no se conserva de la maqueta anterior; sale del PCF (L10)

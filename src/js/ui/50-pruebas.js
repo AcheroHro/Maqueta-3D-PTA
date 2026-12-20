@@ -159,7 +159,7 @@
     /* ---- b) Torqueo de uniones bridadas ---- */
     const TQST = { sin: ['Sin marcar', 0x9aa3ad], pre: ['Presentada', 0xf0a020], tq: ['Torqueada', 0x2f7ed8], ver: ['Verificada', 0x1f9d55] };
     const TQ_KEYS = Object.keys(TQST);
-    const FLDN2 = { 0.089: '½"', 0.099: '¾"', 0.108: '1"', 0.117: '1¼"', 0.127: '1½"', 0.152: '2"', 0.190: '3"', 0.229: '4"' };
+    const FLDN2 = CTL.FL_TO_LABEL;
     const DIA2 = { 0.0127: '½"', 0.0159: '⅝"' };
     const mmKey = p => [p.x, p.y, p.z].map(v => Math.round(v * 1000)).join(',');
     const JNT = ((window.__bolts && window.__bolts.list) || []).filter(j => j.p).map(j => {

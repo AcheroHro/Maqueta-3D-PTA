@@ -1,8 +1,6 @@
 // @parte scene.js · 40-interconexion · spools PCF de obra: interconexión, aire, Agua Demi y manifolds. No corre suelta: build.py junta las partes en orden y saca esta línea.
   // --- Spools dibujados por el usuario en su app (PCF) y ubicados en la maqueta (12/12/2026) ---
   //     place: origen del PCF en mundo (O), eje X del PCF (ux) y eje Z del PCF (uz) en mundo.
-  const SP_OD = { 0.5: 0.0213, 0.75: 0.0267, 1: 0.0334, 1.25: 0.0422, 1.5: 0.0483, 2: 0.0603, 3: 0.0889, 4: 0.1143 };
-  const SP_FL = { 0.5: 0.089, 0.75: 0.099, 1: 0.108, 1.25: 0.117, 1.5: 0.127, 2: 0.152, 3: 0.190, 4: 0.229 };
   const SPOOL_USE = [];   // spools PCF colocados en la maqueta (para el MTO)
   function placeSpool(g, key, O, ux, uz, mat, info, layer) {
     const sp = OBRA_SPOOLS[key];
@@ -335,7 +333,6 @@
 
   // 13/12 (pedido del usuario): recorrido con codos 90° socket weld 3000 (ASME B16.11) en cada quiebre, en lugar de
   // esferas. Centro a fondo de casquillo según B16.11; casquillos en los dos extremos del codo.
-  const SW_CE = { 25: 0.0224, 32: 0.0270, 40: 0.0318, 50: 0.0381 };
   function swRun(g, pts, dn, mat, info, layer) {
     const od = OD[dn], e = SW_CE[dn] || od * 0.66;
     const P = pts.map(q => q.clone()), segA = [P[0]], segB = [];
@@ -528,7 +525,6 @@
     // 16/12 (fotos reales G1 y G2): spool de 3/4" compuesto por brida SO 3/4" #150 (4 bulones), niple A53 SCH40 L=100 mm
     // y válvula esférica VALBOL 3 piezas A105 de 3/4" (soldada SW lado niple × roscada hembra salida) con manija roja.
     {
-      if (LEN[20] === undefined) LEN[20] = 0.085;
       const mA105 = M(0xa9b0b6, { metalness: 0.68, roughness: 0.36 });      // acero al carbono A105 / niple SCH40
       const mNut  = M(0x9a895c, { metalness: 0.72, roughness: 0.38 });      // tuercas zincado/bronce de brida
       const mStud = M(0x3a3e44, { metalness: 0.65, roughness: 0.45 });      // espárragos brida 3/4"

@@ -12,7 +12,7 @@ Maqueta 3D CAD interactiva **100% offline** para seguimiento de montaje, control
   - `avance-default.json`: estado de avance base por elemento.
   - `pcf-skey.json`: reglas para completar el SKEY al exportar PCF (ver punto 5).
 - `src/js/scene/` — Escena 3D Three.js, en partes que `build.py` junta en orden en un solo `scene.js`:
-  `00-base` (renderer, cámara, luces, materiales), `10-biblioteca-valvulas-accesorios`, `20-equipos-civil-tanques`,
+  `00-base` (renderer, cámara, luces, materiales y `PIPE_SPEC_TABLE`, la tabla única de diámetros, bridas, largos de válvula y codos SW por DN), `10-biblioteca-valvulas-accesorios`, `20-equipos-civil-tanques`,
   `30-skids`, `40-interconexion` (spools PCF de obra), `50-cotas-ergonomia`, `60-flujos-simulador` y
   `70-detalle-render-registro` (bulonería, Rayos X, despiece, datos para el panel).
 - `src/js/pcf-export.js` — Exportador PCF (funciones puras, sin DOM): arma el archivo, completa SKEY, verifica la línea y cuenta bocas abiertas y juntas.

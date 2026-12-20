@@ -43,12 +43,11 @@
     const PORT_MAT = new THREE.MeshBasicMaterial({ color: 0x22d3ee, depthTest: false, transparent: true, opacity: 0.9 });
     const PORT_ON = new THREE.MeshBasicMaterial({ color: 0xfacc15, depthTest: false, transparent: true, opacity: 0.95 });
     const PCF_UP = new V(0, 1, 0);
-    const PCF_OD = CTL.SP_OD || { 0.5: 0.0213, 0.75: 0.0267, 1: 0.0334, 1.25: 0.0422, 1.5: 0.0483, 2: 0.0603, 3: 0.0889, 4: 0.1143 };
-    const PCF_FL = { 0.5: 0.089, 0.75: 0.099, 1: 0.108, 1.25: 0.117, 1.5: 0.127, 2: 0.152, 3: 0.190, 4: 0.229 };
+    const PCF_OD = CTL.SP_OD, PCF_FL = CTL.SP_FL;   // tabla dimensional única (scene/00-base.js)
     // planta (mm, como el PCF: X este, Y norte, Z elevación) ↔ mundo de la maqueta (m, Y arriba)
     const plantToW = (X, Y, Z) => new V(X / 1000, Z / 1000, -Y / 1000);
     const wToPlant = w => [Math.round(w.x * 1000), Math.round(-w.z * 1000), Math.round(w.y * 1000)];
-    const inchTxt = b => { const IN = { 0.5: '½"', 0.75: '¾"', 1.25: '1¼"', 1.5: '1½"' }; return IN[b] || (b ? b + '"' : ''); };
+    const inchTxt = b => CTL.IN_BY_BORE[b] || (b ? b + '"' : '');
 
     // Extremos libres del PCF: los puntos donde no concurre otra pieza (a menos de 1 mm). Bridas y válvulas primero.
     function findPcfPorts(comps) {

@@ -1,6 +1,6 @@
 // @parte ui.js · 30-mto · pestaña MTO: MTO automático y consulta rápida de materiales. No corre suelta: build.py junta las partes en orden y saca esta línea.
     /* =================== 2. MTO AUTOMÁTICO =================== */
-    const IN = { 0.5: '½"', 0.75: '¾"', 1: '1"', 1.25: '1¼"', 1.5: '1½"', 2: '2"', 3: '3"', 4: '4"' };
+    const IN = CTL.IN_BY_BORE;   // tabla dimensional única (scene/00-base.js)
     const inch = b => IN[b] || (b ? b + '"' : '');
     const clean = d => String(d || '').replace(/\s*pos\.\s*[\d/]+/gi, '').replace(/\s*\(CUSTOM\)/gi, '').replace(/\s*\((?=[^)]*[a-záéíóúñ]{3})[^)]*\)/g, '').replace(/\s+/g, ' ').trim();
     const catOf = t => t === 'PIPE' ? 'Cañería' : t === 'VALVE' ? 'Válvulas' : t === 'INSTRUMENT' ? 'Instrumentos' : 'Accesorios y bridas';
@@ -78,7 +78,7 @@
       // d) Bulonería: uniones bridadas encontradas por boltPass()
       const B = (window.__bolts && window.__bolts.list) || [];
       const DIA = { 0.0127: '½"', 0.0159: '⅝"' };
-      const FLDN = { 0.089: '½"', 0.099: '¾"', 0.108: '1"', 0.117: '1¼"', 0.127: '1½"', 0.152: '2"', 0.190: '3"', 0.229: '4"' };
+      const FLDN = CTL.FL_TO_LABEL;
       B.forEach(j => {
         const meshes = (j.ms && j.ms.length) ? j.ms : (j.m ? [j.m] : []);
         const candIds = meshes.map(m => meshItem.get(m) || itemOfObj(m)).filter(Boolean);
