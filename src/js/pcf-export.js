@@ -192,6 +192,158 @@
     return { joints, adj };
   }
 
+  // Bocas abiertas: extremos de una línea que no tocan otra pieza de su línea ni otra línea (punta con punta o sobre el
+  // eje de un caño). opt.gap (mm) es la luz que todavía cuenta como unión: los PCF de obra traen 1–2 mm de junta entre
+  // la cara de la brida y la válvula. Cada boca dice a cuánto está la pieza más cercana de otra línea (near, nearMm),
+  // para ver si está desalineada. Quedan límites de batería, boquillas, venteos, drenajes, instrumentos, tapones y lo
+  // que de verdad falta conectar: la clasificación la hace quien llama.
+  function openEnds(lines, mode, opt) {
+    const gap = (opt && opt.gap) || TOL;
+    const geo = lines.map(line => {
+      const comps = prepare(line, mode, []);
+      const ends = [];
+      comps.forEach((c, i) => {
+        c.e.forEach(p => { if (finite(p)) ends.push({ p, i }); });
+        if (c.br && finite(c.br)) ends.push({ p: c.br, i });
+      });
+      const pipes = comps.map((c, i) => ({ c, i })).filter(x => x.c.t === 'PIPE' && x.c.e.length >= 2 && finite(x.c.e[0]) && finite(x.c.e[1]));
+      // piezas ya unidas entre sí (extremos a menos de TOL): la luz de junta no se cuenta contra ellas. Si no, la cara
+      // libre de una brida slip-on quedaría «unida» a la punta de su propio caño, que está 4,1 mm adentro de la brida.
+      const nb = comps.map(() => new Set());
+      ends.forEach(a => ends.forEach(b => { if (a.i !== b.i && dist(a.p, b.p) < TOL) nb[a.i].add(b.i); }));
+      return { id: line.id, comps, ends, pipes, nb };
+    });
+    const out = [];
+    geo.forEach((A, ai) => A.ends.forEach(x => {
+      if (A.ends.some(b => b.i !== x.i && dist(x.p, b.p) < (A.nb[x.i].has(b.i) ? TOL : gap))) return;
+      let near = null, nearMm = Infinity;
+      geo.forEach((B, bi) => {
+        if (bi === ai) return;
+        B.ends.forEach(q => { const d = dist(x.p, q.p); if (d < nearMm) { nearMm = d; near = B.id; } });
+        B.pipes.forEach(q => { const r = segPoint(x.p, q.c.e[0], q.c.e[1]); if (r.t > 1e-3 && r.t < 1 - 1e-3 && r.d < nearMm) { nearMm = r.d; near = B.id; } });
+      });
+      if (nearMm < gap) return;
+      const c = A.comps[x.i];
+      out.push({ id: A.id, i: x.i, t: c.t, d: c.d, p: x.p.slice(0, 3).map(v => Math.round(v * 10) / 10), bore: +x.p[3] || 0,
+        near, nearMm: Number.isFinite(nearMm) ? Math.round(nearMm * 10) / 10 : null });
+    }));
+    return out;
+  }
+
+  /* ---------- Mapa de uniones ----------
+     Cuenta juntas: cada encuentro de dos piezas es una junta, dentro de la línea o entre líneas (empalmes de campo).
+     El tipo sale de cómo termina cada pieza en ese extremo (SKEY, spec y descripción):
+       BR bridada · BW a tope · SW socket · SO brida slip-on (1 junta, 2 cordones) · PE pegada (CPVC) · RO roscada ·
+       DE derivación soldada sobre el caño (sockolet, stub-in o un extremo que llega al medio de otro caño).
+     Una cara de brida a menos de opt.gap de la cara de enfrente (la junta) cuenta como bridada. Lo que no encuentra
+     pieza de enfrente (boquillas de equipos, límites de batería) no cuenta: eso lo muestra Bocas abiertas. */
+  const JT = ['BW', 'SW', 'SO', 'DE', 'PE', 'RO', 'BR'];
+  const plastOf = c => /CPVC|PVC|PVDF|\bPP\b/i.test(c.spec + ' ' + c.d);
+  function endType(c, k, other) {
+    const sk = (c.skey || '').toUpperCase(), suf = sk.slice(2), pl = plastOf(c);
+    const sock = () => pl ? 'PE' : 'SW';
+    if (c.t === 'PIPE') return '';
+    if (c.t === 'OLET') return k === 'br' ? (suf === 'SW' ? sock() : suf === 'SC' ? 'RO' : 'X') : 'DE';
+    if (c.t === 'FLANGE') {
+      if (k === c.face) return 'BR';
+      return sk === 'FLWN' ? 'BW' : sk === 'FLSO' ? 'SO' : sk === 'FLSI' ? sock() : suf === 'SC' ? 'RO' : 'BW';
+    }
+    if (c.t === 'VALVE') return !sk || suf === 'FL' ? 'BR' : suf === 'SC' ? 'RO' : suf === 'SW' ? sock() : suf === 'BW' ? 'BW' : 'BR';
+    if (c.t === 'INSTRUMENT') return /WAFER|BRIDA|FLANG|\bRF\b/i.test(c.d) ? 'BR' : 'RO';
+    if (c.t === 'UNION' || c.t === 'PLUG') return 'RO';
+    // adaptador CPVC rosca-socket: pegado del lado del caño, roscado del otro
+    if (pl && suf === 'SC' && c.t === 'COUPLING') return other && other.t === 'PIPE' ? 'PE' : 'RO';
+    if (suf === 'SC') return 'RO';
+    if (suf === 'SW') return sock();
+    if (suf === 'BW') return 'BW';
+    return pl ? 'PE' : 'BW';
+  }
+  function jointType(a, ka, b, kb) {
+    const x = endType(a, ka, b), y = endType(b, kb, a);
+    if (x === 'X' || y === 'X') return '';            // stub-in: la soldadura ya se contó sobre el caño principal
+    for (const t of ['BR', 'DE', 'PE', 'RO', 'SO', 'SW', 'BW']) if (x === t || y === t) return t;
+    return plastOf(a) || plastOf(b) ? 'PE' : 'BW';     // caño contra caño
+  }
+  function jointMap(lines, mode, opt) {
+    const gap = (opt && opt.gap) || TOL, rules = (opt && opt.rules) || [];
+    const comps = [], ends = [], pipes = [];
+    lines.forEach(line => prepare(line, mode, rules).forEach(c => {
+      const gi = comps.length;
+      c.line = line.id; comps.push(c);
+      c.e.forEach((p, k) => { if (finite(p)) ends.push({ p, ci: gi, k }); });
+      if (c.br && finite(c.br)) ends.push({ p: c.br, ci: gi, k: 'br' });
+      if (c.t === 'PIPE' && c.e.length >= 2 && finite(c.e[0]) && finite(c.e[1])) pipes.push(gi);
+    }));
+    // grilla de 10 mm para no comparar todos contra todos
+    const cell = p => [0, 1, 2].map(a => Math.floor(p[a] / 10));
+    const grid = new Map();
+    ends.forEach((x, i) => { const k = cell(x.p).join(','); (grid.get(k) || grid.set(k, []).get(k)).push(i); });
+    const around = (p, r) => {
+      const c0 = cell(p), n = Math.ceil(r / 10), out = [];
+      for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) for (let d = -n; d <= n; d++) {
+        const L = grid.get([c0[0] + a, c0[1] + b, c0[2] + d].join(',')); if (L) out.push(...L);
+      }
+      return out;
+    };
+    const mate = ends.map(() => -1), joints = [];
+    const push = (a, b, t, p, bore, kind) => {
+      if (!t) return;
+      const A = comps[a.ci], B = comps[b.ci];
+      joints.push({ t, kind, a: A.line, b: B.line, ta: A.t, da: A.d, tb: B.t, db: B.d, bore: +bore || 0,
+        p: p.slice(0, 3).map(v => Math.round(v * 10) / 10) });
+    };
+    // cara de cada brida: el extremo que no toca un caño ni un accesorio soldado; si los dos tocan, el primero
+    comps.forEach((c, gi) => {
+      if (c.t !== 'FLANGE') return;
+      const touches = k => around(c.e[k], TOL).some(j => ends[j].ci !== gi && dist(ends[j].p, c.e[k]) < TOL && !/FLANGE|VALVE|INSTRUMENT/.test(comps[ends[j].ci].t));
+      c.face = c.e.length >= 2 && touches(0) && !touches(1) ? 1 : 0;
+    });
+    // 1) extremos que coinciden (a menos de TOL): cada pieza que se suma al nudo es una junta más
+    ends.forEach((x, i) => {
+      if (mate[i] >= 0) return;
+      const grp = [i];
+      around(x.p, TOL).forEach(j => { if (j !== i && mate[j] < 0 && dist(x.p, ends[j].p) < TOL && !grp.some(g => ends[g].ci === ends[j].ci)) grp.push(j); });
+      if (grp.length < 2) return;
+      grp.forEach(g => { mate[g] = i; });
+      for (let n = 1; n < grp.length; n++) {
+        const a = ends[grp[n - 1]], b = ends[grp[n]];
+        push(a, b, jointType(comps[a.ci], a.k, comps[b.ci], b.k), x.p, x.p[3] || b.p[3], comps[a.ci].line === comps[b.ci].line ? 'línea' : 'empalme');
+      }
+    });
+    // 2) caras con luz de junta: extremos sueltos a menos de gap, el más cercano primero
+    const cand = [];
+    ends.forEach((x, i) => {
+      if (mate[i] >= 0) return;
+      around(x.p, gap).forEach(j => {
+        if (j <= i || mate[j] >= 0 || ends[j].ci === x.ci) return;
+        const d = dist(x.p, ends[j].p); if (d < gap) cand.push({ i, j, d });
+      });
+    });
+    cand.sort((u, v) => u.d - v.d).forEach(({ i, j }) => {
+      if (mate[i] >= 0 || mate[j] >= 0) return;
+      const a = ends[i], b = ends[j], t = jointType(comps[a.ci], a.k, comps[b.ci], b.k);
+      if (t !== 'BR') return;                           // solo las caras bridadas se separan por la junta
+      mate[i] = mate[j] = i;
+      push(a, b, t, a.p, a.p[3] || b.p[3], comps[a.ci].line === comps[b.ci].line ? 'línea' : 'empalme');
+    });
+    // 3) derivaciones: olet apoyado sobre un caño, o extremo suelto que llega al medio de otro caño
+    const onPipe = (p, self) => pipes.find(pi => pi !== self && (r => r.d < TOL && r.t > 1e-3 && r.t < 1 - 1e-3)(segPoint(p, comps[pi].e[0], comps[pi].e[1])));
+    comps.forEach((c, gi) => {
+      if (c.t !== 'OLET' || !c.c || !finite(c.c)) return;
+      const pi = pipes.find(pj => segPoint(c.c, comps[pj].e[0], comps[pj].e[1]).d < TOL);
+      if (pi == null) return;
+      push({ ci: gi }, { ci: pi }, 'DE', c.c, comps[pi].e[0][3], c.line === comps[pi].line ? 'línea' : 'empalme');
+    });
+    ends.forEach((x, i) => {
+      if (mate[i] >= 0 || comps[x.ci].t === 'OLET') return;
+      const pi = onPipe(x.p, x.ci);
+      if (pi == null) return;
+      mate[i] = i;
+      push(x, { ci: pi }, 'DE', x.p, comps[pi].e[0][3], comps[x.ci].line === comps[pi].line ? 'línea' : 'empalme');
+    });
+    return joints;
+  }
+
   function validate(comps) {
     const errors = [], warnings = [];
     const byType = {}, pipeMm = {}, skeyCount = { pcf: 0, regla: 0, falta: 0 }, missingSkey = {};
@@ -459,7 +611,7 @@
     return out;
   }
 
-  const api = { TOL, PIPE_MIN, toAscii, fromSkid, fromSpool, compileRules, skeyFor, prepare, compilePlant, fitPlant, validate, connections, writePcf, exportLine, exportSet, zip, crc32, parse };
+  const api = { TOL, PIPE_MIN, toAscii, fromSkid, fromSpool, compileRules, skeyFor, prepare, compilePlant, fitPlant, validate, connections, openEnds, jointMap, JT, writePcf, exportLine, exportSet, zip, crc32, parse };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.MaquetaPCF = api;
 })();

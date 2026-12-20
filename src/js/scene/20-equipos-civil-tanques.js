@@ -367,8 +367,8 @@
     });
 
     // Boquillas laterales (cotas geométricamente coherentes confirmadas por usuario!)
-    const nOD = { '3/4"': 0.0267, '1"': 0.0334, '1 1/4"': 0.0422, '1 1/2"': 0.0483, '2"': 0.0603 };
-    const nFL = { '3/4"': 0.099,  '1"': 0.108,  '1 1/4"': 0.117,  '1 1/2"': 0.127,  '2"': 0.152 };
+    const nOD = new Proxy({}, { get: (_, k) => SP_OD[boreOf(k)] });   // por rótulo de boquilla: '1 1/2"'
+    const nFL = new Proxy({}, { get: (_, k) => SP_FL[boreOf(k)] });
     const NOZZLES = [
       ['A',  135, 1.590, '1"',     'Entrada químico · buzo interno hasta +100 mm'],
       ['G1', 300, 1.390, '3/4"',   'Indicador externo nivel superior (cota corregida +1390)'],

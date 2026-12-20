@@ -1,6 +1,6 @@
 // @parte ui.js · 30-mto · pestaña MTO: MTO automático y consulta rápida de materiales. No corre suelta: build.py junta las partes en orden y saca esta línea.
     /* =================== 2. MTO AUTOMÁTICO =================== */
-    const IN = { 0.5: '½"', 0.75: '¾"', 1: '1"', 1.25: '1¼"', 1.5: '1½"', 2: '2"', 3: '3"', 4: '4"' };
+    const IN = CTL.IN_BY_BORE;   // tabla dimensional única (scene/00-base.js)
     const inch = b => IN[b] || (b ? b + '"' : '');
     const clean = d => String(d || '').replace(/\s*pos\.\s*[\d/]+/gi, '').replace(/\s*\(CUSTOM\)/gi, '').replace(/\s*\((?=[^)]*[a-záéíóúñ]{3})[^)]*\)/g, '').replace(/\s+/g, ' ').trim();
     const catOf = t => t === 'PIPE' ? 'Cañería' : t === 'VALVE' ? 'Válvulas' : t === 'INSTRUMENT' ? 'Instrumentos' : 'Accesorios y bridas';
@@ -78,7 +78,7 @@
       // d) Bulonería: uniones bridadas encontradas por boltPass()
       const B = (window.__bolts && window.__bolts.list) || [];
       const DIA = { 0.0127: '½"', 0.0159: '⅝"' };
-      const FLDN = { 0.089: '½"', 0.099: '¾"', 0.108: '1"', 0.117: '1¼"', 0.127: '1½"', 0.152: '2"', 0.190: '3"', 0.229: '4"' };
+      const FLDN = CTL.FL_TO_LABEL;
       B.forEach(j => {
         const meshes = (j.ms && j.ms.length) ? j.ms : (j.m ? [j.m] : []);
         const candIds = meshes.map(m => meshItem.get(m) || itemOfObj(m)).filter(Boolean);
@@ -241,6 +241,65 @@
       });
     }
 
+    /* =================== 2a. MAPA DE UNIONES =================== */
+    // Juntas contadas sobre los PCF dibujados (MaquetaPCF.jointMap): cada encuentro de dos piezas es una junta.
+    // Un empalme entre dos líneas va a la interconexión de obra (es la soldadura de campo); si no hay, a la primera.
+    const WD_LBL = { BW: 'BW', SW: 'SW', SO: 'slip-on', DE: 'deriv.', PE: 'pegadas', RO: 'rosc.', BR: 'bridadas' };
+    const WD_NOM = { BW: 'Soldadura a tope (BW)', SW: 'Soldadura socket (SW)', SO: 'Brida slip-on (2 cordones)', DE: 'Derivación soldada sobre caño', PE: 'Pegada CPVC', RO: 'Roscada', BR: 'Bridada' };
+    const JT_ORDER = t => Object.keys(WD_LBL).indexOf(t);
+    const cordones = (t, n) => t === 'SO' ? 2 * n : /^(BW|SW|DE)$/.test(t) ? n : '';   // pegadas, roscas y bridas no llevan cordón
+    let WELDS = null;
+    function weldList() {
+      if (WELDS) return WELDS;
+      const P = window.MaquetaPCF, reg = app.pcfReg;
+      if (!P || !P.jointMap || !reg) return (WELDS = []);
+      const { rules } = P.compileRules((window.__MAQUETA_DATA__ || {}).PCF_SKEY);
+      const origenOf = rec => !rec ? '' : isExistId(rec.id) ? 'Existente' : rec.src === 'skid' ? 'Skid PCF' : 'Interconexión obra';
+      const rank = id => { const r = reg.get(id); return !r ? 9 : isExistId(id) ? 3 : r.src === 'skid' ? 2 : 1; };
+      WELDS = P.jointMap([...reg.values()], 'planta', { gap: 6, rules }).map(j => {
+        const id = j.a === j.b || rank(j.a) <= rank(j.b) ? j.a : j.b, rec = reg.get(id);
+        return Object.assign(j, { id, otra: j.a === j.b ? '' : (id === j.a ? j.b : j.a), area: areaKey(rec && rec.area), origen: origenOf(rec), dn: inch(j.bore) });
+      }).filter(j => j.origen !== 'Existente');
+      return WELDS;
+    }
+    const weldCount = L => { const n = {}; L.forEach(j => { n[j.t] = (n[j.t] || 0) + 1; }); return n; };
+    const weldShort = (n, slip) => Object.keys(WD_LBL).filter(t => n[t])
+      .map(t => `${n[t]} ${WD_LBL[t]}${t === 'SO' && slip ? ` (${2 * n[t]} cordones)` : ''}`).join(' · ');
+    const weldStrip = L => L.length ? `<div class="mq-welds"><b>Uniones:</b> ${esc(weldShort(weldCount(L), true))}</div>` : '';
+    function weldCSV() {
+      const fa = $('mtoArea').value, fo = $('mtoOrigen').value, fe = ($('mtoEstado') && $('mtoEstado').value) || 'all';
+      const q = s => `"${String(s == null ? '' : s).replace(/"/g, '""')}"`;
+      const sortId = (a, b) => (a.area + a.id).localeCompare(b.area + b.id, 'es', { numeric: true });
+      const rows = weldList().filter(j => (fa === 'all' || j.area === fa) && (fo === 'all' || j.origen === fo) && (fe === 'all' || stMatch(fe, j.id)))
+        .slice().sort((a, b) => sortId(a, b) || JT_ORDER(a.t) - JT_ORDER(b.t));
+      const n = {}, sum = new Map();
+      const out = rows.map(j => {
+        n[j.id] = (n[j.id] || 0) + 1;
+        const it = items.get(j.id), st = ST[stateOf(j.id)] ? ST[stateOf(j.id)].n : 'Sin relevar';
+        const k = `${j.t}|${j.dn}`, s = sum.get(k) || { t: j.t, dn: j.dn, bore: j.bore, n: 0 }; s.n++; sum.set(k, s);
+        return [j.id, it ? it.name : '', j.area, j.origen, st, n[j.id], j.t, WD_NOM[j.t], j.dn, cordones(j.t, 1),
+          `${j.ta} ${j.da}`, `${j.tb} ${j.db}`, j.otra, j.p[0], j.p[1], j.p[2]].map(q).join(';');
+      });
+      const feTxt = $('mtoEstado') ? $('mtoEstado').options[$('mtoEstado').selectedIndex].text : 'Todos';
+      const tot = weldCount(rows);
+      const lines = [[`Mapa de uniones · ${META.proyecto || 'skids'} · ${hoy()} · estado: ${feTxt} · ${rows.length} juntas: ${weldShort(tot, true)}`].map(q).join(';'),
+        ['Spool / Línea', 'Descripción', 'Área', 'Origen', 'Estado', 'Junta N°', 'Tipo', 'Unión', 'DN', 'Cordones', 'Pieza A', 'Pieza B', 'Empalme con', 'X (mm)', 'Y (mm)', 'Z (mm)'].map(q).join(';')].concat(out);
+      if (sum.size) {
+        lines.push('');
+        lines.push(['RESUMEN POR TIPO Y DIÁMETRO', 'Tipo', 'Unión', 'DN', 'Juntas', 'Cordones'].map(q).join(';'));
+        [...sum.values()].sort((a, b) => JT_ORDER(a.t) - JT_ORDER(b.t) || a.bore - b.bore)
+          .forEach(s => lines.push(['', s.t, WD_NOM[s.t], s.dn, s.n, cordones(s.t, s.n)].map(q).join(';')));
+      }
+      return { csv: '﻿' + lines.join('\r\n'), n: rows.length, tot };
+    }
+    if ($('mtoWeldCsv')) {
+      $('mtoWeldCsv').addEventListener('click', () => {
+        const res = weldCSV();
+        if (!res.n) { alertBox('No hay uniones para el filtro actual.'); return; }
+        download(`Uniones-spools-AES-${isoHoy()}.csv`, res.csv, 'text/csv;charset=utf-8');
+        alertBox(`Mapa de uniones bajado: ${res.n} juntas (${weldShort(res.tot, true)}).`);
+      });
+    }
 
     /* =================== 2b. CONSULTA RÁPIDA DE MATERIALES =================== */
     // Totales por skid, por línea o generales, con buscador. Lee el mismo MTO automático (sin margen de desperdicio).
@@ -313,7 +372,8 @@
       const hit = s => !q || q.split(/\s+/).every(w => mqNorm(s).includes(w));
       if (MQ.v !== 'lin') {
         const rows = mqRowsScoped().filter(r => hit(`${r.desc} ${r.dn} ${r.cat}`)).sort(mqSort);
-        $('mqCards').innerHTML = mqCards(mqTotals(rows));
+        // las uniones no se filtran por material: con una búsqueda escrita no se muestran
+        $('mqCards').innerHTML = mqCards(mqTotals(rows)) + (q ? '' : weldStrip(weldList().filter(j => mqScope(j) && (!MQ.pen || stMatch('pen', j.id)))));
         let html = '', cat = '';
         rows.forEach(r => { if (r.cat !== cat) { cat = r.cat; html += `<div class="mto-c">${esc(cat)}</div>`; } html += mqRowHtml(Object.assign({}, r, { cat: '' })); });
         // Mostrar cañería existente aparte en General / Interconexión (sin sumar a los totales)
@@ -335,7 +395,9 @@
       const allIds = [...by.keys()];
       const normIds = allIds.filter(id => !isExistId(id)).sort(sortId);
       const exIds = MQ.pen ? [] : allIds.filter(id => isExistId(id)).sort(sortId);
-      let all = [];
+      let all = [], allW = [];
+      const wBy = new Map();
+      weldList().forEach(j => { if (!MQ.pen || stMatch('pen', j.id)) (wBy.get(j.id) || wBy.set(j.id, []).get(j.id)).push(j); });
       let html = '', grp = '';
       const renderLine = (id, isEx) => {
         const it = items.get(id), name = it ? it.name : id;
@@ -343,13 +405,14 @@
         const lineHit = hit(`${id} ${name}${isEx ? ' existente' : ''}`);
         if (!lineHit) L = L.filter(r => hit(`${r.desc} ${r.dn} ${r.cat}`));
         if (!L.length) return '';
-        if (!isEx) all = all.concat(L);
+        const W = wBy.get(id) || [];
+        if (!isEx) { all = all.concat(L); allW = allW.concat(W); }
         const t = mqTotals(L), open = MQ.open.has(id) || (!!q && !lineHit);
         const merged = new Map();
         L.forEach(r => { const k = [r.cat, r.desc, r.dn, r.unit].join('|'); const x = merged.get(k) || Object.assign({}, r, { qty: 0 }); x.qty += r.qty; merged.set(k, x); });
         return `<div class="mq-ln${open ? ' open' : ''}${isEx ? ' mq-ex' : ''}" data-id="${esc(id)}">
           <button type="button" class="mq-lh" data-act="tg"><b>${esc(id)}</b><span>${esc(name !== id ? name : '')}</span><small>${esc((isEx ? 'Existente (no suma) · ' : '') + mqShort(t))}</small></button>
-          <div class="mq-lb">${[...merged.values()].sort(mqSort).map(mqRowHtml).join('')}
+          <div class="mq-lb">${W.length ? `<div class="mq-welds"><b>Uniones:</b> ${esc(weldShort(weldCount(W), true))}</div>` : ''}${[...merged.values()].sort(mqSort).map(mqRowHtml).join('')}
           ${it ? `<div class="row-btn"><button type="button" class="sm" data-act="ver">Ver en 3D</button></div>` : ''}</div></div>`;
       };
       normIds.forEach(id => {
@@ -365,7 +428,7 @@
         exIds.forEach(id => { exHtml += renderLine(id, true); });
         if (exHtml) html += `<div class="mto-c mq-ex-h">Cañería existente (no suma a totales)</div>` + exHtml;
       }
-      $('mqCards').innerHTML = mqCards(mqTotals(all));
+      $('mqCards').innerHTML = mqCards(mqTotals(all)) + (q ? '' : weldStrip(allW));
       box.innerHTML = html || '<div class="mto-empty">Ninguna línea coincide.</div>';
     }
     if ($('mqChips')) {

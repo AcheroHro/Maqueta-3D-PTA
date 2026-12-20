@@ -23,6 +23,8 @@
     const tmpS = new V(), tmpQ = new THREE.Quaternion();
     scene.traverse(m => {
       if (!m.isMesh || m.isInstancedMesh || !m.geometry || m.geometry.type !== 'CylinderGeometry') return;
+      // un caño corto dibujado con pipe() no es una brida: el 3" (Ø 88,9) mide igual que una brida de ½" (Ø 89)
+      if (m.userData.pipeLen) return;
       const pr = m.geometry.parameters;
       if (Math.abs(pr.radiusTop - pr.radiusBottom) > 1e-6) return;
       const spec = B165.find(s => Math.abs(s[0] / 2 - pr.radiusTop) < 0.0008);
@@ -117,6 +119,10 @@
     });
     window.__bolts = { flanges: fl.length, joints: groups.size, studs: nBolts, list: JOINTS };
   })();
+
+  /* Prueba de la escena (scripts/test_escena.js): si la prueba dejó este gancho, saca la foto de cada pieza
+     antes de que se fusionen las mallas. En la página normal no existe y no hace nada. */
+  if (typeof window.__fotoEscena === 'function') window.__fotoEscena(scene, THREE);
 
   /* ---------- OPTIMIZACIÓN: fusión de sub-mallas cosméticas repetidas (casquillos SW, esferas codo, tuercas anclaje) ----------
      Agrupa mallas sin userData.info dentro de su mismo grupo padre por (capa + material), manteniendo intactos
@@ -349,7 +355,7 @@
   });
 
   /* ---------- Datos para el panel de Control de Obra (semáforo, MTO y pendientes) ---------- */
-  window.__ctl = { PCF_USED, PCF_ATTR, OBRA_SPOOLS, SPOOL_USE, SP_OD };
+  window.__ctl = { PCF_USED, PCF_ATTR, OBRA_SPOOLS, SPOOL_USE, SP_OD, SP_FL, PIPE_SPEC_TABLE, IN_BY_BORE, FL_TO_LABEL };
   return {
     THREE, renderer, labelRenderer, scene,
     perspCam,

@@ -130,9 +130,36 @@ window.initMaquetaScene = function initMaquetaScene(container) {
   const TIE_M = M(0xff4f00, { roughness: 0.35, metalness: 0.15 });
   const DARK_IN = M(0x1b1e22, { roughness: 0.9, metalness: 0.0, side: THREE.DoubleSide });
 
-  const OD  = { 15: 0.0213, 20: 0.0267, 25: 0.0334, 32: 0.0422, 40: 0.0483, 50: 0.0603, 80: 0.0889, 100: 0.1143 };
-  const FL  = { 15: 0.089,  20: 0.099,  25: 0.108,  32: 0.117,  40: 0.127,  50: 0.152,  80: 0.190,  100: 0.229 };
-  const LEN = { 15: 0.10,   25: 0.13,   40: 0.16,   50: 0.19,   80: 0.24,   100: 0.28 };
+  /* ---------- Tabla dimensional única (m): de acá salen todas las medidas por diámetro de la maqueta ----------
+     dn: DN mm · bore: pulgadas (como en los PCF) · od: diámetro exterior del caño (ASME B36.10) · fl: diámetro
+     exterior de brida Cl.150 (ASME B16.5) · len: largo cara a cara de las válvulas genéricas · swCe: centro a fondo
+     de casquillo del codo SW 3000 (ASME B16.11). ¾" y 1¼" llevan el promedio de sus vecinos. El 6" es solo la boca
+     del embudo abierto: no tiene brida ni válvula. */
+  const PIPE_SPEC_TABLE = Object.freeze([
+    { dn: 15,  bore: 0.5,  label: '½"',  od: 0.0213, fl: 0.089, len: 0.10,  swCe: null },
+    { dn: 20,  bore: 0.75, label: '¾"',  od: 0.0267, fl: 0.099, len: 0.115, swCe: null },
+    { dn: 25,  bore: 1,    label: '1"',  od: 0.0334, fl: 0.108, len: 0.13,  swCe: 0.0224 },
+    { dn: 32,  bore: 1.25, label: '1¼"', od: 0.0422, fl: 0.117, len: 0.145, swCe: 0.0270 },
+    { dn: 40,  bore: 1.5,  label: '1½"', od: 0.0483, fl: 0.127, len: 0.16,  swCe: 0.0318 },
+    { dn: 50,  bore: 2,    label: '2"',  od: 0.0603, fl: 0.152, len: 0.19,  swCe: 0.0381 },
+    { dn: 80,  bore: 3,    label: '3"',  od: 0.0889, fl: 0.190, len: 0.24,  swCe: null },
+    { dn: 100, bore: 4,    label: '4"',  od: 0.1143, fl: 0.229, len: 0.28,  swCe: null },
+    { dn: 150, bore: 6,    label: '6"',  od: 0.1683, fl: null,  len: null,  swCe: null }
+  ].map(r => Object.freeze(r)));
+  const specRows = k => Object.freeze(Object.fromEntries(PIPE_SPEC_TABLE.filter(r => r[k] != null).map(r => [r.dn, r[k]])));
+  const byBore = (k, conFl) => Object.freeze(Object.fromEntries(PIPE_SPEC_TABLE.filter(r => r[k] != null && (!conFl || r.fl != null)).map(r => [r.bore, r[k]])));
+  const OD  = specRows('od');                 // por DN mm (incluye el 6" del embudo)
+  const FL  = specRows('fl');
+  const LEN = specRows('len');
+  const SW_CE = specRows('swCe');
+  const SP_OD = byBore('od', true);           // por pulgadas, para los spools PCF (sin el 6")
+  const SP_FL = byBore('fl');
+  const IN_BY_BORE = byBore('label');         // 1.5 → '1½"'
+  const PCF_DN = byBore('dn');                // 1.5 → 40
+  const PCF_IN = specRows('label');           // 40 → '1½"'
+  const FL_TO_LABEL = Object.freeze(Object.fromEntries(PIPE_SPEC_TABLE.filter(r => r.fl != null).map(r => [r.fl, r.label])));
+  // '1 1/2"' o '3/4"' (rótulos de boquillas) → pulgadas
+  const boreOf = s => String(s).replace(/"/g, '').trim().split(/\s+/).reduce((t, w) => { const f = w.split('/'); return t + (f.length === 2 ? f[0] / f[1] : +w); }, 0);
 
   /* ---------- Registros globales (Tags P&ID, Snap puntos, Flujos, Etiquetas) ---------- */
   const TAG_INDEX = [];   // { tag, title, area, svc, dn, mat, pq, posBOM, obj, layer, center? }

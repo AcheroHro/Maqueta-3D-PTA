@@ -14,8 +14,12 @@ Qué hace además (20/12/2026):
     cambios sin guardar en src/, usa la fecha de hoy y lo aclara. Sin git, deja las de src/data/model-meta.json.
   - Antes de escribir la página revisa la sintaxis de scene.js y ui.js armados y corre la prueba de ida y vuelta
     de PCF (scripts/test_pcf_export.js). Si algo falla, no escribe nada. Para saltearla: --sin-prueba.
+  - Después de escribir la página corre la prueba de la escena 3D (scripts/test_escena.js), que compara cada pieza,
+    unión bridada, etiqueta, elemento de avance y renglón de MTO con la foto guardada. Necesita Playwright; si no está,
+    solo avisa. Si la escena cambió a propósito: node scripts/test_escena.js --actualizar. También la saltea --sin-prueba.
 """
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -41,19 +45,38 @@ def read_json(path: Path):
     return json.loads(read_text(path))
 
 
-def join_parts(name: str) -> str:
-    """Junta src/js/<name>/*.js en orden de nombre, sacando la primera línea '// @parte …' de cada una."""
+def join_parts(name: str) -> tuple:
+    """Junta src/js/<name>/*.js en orden de nombre, sacando la primera línea '// @parte …' de cada una.
+    Devuelve el código y los tramos [(primera_línea, última_línea, parte, líneas_sacadas)] para ubicar errores."""
     folder = SRC / "js" / name
     parts = sorted(folder.glob("*.js"))
     if not parts:
         raise RuntimeError(f"No hay partes en {folder.relative_to(ROOT)}")
-    out = []
+    out, spans, line = [], [], 1
     for p in parts:
         txt = read_text(p)
+        rel = p.relative_to(ROOT).as_posix()
+        if txt and not txt.endswith("\n"):
+            # sin el salto final, la última línea se pegaría a la primera de la parte siguiente
+            raise SystemExit(f"ERROR · {rel} no termina con un salto de línea: agregalo y volvé a generar.")
+        skipped = 0
         if txt.startswith(PARTE):
             txt = txt.split("\n", 1)[1] if "\n" in txt else ""
+            skipped = 1
+        n = txt.count("\n")
+        if n:
+            spans.append((line, line + n - 1, rel, skipped))
+        line += n
         out.append(txt)
-    return "".join(out)
+    return "".join(out), spans
+
+
+def where(spans: list, line: int) -> str:
+    """Línea del archivo armado → 'src/js/…/parte.js:línea'."""
+    for first, last, rel, skipped in spans:
+        if first <= line <= last:
+            return f"{rel}:{line - first + 1 + skipped}"
+    return ""
 
 
 def git(*args: str) -> str:
@@ -85,7 +108,7 @@ def node_ok() -> bool:
     return shutil.which("node") is not None
 
 
-def check_syntax(name: str, code: str) -> None:
+def check_syntax(name: str, code: str, spans: list) -> None:
     with tempfile.NamedTemporaryFile("w", suffix=f"-{name}.js", delete=False, encoding="utf-8") as f:
         f.write(code)
         tmp = f.name
@@ -94,7 +117,18 @@ def check_syntax(name: str, code: str) -> None:
     finally:
         Path(tmp).unlink(missing_ok=True)
     if r.returncode != 0:
-        raise SystemExit(f"ERROR · {name}.js armado tiene un error de sintaxis (revisá las partes de src/js/{name}/):\n{r.stderr}")
+        # node --check dice «/tmp/xxx-ui.js:123»: se traduce a la parte y la línea de src/
+        err = r.stderr
+        m = re.search(re.escape(tmp) + r":(\d+)", err)
+        loc = where(spans, int(m.group(1))) if m else ""
+        err = re.sub(re.escape(tmp) + r":(\d+)", lambda x: where(spans, int(x.group(1))) or x.group(0), err)
+        msg = f"ERROR · {name}.js armado tiene un error de sintaxis"
+        msg += f"\nUbicación exacta: {loc}" if loc else f" (revisá las partes de src/js/{name}/)"
+        bad = code.split("\n")[int(m.group(1)) - 1].strip() if m else ""
+        if "Unexpected end of input" in err or re.fullmatch(r"[})\](;]+", bad or "x"):
+            msg += ("\nOjo: el error cae en un cierre de bloque; casi siempre es una llave, un paréntesis o un corchete"
+                    " sin cerrar (o de más) en esa parte o en una anterior del mismo bloque.")
+        raise SystemExit(f"{msg}\n{err}")
 
 
 def run_pcf_test() -> None:
@@ -106,18 +140,31 @@ def run_pcf_test() -> None:
     print("OK · Prueba PCF: " + (last[-1] if last else "sin salida"))
 
 
+def run_scene_test() -> None:
+    r = subprocess.run(["node", str(ROOT / "scripts" / "test_escena.js")], capture_output=True, text=True)
+    if r.returncode == 2 and "Falta Playwright" in r.stderr:
+        print("Aviso · no está Playwright: no se corrió la prueba de la escena 3D", file=sys.stderr)
+        return
+    if r.returncode != 0:
+        sys.stderr.write(r.stdout + r.stderr)
+        raise SystemExit("ERROR · la escena 3D no coincide con la foto guardada (la página ya se escribió). "
+                         "Si el cambio es a propósito: node scripts/test_escena.js --actualizar")
+    last = [l for l in r.stdout.splitlines() if l.strip()]
+    print("OK · Prueba de la escena: " + (last[-1].removeprefix("OK · ") if last else "sin salida"))
+
+
 def build(con_prueba: bool = True) -> None:
     template = read_text(SRC / "template.html")
     styles = read_text(SRC / "styles.css")
     three_bundle = read_text(VENDOR / "three-bundle.js")
-    scene_js = join_parts("scene")
-    ui_js = join_parts("ui")
+    scene_js, scene_spans = join_parts("scene")
+    ui_js, ui_spans = join_parts("ui")
     pcf_js = read_text(SRC / "js" / "pcf-export.js")
 
     if con_prueba:
         if node_ok():
-            check_syntax("scene", scene_js)
-            check_syntax("ui", ui_js)
+            check_syntax("scene", scene_js, scene_spans)
+            check_syntax("ui", ui_js, ui_spans)
             run_pcf_test()
         else:
             print("Aviso · no está Node.js: no se pudo revisar la sintaxis ni correr la prueba PCF", file=sys.stderr)
@@ -166,6 +213,9 @@ def build(con_prueba: bool = True) -> None:
     print(f"OK · Versión del encabezado: {meta['version']} · {meta['fecha']}")
     print(f"OK · Generado {out_dist.relative_to(ROOT)} ({kb:.1f} KB)")
     print(f"OK · Copiado  {out_docs.relative_to(ROOT)} (GitHub Pages)")
+
+    if con_prueba and node_ok():
+        run_scene_test()
 
 
 if __name__ == "__main__":

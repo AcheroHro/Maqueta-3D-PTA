@@ -11,23 +11,68 @@
     const TP_COL = [0x2f7ed8, 0xd8452f, 0xe0b000, 0x8a4fd1, 0x1aa39a, 0xd17a22, 0x5a8f29, 0xc2417f];
     const TPST = { pen: 'Pendiente', run: 'En prueba', ok: 'Aprobado' };
     // Propuesta por fluido (a confirmar por el usuario). Lo que no figura queda «Sin asignar».
+    // Versión 2 (20/12/2026):
+    //  - TP-05 aire de instrumentos aparte, porque se prueba neumático.
+    //  - L14 (ramales de instrumentos y venteos ½") pasa a TP-01: sale con olets de L01-HRL / L01-B, la salida diluida,
+    //    con la misma spec.
+    //  - Entran a los circuitos la alimentación de agua demi, los spools y válvulas de visor, la brida ciega H y la
+    //    descarga a resumidero.
+    //  - Los instrumentos del tanque (radar, nivel muy bajo, temperatura) quedan sin asignar: se aíslan en la prueba.
+    //  - La cañería existente no se prueba.
+    const TP_PROP_VER = 2;
     const TP_PROP = {
-      'TP-01': { n: 'Agua demi (cabezal, bypass y salida diluida)', ids: /^(SK[AS]-L0[123](-HRL|-B)?|PEND-SAL-A|OBRA-SAL-S)$/ },
-      'TP-02': { n: 'Ácido sulfúrico 98 %', ids: /^(SKA-L(04|05|07|08|11|12|14)|OBRA-(SUC|RED|RET|E|ALIM)-A)$/ },
-      'TP-03': { n: 'Soda cáustica 48 %', ids: /^(SKS-L(04|05|07|08|11|12|14)|OBRA-(SUC|RED|RET|E|ALIM)-S)$/ },
-      'TP-04': { n: 'Vaciado, drenajes y rebalse', ids: /^(SK[AS]-L(06|09|10)|OBRA-(VAC|REB|DESC|HV-DESC)-[AS]|TK-0[12]-D|PEND-DESC-S)$/ }
+      'TP-01': { n: 'Agua demi (alimentación, cabezal, bypass, salida diluida y ramales de instrumentos)', ids: /^(SK[AS]-L0[123](-HRL|-B)?|SK[AS]-L14|PEND-SAL-A|OBRA-SAL-S|OBRA-CV-SAL-S|OBRA-AD-[AS]|OBRA-PI-AD-[AS])$/ },
+      'TP-02': { n: 'Ácido sulfúrico 98 %', ids: /^(SKA-L(04|05|07|08|11|12)|OBRA-(SUC|RED|RET|E|ALIM|BC-H|HV-G[12]|VIS-G[12])-A)$/ },
+      'TP-03': { n: 'Soda cáustica 48 %', ids: /^(SKS-L(04|05|07|08|11|12)|OBRA-(SUC|RED|RET|E|ALIM|BC-H|HV-G[12]|VIS-G[12])-S)$/ },
+      'TP-04': { n: 'Vaciado, drenajes, resumidero y rebalse', ids: /^(SK[AS]-L(06|09|10)|OBRA-(VAC|REB|VAC-SUM|HV-VAC-SUM)-[AS]|TK-0[12]-D)$/ },
+      'TP-05': { n: 'Aire de instrumentos ½" (prueba neumática)', ids: /^(SK[AS]-L13|OBRA-AIRE-COM|OBRA-MANIF-AIRE-[AS])$/ }
     };
-    const TP_ITEMS = itemList.filter(it => !/^(TK|BASE|SKID)-[AS]$|^AIS-|^OBRA-BPC/.test(it.id));
+    // Elementos que la propuesta 1 ponía en otro circuito: si siguen ahí y no se confirmó, se mueven a la propuesta nueva
+    const TP_PROP_VIEJA = { 'SKA-L14': 'TP-02', 'SKS-L14': 'TP-03' };
+    const TP_NOMBRE_VIEJO = { 'TP-01': 'Agua demi (cabezal, bypass y salida diluida)', 'TP-04': 'Vaciado, drenajes y rebalse' };
+    const TP_ITEMS = itemList.filter(it => !/^(TK|BASE|SKID)-[AS]$|^AIS-|^OBRA-BPC/.test(it.id) && !isExistId(it.id));
     function tpDefault() {
       const asig = {};
       TP_ITEMS.forEach(it => { const k = Object.keys(TP_PROP).find(k => TP_PROP[k].ids.test(it.id)); if (k) asig[it.id] = k; });
       return {
         packs: Object.keys(TP_PROP).map(id => ({ id, nombre: TP_PROP[id].n, fluido: '', presion: '', estado: 'pen', fecha: '', notas: '' })),
-        asig, confirmada: ''
+        asig, confirmada: '', prop: TP_PROP_VER
       };
     }
-    let TP = Object.assign(tpDefault(), store.get(PRB_KEY, {}));
+    // Un circuito guardado es el de la propuesta si tiene su número; el TP-05 además tiene que ser de aire
+    // (si ya habías creado un TP-05 tuyo, el de aire va con el número siguiente)
+    const tpEsProp = (p, id) => !!p && p.id === id && (id !== 'TP-05' || /aire/i.test(p.nombre));
+    // Pasa una asignación guardada con una propuesta vieja a la actual, una sola vez. Lo que ya confirmaste no se toca,
+    // salvo la cañería existente, que nunca va en un circuito.
+    function tpMigrar() {
+      let cambio = false;
+      Object.keys(TP.asig || {}).forEach(id => { if (isExistId(id)) { delete TP.asig[id]; cambio = true; } });
+      if ((TP.prop || 1) >= TP_PROP_VER) return cambio;
+      TP.prop = TP_PROP_VER;
+      if (TP.confirmada) return true;
+      const def = tpDefault(), idDe = {};
+      def.packs.forEach(dp => {
+        let p = TP.packs.find(x => tpEsProp(x, dp.id)) || (dp.id === 'TP-05' ? TP.packs.find(x => /aire/i.test(x.nombre)) : null);
+        if (!p) {
+          let id = dp.id;
+          if (TP.packs.some(x => x.id === id)) id = 'TP-' + String(TP.packs.reduce((m, x) => Math.max(m, parseInt(x.id.slice(3), 10) || 0), 0) + 1).padStart(2, '0');
+          p = Object.assign({}, dp, { id });
+          TP.packs.push(p);
+        } else if (!p.nombre || p.nombre === TP_NOMBRE_VIEJO[dp.id]) p.nombre = dp.nombre;   // sin renombrar por vos
+        idDe[dp.id] = p.id;
+      });
+      TP_ITEMS.forEach(it => {
+        const nuevo = def.asig[it.id] && idDe[def.asig[it.id]];
+        if (!nuevo) return;
+        if (!TP.asig[it.id] || TP.asig[it.id] === TP_PROP_VIEJA[it.id]) TP.asig[it.id] = nuevo;
+      });
+      return true;
+    }
+    const tpGuardado = store.get(PRB_KEY, null);
+    let TP = Object.assign(tpDefault(), tpGuardado || {});
+    if (tpGuardado && !tpGuardado.prop) TP.prop = 1;   // guardado antes del 20/12: propuesta 1
     const tpSave = () => { store.set(PRB_KEY, TP); };
+    if (tpMigrar()) tpSave();
     const tpColor = id => { const k = TP.packs.findIndex(p => p.id === id); return k < 0 ? 0x999999 : TP_COL[k % TP_COL.length]; };
     const tpMats = {};
     const tpGhost = new THREE.MeshStandardMaterial({ color: 0xc9ced6, metalness: 0, roughness: 0.8, transparent: true, opacity: 0.18, depthWrite: false });
@@ -103,14 +148,18 @@
     $('tpConfirm').addEventListener('click', () => { TP.confirmada = hoy(); tpSave(); renderTP(); alertBox('Asignación de circuitos confirmada.'); });
     $('tpReset').addEventListener('click', () => {
       const keep = TP.packs; TP = tpDefault();
-      TP.packs = TP.packs.map(p => Object.assign(p, (keep.find(k => k.id === p.id) || {}), { nombre: (keep.find(k => k.id === p.id) || p).nombre }));
+      TP.packs = TP.packs.map(p => {
+        // conserva fluido, presión, estado y notas del circuito; el de aire puede haber quedado con otro número
+        const k = keep.find(x => tpEsProp(x, p.id)) || (p.id === 'TP-05' ? keep.find(x => /aire/i.test(x.nombre)) : null);
+        return k ? Object.assign(p, k, { id: p.id }) : p;
+      });
       tpSave(); renderTP(); tpRepaint(); alertBox('Se volvió a la asignación propuesta por fluido (los datos de cada circuito se mantienen).');
     });
 
     /* ---- b) Torqueo de uniones bridadas ---- */
     const TQST = { sin: ['Sin marcar', 0x9aa3ad], pre: ['Presentada', 0xf0a020], tq: ['Torqueada', 0x2f7ed8], ver: ['Verificada', 0x1f9d55] };
     const TQ_KEYS = Object.keys(TQST);
-    const FLDN2 = { 0.089: '½"', 0.099: '¾"', 0.108: '1"', 0.117: '1¼"', 0.127: '1½"', 0.152: '2"', 0.190: '3"', 0.229: '4"' };
+    const FLDN2 = CTL.FL_TO_LABEL;
     const DIA2 = { 0.0127: '½"', 0.0159: '⅝"' };
     const mmKey = p => [p.x, p.y, p.z].map(v => Math.round(v * 1000)).join(',');
     const JNT = ((window.__bolts && window.__bolts.list) || []).filter(j => j.p).map(j => {
@@ -306,6 +355,7 @@
       return {
         circuitos: TP.packs.map(p => Object.assign({}, p, { lineas: TP_ITEMS.filter(it => TP.asig[it.id] === p.id).map(it => it.id) })),
         asignacion: TP.confirmada ? `confirmada el ${TP.confirmada}` : 'propuesta por fluido, sin confirmar',
+        propuesta: TP.prop || TP_PROP_VER,
         sin_asignar: TP_ITEMS.filter(it => !TP.asig[it.id]).map(it => it.id),
         torqueo: JNT.map(J => ({ id: J.id, estado: TQST[tqOf(J)][0], elemento: J.itemName, brida: J.dn, esparragos: J.bolts, pos_mm: J.key })),
         lazos: LZ.map(z => ({ tag: z.tag, tipo: z.tipo, elemento: z.name, area: z.area, montaje: LZF.mon.o[lzOf(z, 'mon')], cableado: LZF.cab.o[lzOf(z, 'cab')], prueba: LZF.pf.o[lzOf(z, 'pf')] }))
@@ -319,6 +369,8 @@
         TP.asig = {};
         c.circuitos.forEach(p => (p.lineas || []).forEach(id => { if (items.has(id)) TP.asig[id] = p.id; }));
         TP.confirmada = /^confirmada el (.+)$/.exec(c.asignacion || '') ? RegExp.$1 : '';
+        TP.prop = Number(c.propuesta) || 1;   // archivos de antes del 20/12 vienen con la propuesta 1
+        tpMigrar();
         tpSave(); n += TP.packs.length;
       }
       if (Array.isArray(c.torqueo)) {

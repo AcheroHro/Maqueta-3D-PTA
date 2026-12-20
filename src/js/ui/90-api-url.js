@@ -51,6 +51,34 @@
       window.dispatchEvent(new Event('resize'));
       requestRender(2);
     },
+    // Link a esta vista: cámara, pieza elegida y lo que difiere de la vista inicial (colores, flujo, rayos X,
+    // despiece, corte y tema). Desde el HTML offline (file:) apunta a la página publicada en GitHub Pages.
+    getShareUrl() {
+      const meta = window.__MODEL_META || {};
+      const base = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : (meta.pagesUrl || SHARE_BASE);
+      const qp = new URLSearchParams();
+      const f2 = v => (Math.round(v * 100) / 100).toFixed(2).replace(/\.?0+$/, '') || '0';
+      const cam = getActiveCam();
+      qp.set('cam', [cam.position.x, cam.position.y, cam.position.z].map(f2).join(','));
+      qp.set('tgt', [controls.target.x, controls.target.y, controls.target.z].map(f2).join(','));
+      const sel = shareSelId();
+      if (sel) qp.set('sel', sel);
+      const mode = window.__ctlUI && window.__ctlUI.colMode ? window.__ctlUI.colMode() : 'obra';
+      if (mode && mode !== 'obra') qp.set('mode', mode);
+      const fb = document.querySelector('#flowChips button.on');
+      if (fb && fb.dataset.flow && fb.dataset.flow !== 'off') qp.set('flow', fb.dataset.flow);
+      if (xrayApi && xrayApi.isActive()) qp.set('xray', '1');
+      const ex = explodeApi ? explodeApi.get() : 0;
+      if (ex > 0.005) qp.set('explode', String(Math.round(ex * 100) / 100));
+      if (secMode.value && secMode.value !== 'none') {
+        qp.set('cut', secMode.value);
+        qp.set('cutPos', String(Math.round(Number(secPos.value)) / 1000));
+        if (secFlip < 0) qp.set('cutFlip', '-1');
+        if (secGuideChk && !secGuideChk.checked) qp.set('cutGuide', '0');
+      }
+      if (isDark) qp.set('theme', 'dark');
+      return base + '?' + qp.toString().replace(/%2C/g, ',');
+    },
     renderNow(dt = 0) {
       if (dt > 0) updateFlows(dt);
       controls.update();
@@ -59,6 +87,66 @@
       labelRenderer.render(scene, cam);
     }
   };
+
+  const SHARE_BASE = 'https://acherohro.github.io/Maqueta-3D-PTA/';
+  // Qué pieza va en el link: su tag P&ID o, si no tiene, el elemento de avance (línea o conjunto de obra)
+  function shareSelId() {
+    if (!selTop) return '';
+    const tag = selTop.inf && selTop.inf.tag;
+    if (tag && TAG_INDEX.some(e => e.tag === tag)) return tag;
+    const id = window.__ctlUI && window.__ctlUI.itemOfObj ? window.__ctlUI.itemOfObj(selTop.obj) : '';
+    return id || tag || '';
+  }
+  // Busca lo que dice ?sel= : primero un tag P&ID, después un elemento de avance
+  function shareFind(sel) {
+    const e = TAG_INDEX.find(x => x.tag === sel);
+    if (e) return { obj: e.obj, layer: e.layer };
+    const it = window.__ctlUI && (window.__ctlUI.items || []).find(x => x.id === sel);
+    const m = it && it.meshes && it.meshes[0];
+    if (!m) return null;
+    let o = m; while (o && !(o.userData && o.userData.info)) o = o.parent;
+    return { obj: o || m, item: it };
+  }
+  function shareToast(html, ms) {
+    let t = document.getElementById('shareToast');
+    if (!t) { t = document.createElement('div'); t.id = 'shareToast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    t.innerHTML = html; t.classList.add('show');
+    clearTimeout(shareToast.tm);
+    if (ms) shareToast.tm = setTimeout(() => t.classList.remove('show'), ms);
+    return t;
+  }
+  function copyShareLink() {
+    const url = window.__maquetaView.getShareUrl();
+    const sel = shareSelId();
+    const ok = () => shareToast(`<b>Link copiado</b><span>${sel ? 'Abre esta vista con ' + escHtml(sel) + ' elegido.' : 'Abre esta misma vista.'} Pegalo en WhatsApp o en un mail.</span>`, 3200);
+    const manual = () => {
+      const t = shareToast('<b>Copiá el link</b><span>El navegador no dejó copiarlo solo: mantené apretado o usá Ctrl+C.</span><input type="text" readonly><button type="button" class="sm">Cerrar</button>', 0);
+      const inp = t.querySelector('input'); inp.value = url; inp.focus(); inp.select();
+      t.querySelector('button').addEventListener('click', () => t.classList.remove('show'));
+    };
+    const legacy = () => {
+      const ta = document.createElement('textarea'); ta.value = url; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      let done = false; try { done = document.execCommand('copy'); } catch (e) {}
+      ta.remove(); done ? ok() : manual();
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, legacy);
+    else legacy();
+    return url;
+  }
+  const escHtml = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  window.__maquetaView.copyShareLink = copyShareLink;
+  const btnShare = document.getElementById('btnShare');
+  if (btnShare) btnShare.addEventListener('click', copyShareLink);
+  // en el inspector, debajo de lo demás: link a esta pieza
+  selectHooks.push(() => {
+    if (!shareSelId()) return;
+    const box = document.createElement('div');
+    box.className = 'i-share';
+    box.innerHTML = '<button type="button" class="sm" title="Copiar un link que abre la maqueta con esta pieza elegida y este mismo ángulo">Copiar link de esta vista</button>';
+    box.querySelector('button').addEventListener('click', copyShareLink);
+    infoBox.appendChild(box);
+  });
 
   // Parámetros URL opcionales: ?cut=z&cutPos=0.5&xray=1&explode=0.6&flow=all&mode=av&panel=0&hud=0
   try {
@@ -75,7 +163,21 @@
       const flip = qp.get('cutFlip') === '-1' ? -1 : 1;
       window.__maquetaView.setSection(qp.get('cut'), isNaN(cutPos) ? 0.5 : cutPos, flip, qp.get('cutGuide') !== '0');
     }
-  } catch (e) {}
+    // Link de vista exacta: ?sel=TAG&cam=x,y,z&tgt=x,y,z (la cámara compartida manda sobre el vuelo a la pieza)
+    const tri = k => { const a = (qp.get(k) || '').split(',').map(Number); return a.length === 3 && a.every(Number.isFinite) ? a : null; };
+    const camA = tri('cam'), tgtA = tri('tgt');
+    if (qp.has('sel')) {
+      const f = shareFind(qp.get('sel'));
+      if (f && f.obj) {
+        const e = TAG_INDEX.find(x => x.obj === f.obj);
+        if (e) { if (!camA) focusTagEntry(e); else if (e.layer && vis[e.layer] === false) { vis[e.layer] = true; const cb = document.querySelector(`#layers input[data-l="${e.layer}"]`); if (cb) cb.checked = true; applyVis(); } }
+        const c = new THREE.Box3().setFromObject(f.obj).getCenter(new V());
+        selectObject(f.obj, f.obj.userData.info || {}, c);
+        if (!e && !camA) focusObject(f.obj, c);
+      }
+    }
+    if (camA) window.__maquetaView.setCamera(camA, tgtA || [controls.target.x, controls.target.y, controls.target.z]);
+  } catch (e) { console.warn('Parámetros de la URL:', e); }
   window.__ready = true;
 })();
 

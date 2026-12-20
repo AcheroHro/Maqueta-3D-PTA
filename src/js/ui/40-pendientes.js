@@ -115,6 +115,7 @@
       };
       itemList.forEach(it => { out.avance.estados[it.id] = { elemento: it.name, estado: ST[stateOf(it.id)].n }; });
       out.comisionado = comisExport();
+      out.bocas_aceptadas = bocasExport();
       download(`estado-obra-skids-${isoHoy()}.json`, JSON.stringify(out, null, 1), 'application/json');
       STORE.lastExport = Date.now(); STORE.dirty = false;
       try { localStorage.setItem(EXP_KEY, String(STORE.lastExport)); } catch (e) { /* sin guardado */ }
@@ -152,10 +153,12 @@
       }
       MTO_DIRTY = true; if (curTab === 'mto') renderMTO();
       const nC = j.comisionado ? comisImport(j.comisionado) : 0;
+      const nB = Array.isArray(j.bocas_aceptadas) ? bocasImport(j.bocas_aceptadas) : 0;
       const parts = [];
       if (nA) parts.push(`${nA} estados de avance`);
       if (nP) parts.push(`${nP} pendientes${nN ? ` (${nN} nuevos)` : ''}`);
       if (nC) parts.push(`${nC} datos de pruebas, torqueo y lazos`);
+      if (nB) parts.push(`${nB} bocas aceptadas`);
       alertBox(parts.length ? `Se cargaron ${parts.join(' y ')}.` : 'El archivo no tiene datos de esta maqueta.');
     }
     $('pnExport').addEventListener('click', () => exportEstado());

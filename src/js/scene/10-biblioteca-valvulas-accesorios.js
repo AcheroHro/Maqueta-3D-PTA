@@ -895,3 +895,261 @@
     return c;
   }
 
+  /* ---------- Modelos de los spools PCF de obra (antes dentro de placeSpool, hoy en 40-motor-spools) ----------
+     Cada válvula se arma en un grupo ya ubicado y orientado: X local = eje del caño, Y local = vástago / volante.
+     Mismas cotas, materiales y orden que antes: la prueba de la escena lo controla. */
+  // Válvula diafragma 2" con actuador neumático y volante superior, blanca (salida de soda diluida, foto 15/12)
+  B.spoolActDiaph2 = function (vg, L, od, flR) {
+    const vw = M(0xf2f4f6, { metalness: 0.08, roughness: 0.34 });       // pintura epoxi blanca
+    const vWheel = M(0x4e5964, { metalness: 0.45, roughness: 0.50 });   // volante fundición gris
+    const vStem = M(0x5b5853, { metalness: 0.78, roughness: 0.42 });    // vástago roscado acero
+
+    // 1) Bridas extremas 2" Cl.150 (152 mm OD, 20 mm esp.) y cuerpo inferior tipo diafragma
+    [-1, 1].forEach(sg2 => {
+      const f = new THREE.Mesh(cachedGeo(gKey('VFL', flR, 0.02), () => new THREE.CylinderGeometry(flR, flR, 0.02, 24)), vw);
+      f.rotation.z = Math.PI / 2;
+      f.position.set(sg2 * (L / 2 - 0.01), 0, 0);
+      f.userData.vflg = 1;
+      vg.add(f);
+    });
+    const bodyCyl = new THREE.Mesh(new THREE.CylinderGeometry(od * 0.58, od * 0.58, L - 0.036, 20), vw);
+    bodyCyl.rotation.z = Math.PI / 2;
+    vg.add(bodyCyl);
+    // Cuello / puente central y placa cuadrada del bonete con 4 bulones
+    vg.add(at(box(0.086, 0.048, 0.086, vw), 0, 0.032, 0));
+    vg.add(at(box(0.104, 0.018, 0.104, vw), 0, 0.060, 0));
+    [[-0.038, -0.038], [-0.038, 0.038], [0.038, -0.038], [0.038, 0.038]].forEach(([bx, bz]) => {
+      vg.add(at(cylY(0.006, 0.022, vw), bx, 0.075, bz));
+    });
+    // Columna inferior con nervaduras + base escalonada del actuador
+    vg.add(at(cylY(0.040, 0.082, vw), 0, 0.108, 0));
+    vg.add(at(box(0.022, 0.078, 0.088, vw), 0, 0.108, 0));
+    vg.add(at(cylY(0.056, 0.032, vw), 0, 0.160, 0));
+
+    // 2) Actuador neumático a diafragma (carcasa ancha blanca con brida abulonada y toma lateral)
+    vg.add(at(cylY(0.064, 0.024, vw, 0.084), 0, 0.186, 0));
+    vg.add(at(cylY(0.102, 0.020, vw), 0, 0.208, 0));
+    for (let k = 0; k < 10; k++) {
+      const ang = (k / 10) * Math.PI * 2;
+      vg.add(at(cylY(0.0045, 0.030, vw), Math.cos(ang) * 0.092, 0.208, Math.sin(ang) * 0.092));
+    }
+    vg.add(at(cylY(0.084, 0.026, vw, 0.064), 0, 0.230, 0));
+    // Toma lateral en la carcasa del diafragma
+    vg.add(at(cylX(0.018, 0.032, vw), -0.088, 0.208, 0));
+
+    // 3) Collar intermedio y cilindro superior (resorte / override) + indicador lateral metálico
+    vg.add(at(cylY(0.056, 0.044, vw), 0, 0.264, 0));
+    vg.add(at(cylY(0.038, 0.118, vw), 0, 0.344, 0));
+    // Varilla y escuadra del indicador de posición lateral
+    vg.add(at(cylY(0.004, 0.092, INOX), 0.048, 0.332, 0));
+    vg.add(at(box(0.032, 0.008, 0.012, INOX), 0.054, 0.378, 0));
+    vg.add(at(cylY(0.0045, 0.016, INOX), 0.066, 0.382, 0));
+
+    // 4) Vástago roscado de acero, tuerca hexagonal y volante superior gris de 3 rayos
+    vg.add(at(cylY(0.011, 0.095, vStem), 0, 0.448, 0));
+    const hexNut = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.018, 6), vStem);
+    vg.add(at(hexNut, 0, 0.422, 0));
+    const yW = 0.495, rW = 0.098;
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(rW, 0.013, 10, 28), vWheel);
+    rim.rotation.x = Math.PI / 2;
+    vg.add(at(rim, 0, yW, 0));
+    vg.add(at(cylY(0.022, 0.026, vWheel), 0, yW, 0));
+    for (let k = 0; k < 3; k++) {
+      const ang = (k / 3) * Math.PI * 2;
+      const spk = box(rW * 0.92, 0.012, 0.016, vWheel);
+      spk.position.set(Math.cos(ang) * rW * 0.48, yW, Math.sin(ang) * rW * 0.48);
+      spk.rotation.y = -ang;
+      vg.add(spk);
+    }
+  };
+
+  // Válvula diafragma 3" CL150 RF: VALAM negra con indicador amarillo y precinto azul (salida de soda) o
+  // SAUNDERS en fundición oscura sin precinto (Agua Demi existente)
+  B.spoolDiaph3 = function (vg, L, od, flR, isSaunders) {
+    const vBlk = isSaunders ? M(0x2f3338, { metalness: 0.45, roughness: 0.62 }) : BODY;
+    const vYlw = isSaunders ? M(0x3a3f45, { metalness: 0.48, roughness: 0.58 }) : M(0xe6b817, { roughness: 0.36, metalness: 0.08 });
+    const vGsk = M(0x23262a, { roughness: 0.85, metalness: 0.02 });     // goma del diafragma entre cuerpo y bonete
+
+    // 1) Bridas extremas 3" Cl.150 (190 mm OD, 22 mm esp.) y cuerpo pasaje tipo diafragma
+    [-1, 1].forEach(sg2 => {
+      const f = new THREE.Mesh(cachedGeo(gKey('VFL', flR, 0.022), () => new THREE.CylinderGeometry(flR, flR, 0.022, 28)), vBlk);
+      f.rotation.z = Math.PI / 2;
+      f.position.set(sg2 * (L / 2 - 0.011), 0, 0);
+      f.userData.vflg = 1;
+      vg.add(f);
+    });
+    const bodyCyl = new THREE.Mesh(new THREE.CylinderGeometry(od * 0.56, od * 0.56, L - 0.04, 22), vBlk);
+    bodyCyl.rotation.z = Math.PI / 2;
+    vg.add(bodyCyl);
+    // Puente central del cuerpo + brida cuadrada de diafragma con goma intermedia y 4 bulones
+    vg.add(at(box(0.145, 0.068, 0.130, vBlk), 0, 0.036, 0));
+    vg.add(at(box(0.168, 0.016, 0.158, vBlk), 0, 0.072, 0));
+    vg.add(at(box(0.172, 0.008, 0.162, vGsk), 0, 0.084, 0));
+    vg.add(at(box(0.166, 0.018, 0.156, vBlk), 0, 0.097, 0));
+    [[-0.064, -0.058], [-0.064, 0.058], [0.064, -0.058], [0.064, 0.058]].forEach(([bx, bz]) => {
+      vg.add(at(cylY(0.008, 0.048, BLK), bx, 0.096, bz));
+    });
+
+    // 2) Bonete domo nervado negro (radial ribs como en la foto)
+    vg.add(at(cylY(0.066, 0.052, vBlk, 0.046), 0, 0.132, 0));
+    for (let k = 0; k < 6; k++) {
+      const ang = (k / 6) * Math.PI * 2;
+      const rib = box(0.016, 0.048, 0.118, vBlk);
+      rib.position.set(0, 0.128, 0);
+      rib.rotation.y = ang;
+      vg.add(rib);
+    }
+
+    // 3) Camisa / cuello superior + maza cilíndrica del volante
+    vg.add(at(cylY(0.031, 0.054, vYlw), 0, 0.184, 0));
+    vg.add(at(cylY(0.034, 0.060, vBlk), 0, 0.240, 0));
+
+    // 4) Volante de 3 rayos en fundición oscura
+    const yW = 0.272, rW = 0.138;
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(rW, 0.016, 12, 32), vBlk);
+    rim.rotation.x = Math.PI / 2;
+    vg.add(at(rim, 0, yW, 0));
+    vg.add(at(cylY(0.030, 0.028, vBlk), 0, yW, 0));
+    for (let k = 0; k < 3; k++) {
+      const ang = (k / 3) * Math.PI * 2;
+      const spk = box(rW * 0.90, 0.015, 0.022, vBlk);
+      spk.position.set(Math.cos(ang) * rW * 0.47, yW, Math.sin(ang) * rW * 0.47);
+      spk.rotation.y = -ang;
+      vg.add(spk);
+    }
+    // Precinto azul VALAM colgando del volante (solo en salida de soda)
+    if (!isSaunders) blueTag(vg, 0.095, yW - 0.025, 0.085);
+  };
+
+  // Válvula esférica roscada: ½" 3 piezas tipo GENEBRE con manija azul (isHalfInch) o la ¾" existente con manija roja
+  B.spoolBallThd = function (vg, L, od, isHalfInch) {
+    if (isHalfInch) {
+      const vm = M(0xc2c8ce, { metalness: 0.85, roughness: 0.26, envMapIntensity: 1.2, roughnessMap: brushedRoughTex });
+      const bCyl = new THREE.Mesh(new THREE.CylinderGeometry(od * 0.78, od * 0.78, L, 16), vm);
+      bCyl.rotation.z = Math.PI / 2;
+      vg.add(bCyl);
+      vg.add(new THREE.Mesh(new THREE.SphereGeometry(od * 0.90, 14, 10), vm));
+      vg.add(at(cylY(0.0045, 0.022, INOX), 0, od * 0.85, 0));
+      vg.add(at(box(0.068, 0.006, 0.011, M(0x1d4ed8, { roughness: 0.40 })), 0.028, od * 1.18, 0));
+    } else {
+      const vm = M(0x9aa2a8, { metalness: 0.72, roughness: 0.34 });
+      const bCyl = new THREE.Mesh(new THREE.CylinderGeometry(od * 0.72, od * 0.72, L, 16), vm);
+      bCyl.rotation.z = Math.PI / 2;
+      vg.add(bCyl);
+      vg.add(new THREE.Mesh(new THREE.SphereGeometry(od * 0.92, 16, 12), vm));
+      vg.add(at(cylY(0.006, 0.032, INOX), 0, od * 0.95, 0));
+      vg.add(at(box(0.115, 0.009, 0.016, M(0xd2302a, { roughness: 0.42 })), 0.048, od * 1.32, 0));
+    }
+  };
+
+  // Válvula esclusa bridada genérica: cuerpo, bridas, bonete y volante (armada en coordenadas de mundo)
+  B.spoolGateFlanged = function (vg, a, b, mid, d, st, L, od, flR) {
+    const vm = M(0x3d4247, { metalness: 0.5, roughness: 0.5 });
+    const bd = new THREE.Mesh(new THREE.CylinderGeometry(od * 0.95, od * 0.95, L * 0.55, 20), vm);
+    bd.position.copy(mid); bd.quaternion.setFromUnitVectors(UP, d); vg.add(bd);
+    [a, b].forEach((p, k) => { const f = new THREE.Mesh(new THREE.CylinderGeometry(flR, flR, 0.02, 24), vm);
+      f.position.copy(p).addScaledVector(d, k ? -0.01 : 0.01); f.quaternion.setFromUnitVectors(UP, d); vg.add(f); });
+    const hL = L * 1.1, bn = new THREE.Mesh(new THREE.CylinderGeometry(od * 0.35, od * 0.5, hL, 14), vm);
+    bn.position.copy(mid).addScaledVector(st, hL / 2); bn.quaternion.setFromUnitVectors(UP, st); vg.add(bn);
+    const hw = new THREE.Mesh(new THREE.TorusGeometry(od * 1.3, od * 0.12, 8, 24), M(0xd2302a, { roughness: 0.42 }));
+    hw.position.copy(mid).addScaledVector(st, hL); hw.quaternion.setFromUnitVectors(new V(0, 0, 1), st); vg.add(hw);
+  };
+
+  // Manifold 2 vías ABAC VI550M-CT ½" NPT + manómetro ASHCROFT 0–10 kgf/cm² (foto 18/12/2026) sobre una cupla ½":
+  // devuelve el grupo listo para put(). faceSignX = −1: carátula hacia −X (Agua Demi Ácido); +1 la gira media vuelta.
+  B.manifoldPI = function (pos, opts) {
+    const faceSignX = (opts && opts.faceSignX) || -1;
+    const mg = new THREE.Group();
+    mg.position.copy(pos);
+    const mManif = M(0xb6bcc2, { metalness: 0.62, roughness: 0.42 });        // acero forjado gris mate ABAC
+    const mHex   = M(0x9ca3aa, { metalness: 0.78, roughness: 0.30 });        // tuercas / bonetes / tapón
+    const mRed   = M(0xc62828, { metalness: 0.12, roughness: 0.40 });        // anillo purga PUR (rojo)
+    const mBlu   = M(0x1e5cb3, { metalness: 0.12, roughness: 0.40 });        // anillo bloqueo BLOQ (azul)
+    const mInoxG = M(0xd2d8de, { metalness: 0.85, roughness: 0.22 });        // caja inox ASHCROFT
+
+    // 1) Base hexagonal ½" NPT enroscada en la cupla
+    mg.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.014, 6), mHex), 0, 0.007, 0));
+    // 2) Cuerpo prismático vertical ABAC VI550M-CT (34 × 34 × 122 mm)
+    mg.add(at(box(0.034, 0.122, 0.034, mManif), 0, 0.075, 0));
+    // Tapón hexagonal frontal en la cara de operación (−X)
+    const plug = new THREE.Mesh(new THREE.CylinderGeometry(0.0115, 0.0115, 0.012, 6), mHex);
+    plug.rotation.z = Math.PI / 2;
+    mg.add(at(plug, -0.022, 0.104, 0));
+
+    // Helper de válvula lateral con bonete hexagonal, anillo de color y manija en T
+    const addSideValv = (dirZ, yPos, ringMat) => {
+      const vg = new THREE.Group();
+      vg.position.set(0, yPos, dirZ * 0.017);
+      const h1 = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.016, 6), mHex);
+      h1.rotation.x = Math.PI / 2;
+      vg.add(at(h1, 0, 0, dirZ * 0.008));
+      vg.add(at(cylZ(0.008, 0.012, mHex), 0, 0, dirZ * 0.022));
+      const h2 = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.010, 6), mHex);
+      h2.rotation.x = Math.PI / 2;
+      vg.add(at(h2, 0, 0, dirZ * 0.033));
+      vg.add(at(cylZ(0.0085, 0.009, ringMat), 0, 0, dirZ * 0.0425));         // anillo rojo PUR / azul BLOQ
+      vg.add(at(cylZ(0.0045, 0.018, mInoxG), 0, 0, dirZ * 0.055));           // vástago
+      const tBar = cylY(0.0045, 0.048, mInoxG);                              // manija en T metálica
+      tBar.rotation.z = dirZ > 0 ? 0.25 : -0.35;
+      vg.add(at(tBar, 0, 0, dirZ * 0.064));
+      mg.add(vg);
+    };
+    addSideValv(-1, 0.082, mRed);                                            // PUR (rojo) hacia lado codo (−Z)
+    addSideValv(1,  0.056, mBlu);                                            // BLOQ (azul) hacia lado brida (+Z)
+
+    // 3) Tuerca superior del manifold + cuello roscado ½" NPT hacia el manómetro
+    mg.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.0125, 0.0125, 0.012, 6), mHex), 0, 0.142, 0));
+    mg.add(at(cylY(0.0085, 0.018, mHex), 0, 0.157, 0));
+    mg.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.0105, 0.0105, 0.012, 6), mInoxG), 0, 0.168, 0));
+
+    // 4) Manómetro ASHCROFT Ø108 mm (0–10 kgf/cm² · AISI 316) mirando hacia lado operación (−X)
+    const gY = 0.224, gR = 0.054, gD = 0.038;
+    mg.add(at(cylX(gR, gD, mInoxG), 0, gY, 0));
+    const bezel = new THREE.Mesh(new THREE.TorusGeometry(gR - 0.002, 0.0045, 10, 32), mInoxG);
+    bezel.rotation.y = Math.PI / 2;
+    mg.add(at(bezel, -gD / 2, gY, 0));
+
+    // Carátula 0–10 kgf/cm² ASHCROFT en CanvasTexture
+    const cv = document.createElement('canvas');
+    cv.width = 256; cv.height = 256;
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#f8f9fa';
+    ctx.beginPath(); ctx.arc(128, 128, 124, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#1e242b';
+    for (let i = 0; i <= 50; i++) {
+      const a = (135 + (270 * i) / 50) * Math.PI / 180;
+      const maj = i % 5 === 0;
+      ctx.lineWidth = maj ? 3 : 1.4;
+      ctx.beginPath();
+      ctx.moveTo(128 + Math.cos(a) * (maj ? 88 : 96), 128 + Math.sin(a) * (maj ? 88 : 96));
+      ctx.lineTo(128 + Math.cos(a) * 108, 128 + Math.sin(a) * 108);
+      ctx.stroke();
+      if (maj) {
+        ctx.fillStyle = '#11161b';
+        ctx.font = 'bold 17px sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(String(i / 5), 128 + Math.cos(a) * 70, 128 + Math.sin(a) * 70);
+      }
+    }
+    ctx.fillStyle = '#1b2430'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('ASHCROFT', 128, 198);
+    ctx.fillStyle = '#4a5562'; ctx.font = '11px sans-serif';
+    ctx.fillText('kgf/cm²', 166, 174);
+    ctx.fillText('AISI 316', 128, 174);
+    // Aguja negra
+    const aN = (135 + 270 * 0.02) * Math.PI / 180;
+    ctx.strokeStyle = '#111'; ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(128 - Math.cos(aN) * 24, 128 - Math.sin(aN) * 24);
+    ctx.lineTo(128 + Math.cos(aN) * 90, 128 + Math.sin(aN) * 90);
+    ctx.stroke();
+    ctx.fillStyle = '#555'; ctx.beginPath(); ctx.arc(128, 128, 8, 0, Math.PI * 2); ctx.fill();
+    const dialTex = new THREE.CanvasTexture(cv);
+    const dial = new THREE.Mesh(new THREE.CircleGeometry(gR - 0.004, 32), new THREE.MeshBasicMaterial({ map: dialTex }));
+    dial.rotation.y = -Math.PI / 2;
+    mg.add(at(dial, -gD / 2 - 0.0008, gY, 0));
+
+    mg.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+    if (faceSignX > 0) mg.rotation.y = Math.PI;
+    return mg;
+  };

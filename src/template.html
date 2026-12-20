@@ -25,6 +25,7 @@
     <button id="btnMeasure" title="Medidor 3D punto a punto (M)">Medir</button>
     <button id="btnHtml" title="Descargar maqueta en un solo archivo HTML 100% offline">HTML</button>
     <button id="btnPcf" aria-controls="pcfDlg" title="Exportar líneas de skid y spools de obra a archivos PCF (para Plant 3D)">PCF</button>
+    <button type="button" id="btnShare" title="Copiar enlace directo a esta vista, cámara y selección">Link</button>
     <button id="btnTheme" class="icon-btn" title="Tema claro / oscuro">☾</button>
   </div>
 </header>
@@ -96,6 +97,12 @@
       <div class="ok">✓ 0 colisiones geométricas internas en skids/bases</div>
       <div class="warn">⚠ Volantes línea superior en +2067 mm (&gt;1,80 m)</div>
     </div>
+    <details class="av-det" id="bocBox">
+      <summary>Bocas abiertas para revisar (<span id="bocCount">…</span>)</summary>
+      <div class="mto-n">Puntas de las líneas PCF que no se unen con nada. Tapones, instrumentos, descargas al embudo, puntas que tocan un equipo y válvulas terminales se dan por buenas y van al final. Si una boca abierta es a propósito (la espera de una línea futura), tocá «Aceptar».</div>
+      <label class="chk"><input type="checkbox" id="bocPins"> Marcarlas en 3D</label>
+      <div id="bocList"></div>
+    </details>
 
     <div class="sec-h">Visualización</div>
     <label class="chk" hidden><input type="checkbox" id="obraCol" checked> Colores como en obra (fotos 10/12)</label>
@@ -115,6 +122,7 @@
       <div class="av-top"><div id="avBar"></div><b id="avPct">0 %</b></div>
       <div id="avLeg"></div>
       <div id="avNote"></div>
+      <div class="row-btn io-btns"><button type="button" id="btnObraPdf" class="sm" title="Avance, lo que falta montar con su material, pendientes abiertos y pruebas, en una hoja para imprimir o guardar en PDF">Informe de obra (PDF)</button><button type="button" id="btnObraWa" class="sm" title="Copia un resumen corto para pegar en WhatsApp">Resumen WhatsApp</button></div>
       <div id="ctlSaved" class="mto-n"></div>
       <details class="av-det">
         <summary>Estado por elemento (<span id="avCount">0</span>)</summary>
@@ -130,13 +138,22 @@
       </div>
       <div id="pcfPrevStatus" class="mto-n"></div>
       <div id="pcfPrevCtrls" hidden>
-        <div class="mto-mg" style="margin-top:4px">Posición (mm):
-          <label>X <input type="number" id="pcfOx" step="50" value="1400" style="width:58px"></label>
-          <label>Y <input type="number" id="pcfOy" step="50" value="1000" style="width:58px"></label>
-          <label>Z <input type="number" id="pcfOz" step="50" value="4000" style="width:58px"></label>
+        <label class="pcf-port-l">Extremo a apoyar <select id="pcfPortSel"></select></label>
+        <div class="mto-mg" style="margin-top:4px" title="Coordenadas de planta en mm, como en el PCF: X este, Y norte, Z elevación">Extremo en planta (mm):
+          <label>X <input type="number" id="pcfOx" step="50" style="width:66px"></label>
+          <label>Y <input type="number" id="pcfOy" step="50" style="width:66px"></label>
+          <label>Z <input type="number" id="pcfOz" step="50" style="width:66px"></label>
         </div>
         <div class="row-btn">
-          <button type="button" id="pcfRotY" class="sm">Rotar 90° Y</button>
+          <button type="button" id="pcfPickBtn" class="sm" title="El próximo toque en la maqueta apoya el extremo elegido (imán a bocas abiertas, bridas, válvulas y boquillas)">Anclar en 3D</button>
+          <button type="button" id="pcfHome" class="sm" title="Pone el spool en las coordenadas que trae el archivo, sin giro">Coordenadas del archivo</button>
+        </div>
+        <div class="row-btn">
+          <button type="button" id="pcfRotX" class="sm" title="Gira 90° alrededor del eje X de planta, sobre el extremo anclado">Girar X 90°</button>
+          <button type="button" id="pcfRotY" class="sm" title="Gira 90° alrededor del eje Y de planta, sobre el extremo anclado">Girar Y 90°</button>
+          <button type="button" id="pcfRotZ" class="sm" title="Gira 90° alrededor de la vertical, sobre el extremo anclado">Girar Z 90°</button>
+        </div>
+        <div class="row-btn">
           <button type="button" id="pcfFit" class="sm">Enfocar</button>
           <button type="button" id="pcfClear" class="sm">Quitar</button>
         </div>
@@ -253,7 +270,7 @@
         <label>Accesorios <input type="number" id="mgAcc" min="0" max="50" step="1" value="0">%</label>
         <label>Bulonería <input type="number" id="mgBul" min="0" max="50" step="1" value="0">%</label>
       </div>
-      <div class="row-btn"><button type="button" id="mtoCsv" class="sm">Descargar CSV</button><button type="button" id="mtoCopy" class="sm">Copiar CSV</button><button type="button" id="mtoCutCsv" class="sm" title="Planilla de cortes de caño en mm por spool y línea (CSV para taller)">Hoja de cortes (CSV)</button></div>
+      <div class="row-btn"><button type="button" id="mtoCsv" class="sm">Descargar CSV</button><button type="button" id="mtoCopy" class="sm">Copiar CSV</button><button type="button" id="mtoCutCsv" class="sm" title="Planilla de cortes de caño en mm por spool y línea (CSV para taller)">Hoja de cortes (CSV)</button><button type="button" id="mtoWeldCsv" class="sm" title="Juntas soldadas, pegadas, roscadas y bridadas por spool y línea, con el resumen por tipo y diámetro (respeta Área, Origen y Estado)">Mapa uniones (CSV)</button></div>
       <div id="mtoSum"></div>
       <div id="mtoTable"></div>
       <div class="mto-n">Skids: componentes de tus PCF tal como quedaron en obra (sin las válvulas eliminadas). Interconexión: tus spools PCF; lo relevado sin PCF figura como «estimado del modelo». Bulonería: espárragos A193 B7 y tuercas 2H por unión bridada, según ASME B16.5 Cl.150. Sin margen de pérdida ni corte.</div>

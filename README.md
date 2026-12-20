@@ -12,13 +12,13 @@ Maqueta 3D CAD interactiva **100% offline** para seguimiento de montaje, control
   - `avance-default.json`: estado de avance base por elemento.
   - `pcf-skey.json`: reglas para completar el SKEY al exportar PCF (ver punto 5).
 - `src/js/scene/` — Escena 3D Three.js, en partes que `build.py` junta en orden en un solo `scene.js`:
-  `00-base` (renderer, cámara, luces, materiales), `10-biblioteca-valvulas-accesorios`, `20-equipos-civil-tanques`,
-  `30-skids`, `40-interconexion` (spools PCF de obra), `50-cotas-ergonomia`, `60-flujos-simulador` y
+  `00-base` (renderer, cámara, luces, materiales y `PIPE_SPEC_TABLE`, la tabla única de diámetros, bridas, largos de válvula y codos SW por DN), `10-biblioteca-valvulas-accesorios` (también los modelos de válvula de los spools y el manifold con manómetro), `20-equipos-civil-tanques`,
+  `30-skids`, `40-motor-spools` (motor que dibuja los spools PCF de obra), `45-interconexiones-obra` (interconexiones, aire, Agua Demi e instrumentos de obra), `50-cotas-ergonomia`, `60-flujos-simulador` y
   `70-detalle-render-registro` (bulonería, Rayos X, despiece, datos para el panel).
-- `src/js/pcf-export.js` — Exportador PCF (funciones puras, sin DOM): arma el archivo, completa SKEY y verifica la línea.
+- `src/js/pcf-export.js` — Exportador PCF (funciones puras, sin DOM): arma el archivo, completa SKEY, verifica la línea y cuenta bocas abiertas y juntas.
 - `src/js/ui/` — Interacción y panel de obra, en partes que `build.py` junta en orden en un solo `ui.js`:
   `00-visor`, `05-buscador-medicion-render`, `10-panel-obra`, `20-capas-avance`, `30-mto`, `40-pendientes`,
-  `50-pruebas`, `60-asbuilt-pcf`, `70-exportar-pcf` y `90-api-url`.
+  `50-pruebas`, `55-informe-obra`, `57-bocas-abiertas`, `60-asbuilt-pcf`, `70-exportar-pcf` y `90-api-url`.
   Las partes no corren sueltas: comparten las variables del archivo completo. La primera línea de cada una
   (`// @parte …`) se saca al juntar. Para agregar una parte, usá un número intermedio (por ejemplo `35-…`).
 - `src/styles.css` y `src/template.html` — Estilos y plantilla HTML.
@@ -33,6 +33,20 @@ Maqueta 3D CAD interactiva **100% offline** para seguimiento de montaje, control
 python3 scripts/build.py
 ```
 Genera `dist/maqueta-skids-dilucion-offline.html` y actualiza `docs/index.html`. Antes revisa la sintaxis de `scene.js` y `ui.js` armados y corre la prueba de ida y vuelta de PCF (`scripts/test_pcf_export.js`, necesita Node.js); si algo falla, no escribe nada. Para saltearla: `python3 scripts/build.py --sin-prueba`.
+
+Si hay un error de sintaxis, el build dice en qué parte y en qué línea está (`Ubicación exacta: src/js/ui/30-mto.js:200`), no la línea del archivo armado. Cuando el error cae en un cierre de bloque (`})();`), avisa que casi siempre es una llave o un paréntesis sin cerrar más arriba. Cada parte tiene que terminar con un salto de línea: si falta, el build lo dice y para.
+
+Después de escribir la página corre la **prueba de la escena 3D** (`scripts/test_escena.js`, necesita Node.js con Playwright y Chromium; si no están, solo avisa). Abre la página sin ventana y compara con la foto guardada en `scripts/escena-foto.json.gz`:
+- cada pieza antes de fusionar mallas: capa, tag, geometría con sus medidas, material y ubicación;
+- los datos del inspector y las etiquetas;
+- las uniones bridadas con espárragos;
+- los elementos de avance y el MTO completo.
+
+La tolerancia es 0,2 mm y no importa en qué orden se arman las piezas. Sirve para reordenar o partir el código (por ejemplo cuando se partió `40-interconexion` en `40-motor-spools` y `45-interconexiones-obra`) y comprobar que la maqueta no se movió ni un milímetro. Si la escena cambió a propósito (una línea nueva, una cota corregida), revisá la lista de diferencias que muestra y guardá la foto nueva:
+```bash
+node scripts/test_escena.js --actualizar
+```
+Con `--todo` lista todas las diferencias.
 
 El encabezado muestra la fecha y el código del último cambio guardado en git (por ejemplo `19-12 (fcc091d)`). Si hay cambios sin guardar en `src/`, muestra la fecha de hoy y lo aclara.
 
@@ -110,3 +124,79 @@ Prueba de ida y vuelta del exportador (exporta todas las líneas y spools, los v
 ```bash
 node scripts/test_pcf_export.js
 ```
+
+### 6. Informe de obra y resumen para WhatsApp
+En **Capas → Semáforo de avance** hay dos botones:
+- **Informe de obra (PDF)** arma una hoja A4 y abre la ventana de imprimir; para el PDF elegí «Guardar como PDF». Trae:
+  - el avance por grupo, con el mismo % de la barra (sin terceros);
+  - lo que falta montar (presentado o pendiente) con su material;
+  - el material de lo que falta montar (el mismo filtro «Pendiente» del MTO);
+  - los pendientes abiertos;
+  - el estado de circuitos de prueba, torqueo y lazos.
+
+  Se imprime desde la misma página, sin ventana emergente.
+- **Resumen WhatsApp** copia un texto corto con negritas de WhatsApp (avance por grupo, lo que falta montar, pendientes
+  abiertos, torqueo, pruebas y lazos). Si el navegador no deja copiar, muestra el texto para copiarlo a mano.
+
+### 7. Bocas abiertas
+En **Capas**, debajo de las capas 3D, el recuadro **Bocas abiertas para revisar** busca en las líneas PCF (skids y spools de
+obra) las puntas que no se unen con nada. Cuenta como unión punta con punta o sobre el eje de un caño, con hasta 6 mm de
+luz por la junta. Cada punta queda en una clase:
+- **Para revisar:**
+  - **abierta:** no hay nada cerca;
+  - **desalineada:** hay otra línea a menos de 120 mm.
+- **Dadas por buenas** (van al final de la lista):
+  - **cerrada:** tapón, casquete o instrumento;
+  - **descarga abierta de diseño:** embudo, caño dentro del embudo o punta libre del rebalse;
+  - **a equipo o spool:** toca una pieza que no es PCF, como una boquilla de tanque, una bomba o un spool relevado;
+  - **válvula terminal:** toma, venteo o drenaje.
+
+Si dos puntas sueltas de la misma línea quedan a menos de 40 cm, la fila avisa que falta una pieza en el PCF.
+
+«Marcarlas en 3D» pone un anillo en cada boca y tocar la fila vuela hasta ella. Una boca abierta a propósito (la espera de
+una línea futura) se marca **Aceptar**: queda guardada en el navegador y en el archivo de estado de obra.
+
+
+### 8. Mapa de uniones
+La pestaña **MTO** cuenta las juntas de las líneas PCF (skids y spools de obra) tal como están dibujadas. Cada encuentro de
+dos piezas es **una junta**, dentro de una línea o entre dos líneas (el empalme de campo va al spool de obra). El tipo sale
+de cómo termina cada pieza en ese punto (SKEY, spec y descripción):
+
+| Tipo | Qué cuenta | Cordones |
+|---|---|---|
+| **BW** | a tope: caño con accesorio BW, brida WN o caño con caño | 1 |
+| **SW** | socket: codos, tees, cuplas y bridas SW, ramal del sockolet | 1 |
+| **slip-on** | brida SO con su caño o accesorio | 2 (filete exterior e interior) |
+| **deriv.** | sockolet o stub-in sobre el caño principal, o caño que llega al medio de otro | 1 |
+| **pegadas** | CPVC: accesorios socket, Van Stone y adaptadores del lado del caño | — |
+| **rosc.** | accesorios, válvulas, uniones dobles y tapones roscados | — |
+| **bridadas** | cara con cara (brida, válvula, instrumento wafer), con hasta 6 mm de junta | — |
+
+No se separa taller de campo. Las caras contra boquillas de equipos no cuentan (no hay pieza PCF enfrente): se ven en
+**Bocas abiertas**. En la consulta rápida aparece la franja «Uniones: …» del filtro elegido (General, Skid ácido, Skid soda,
+Interconexión o lo que falta montar) y cada línea de **Por línea** trae la suya. **Mapa uniones (CSV)** baja
+`Uniones-spools-AES-AAAA-MM-DD.csv` con una fila por junta (línea, estado, tipo, DN, cordones, las dos piezas, la línea del
+empalme y la posición en mm de planta) y el resumen por tipo y diámetro; respeta los filtros Área, Origen y Estado.
+
+### 9. Previsualizar y anclar un spool `.pcf`
+En **Capas → Previsualizar spool .pcf en 3D** se arrastra un `.pcf` (o se toca el recuadro para elegirlo) y el spool aparece
+en magenta. Sus extremos libres (los puntos donde no llega otra pieza, bridas y válvulas primero) se marcan **P1, P2…**; el
+elegido en **Extremo a apoyar** va en amarillo.
+- **X / Y / Z** son coordenadas de planta en mm, como en el PCF (X este, Y norte, Z elevación), del extremo elegido.
+- **Anclar en 3D:** el próximo toque en la maqueta apoya ese extremo. Tiene imán, en este orden: una boca abierta de una
+  línea PCF, el extremo de una brida o válvula PCF, los puntos de snap de bridas y boquillas o, si no hay nada cerca, el
+  punto tocado. Esc cancela. En el celular el panel se cierra para poder tocar y la indicación aparece abajo.
+- **Girar X / Y / Z 90°:** gira alrededor del eje de planta **sobre el extremo anclado**, que no se mueve ni un milímetro.
+- **Coordenadas del archivo:** vuelve a las coordenadas del PCF, sin giro. Si el archivo cae dentro de la maqueta (los que
+  exporta la maqueta, o Plant 3D con el mismo origen), se carga directamente así.
+- Cambiar de extremo no mueve el spool: el nuevo extremo toma su posición actual.
+
+### 10. Link de vista exacta
+El botón **Link** del encabezado copia un enlace que abre la maqueta con el mismo ángulo de cámara y, si hay una pieza
+elegida, con esa pieza seleccionada (por su tag P&ID o, si no tiene, por el elemento de avance, por ejemplo `OBRA-RET-A`).
+El inspector trae también **Copiar link de esta vista**. Además guarda lo que difiere de la vista inicial: colores
+(`mode`), flujo animado (`flow`), rayos X, despiece, plano de corte y tema oscuro.
+
+Ejemplo: `?cam=0.4,2.27,1.49&tgt=1.37,1.7,2.27&sel=CV-1029`. Con `sel` sin `cam`, la maqueta vuela hasta la pieza.
+Desde el HTML offline el link apunta a la página publicada (`pagesUrl` en `src/data/model-meta.json`). Si el navegador no
+deja copiar solo, el aviso muestra el link para copiarlo a mano.

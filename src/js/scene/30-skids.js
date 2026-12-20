@@ -610,12 +610,7 @@
       });
     });
   }
-  const PCF_DN = { 0.5: 15, 0.75: 20, 1: 25, 1.25: 32, 1.5: 40, 2: 50, 3: 80, 4: 100, 6: 150 };
-  if (OD[150] === undefined) OD[150] = 0.1683;   // 6" (boca del embudo abierto)
-  const PCF_IN = { 15: '½"', 20: '¾"', 25: '1"', 32: '1¼"', 40: '1½"', 50: '2"', 80: '3"', 100: '4"', 150: '6"' };
   const pdn = b => PCF_DN[b] || (b >= 5 ? 150 : b >= 3.5 ? 100 : b >= 2.5 ? 80 : b >= 1.75 ? 50 : b >= 1.4 ? 40 : b >= 1.1 ? 32 : b >= 0.9 ? 25 : b >= 0.6 ? 20 : 15);
-  if (LEN[20] === undefined) LEN[20] = (LEN[15] + LEN[25]) / 2;
-  if (LEN[32] === undefined) LEN[32] = (LEN[25] + LEN[40]) / 2;
   const pcfP = p => new V((p[0] + PCF_OFF) / 1000, p[2] / 1000, -p[1] / 1000);
   const PCF_SVC = { L01: 'dem', L02: 'dem', L03: 'vac', L04: '98', L05: '98', L06: 'vac', L07: '98', L08: '98', L09: 'vac', L10: '98', L11: '98', L12: 'vac', L13: 'air', L14: 'dil', 'L01-HRL': 'dil', 'L01-B': 'dil' };
   const PCF_KEEP = PCF_KEEP_RE;   // 13/12: el embudo abierto ya no se conserva de la maqueta anterior; sale del PCF (L10)
@@ -722,7 +717,9 @@
       // Obra (dato del usuario 12/12/2026 + modif. 16/12 en Ácido: +296 mm por 2 pares bridas 4" + niples 100 mm):
       // las válvulas de 3" de la salida diluida no se montaron en los skids porque se salían de la batea.
       const cutX = S.isSoda ? 5240 : 5535;
-      if (/^L01-/.test(c.l) && Math.min(...c.e.map(e => e[0])) >= cutX) return;
+      // (un olet no tiene extremos: se mira su centro, como en L14. Antes del 20/12 la cuenta daba Infinity y la
+      // derivación stub-in 3" de la vaina quedaba afuera de la maqueta, del MTO y del PCF)
+      if (/^L01-/.test(c.l) && Math.min(...(c.e.length ? c.e : [c.c]).map(e => e[0])) >= cutX) return;
       if (c.l === 'L14' && Math.min(...(c.e.length ? c.e : [c.c]).map(e => e[0])) >= cutX) return;   // venteo ½" del tramo que no está
       if (/^L01-/.test(c.l) && c.t === 'FLANGE' && Math.max(...c.e.map(e => e[0])) >= cutX) {
         list.push(Object.assign({}, c, { obra: ' · OBRA 12/12: el colector de 3" termina en esta brida; las válvulas de 3" de salida no están montadas (se salían de la batea) y su nueva posición la define Luciano Stroppiana (dato del usuario).' }));
