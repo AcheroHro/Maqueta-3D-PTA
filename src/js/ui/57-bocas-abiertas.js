@@ -171,7 +171,7 @@
     function bocasImport(list) {
       if (!Array.isArray(list)) return 0;
       bocUser = {};
-      list.forEach(x => { if (x && x.linea && x.pos_mm) bocUser[`${x.linea}|${x.pos_mm}`] = x.aceptada_el || hoy(); });
+      list.forEach(x => { const l = x && safeId(x.linea), p = x && safeStr(x.pos_mm, 40); if (l && /^-?\d+,-?\d+,-?\d+$/.test(p)) bocUser[`${l}|${p}`] = safeStr(x.aceptada_el, 16) || hoy(); });
       store.set(BOC_KEY, bocUser); renderBocas(); bocContar();
       if ($('bocPins') && $('bocPins').checked) bocMarcas(true);
       return list.length;

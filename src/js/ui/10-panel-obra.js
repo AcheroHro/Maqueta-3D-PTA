@@ -73,7 +73,11 @@
     }
     const META = window.__MODEL_META || {};
     const isoHoy = () => new Date().toISOString().slice(0, 10);
-    const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    // Datos que vienen de un JSON importado (o del navegador): ids con formato seguro y textos como texto, con tope de largo
+    const safeId = v => { const s = String(v == null ? '' : v).trim(); return /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(s) ? s : ''; };
+    const safeStr = (v, n = 300) => (v == null || typeof v === 'object') ? '' : String(v).slice(0, n);
+    const safePos = p => Array.isArray(p) && p.length === 3 && p.every(x => typeof x === 'number' && Number.isFinite(x) && Math.abs(x) < 1e4) ? p.slice() : null;
     const areaKey = a => {
       const s = a || '';
       if (/com[uú]n/i.test(s) || (/soda/i.test(s) && /[áa]cido/i.test(s))) return 'Común';
