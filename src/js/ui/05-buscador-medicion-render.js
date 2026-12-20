@@ -392,13 +392,21 @@
   // Render bajo demanda (revisión técnica 14/12): se dibuja solo cuando algo cambia (cámara, capas, corte, selección,
   // paneles) o mientras hay animación (vuelo de cámara o flujos). Quieto, la placa de video descansa.
   let renderFrames = 3;
-  const requestRender = (n = 2) => { renderFrames = Math.max(renderFrames, n); };
+  // Sombras bajo demanda (20/12): el sol y la maqueta están quietos, así que el mapa de sombras solo se vuelve a
+  // dibujar cuando cambia algo que no es la cámara (capas, corte, explosión, archivos cargados…). Mover la cámara
+  // ya no lo redibuja: eso era la mitad de las llamadas de dibujo de cada cuadro (unas 2.100 de 4.300).
+  // Por las dudas, se redibuja igual cada 60 cuadros (cada 15 con flujos o simulador en marcha).
+  let shadowDirty = true, shadowAge = 0;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
+  const requestRender = (n = 2, soloCamara = false) => { renderFrames = Math.max(renderFrames, n); if (!soloCamara) shadowDirty = true; };
   const afterRender = [];   // se llaman después de dibujar (por ejemplo, para esconder rótulos que se pisan)
   window.__requestRender = requestRender;
-  controls.addEventListener('change', () => requestRender());
-  ['pointerdown', 'pointerup', 'wheel', 'keydown', 'keyup', 'click', 'input', 'change', 'toggle'].forEach(ev =>
+  controls.addEventListener('change', () => requestRender(2, true));
+  ['pointerdown', 'pointerup', 'keydown', 'keyup', 'click', 'input', 'change', 'toggle'].forEach(ev =>
     document.addEventListener(ev, () => requestRender(), { capture: true, passive: true }));
-  container.addEventListener('pointermove', () => requestRender(), { passive: true });
+  document.addEventListener('wheel', () => requestRender(2, true), { capture: true, passive: true });
+  container.addEventListener('pointermove', () => requestRender(2, true), { passive: true });
   window.addEventListener('resize', () => requestRender(3));
   const flowsRunning = () => !!window.__flowsOn;   // lo marca setFlowMode
   renderer.setAnimationLoop(now => {
@@ -414,7 +422,7 @@
       if (u >= 1) flyAnim = null;
     }
 
-    if (controls.update()) requestRender();   // también sigue la inercia (damping) de la cámara
+    if (controls.update()) requestRender(2, true);   // también sigue la inercia (damping) de la cámara
     if (!flyAnim && !flowsRunning() && renderFrames <= 0) return;
     if (renderFrames > 0) renderFrames--;
     updateFlows(dt);
@@ -434,6 +442,8 @@
       it.obj.element.style.display = inClip ? '' : 'none';
     }
 
+    shadowAge++;
+    if (shadowDirty || shadowAge >= (flowsRunning() ? 15 : 60)) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; shadowAge = 0; }
     const cam = getActiveCam();
     renderer.render(scene, cam);
     labelRenderer.render(scene, cam);

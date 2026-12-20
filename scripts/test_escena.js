@@ -152,6 +152,22 @@ async function sacarFoto() {
       return Object.assign({}, pre, { uniones, avance, mto });
     });
     if (!foto) throw new Error('La escena no llamó a window.__fotoEscena: falta el gancho en src/js/scene/70-detalle-render-registro.js');
+
+    // Sombras bajo demanda: después de cambiar la maqueta (despiece y una capa) y mover solo la cámara, la imagen tiene
+    // que ser la misma que con el mapa de sombras recién dibujado. Si no, quedaron sombras viejas.
+    const cam = (p, t) => page.evaluate(([p, t]) => window.__maquetaView.setCamera(p, t), [p, t]).then(() => page.waitForTimeout(700));
+    await cam([2, 6, 12], [3.5, 1, 4]);
+    await page.evaluate(() => { const e = document.getElementById('expSlider'); e.value = 100; e.dispatchEvent(new Event('input', { bubbles: true })); });
+    await page.waitForTimeout(2500);
+    await page.evaluate(() => { const c = [...document.querySelectorAll('input[type=checkbox]')].find(x => /Tanques TK/.test(x.parentElement.textContent)); if (c) c.click(); });
+    await page.waitForTimeout(600);
+    await cam([-3, 7, 10], [3.5, 1.5, 4]);
+    const canvas = page.locator('canvas').first();
+    const antes = await canvas.screenshot();
+    await page.evaluate(() => window.__maquetaView.renderNow());
+    await page.waitForTimeout(300);
+    const despues = await canvas.screenshot();
+    if (!antes.equals(despues)) throw new Error('Sombras viejas: después de cambiar la maqueta y mover la cámara, el mapa de sombras no se volvió a dibujar (ver requestRender en src/js/ui/05-buscador-medicion-render.js)');
     return foto;
   } finally {
     await browser.close();

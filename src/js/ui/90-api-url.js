@@ -7,7 +7,7 @@
       if (pos) cam.position.set(pos[0], pos[1], pos[2]);
       if (tgt) controls.target.set(tgt[0], tgt[1], tgt[2]);
       controls.update();
-      requestRender(2);
+      requestRender(2, true);   // solo cámara: no redibuja sombras
     },
     orbit(angleRad, radius = 9.5, height = 5.4, tgt = [3.5, 1.1, 4.0]) {
       flyAnim = null;
@@ -15,7 +15,7 @@
       cam.position.set(tgt[0] + Math.cos(angleRad) * radius, height, tgt[2] + Math.sin(angleRad) * radius);
       controls.target.set(tgt[0], tgt[1], tgt[2]);
       controls.update();
-      requestRender(2);
+      requestRender(2, true);
     },
     setExplode(t) { setExplodeUI(t); },
     setXray(on) {
@@ -83,6 +83,7 @@
       if (dt > 0) updateFlows(dt);
       controls.update();
       const cam = getActiveCam();
+      renderer.shadowMap.needsUpdate = true;   // captura de video: cada cuadro con sus sombras al día
       renderer.render(scene, cam);
       labelRenderer.render(scene, cam);
     }
