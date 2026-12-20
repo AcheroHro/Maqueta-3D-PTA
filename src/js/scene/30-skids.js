@@ -722,7 +722,9 @@
       // Obra (dato del usuario 12/12/2026 + modif. 16/12 en Ácido: +296 mm por 2 pares bridas 4" + niples 100 mm):
       // las válvulas de 3" de la salida diluida no se montaron en los skids porque se salían de la batea.
       const cutX = S.isSoda ? 5240 : 5535;
-      if (/^L01-/.test(c.l) && Math.min(...c.e.map(e => e[0])) >= cutX) return;
+      // (un olet no tiene extremos: se mira su centro, como en L14. Antes del 20/12 la cuenta daba Infinity y la
+      // derivación stub-in 3" de la vaina quedaba afuera de la maqueta, del MTO y del PCF)
+      if (/^L01-/.test(c.l) && Math.min(...(c.e.length ? c.e : [c.c]).map(e => e[0])) >= cutX) return;
       if (c.l === 'L14' && Math.min(...(c.e.length ? c.e : [c.c]).map(e => e[0])) >= cutX) return;   // venteo ½" del tramo que no está
       if (/^L01-/.test(c.l) && c.t === 'FLANGE' && Math.max(...c.e.map(e => e[0])) >= cutX) {
         list.push(Object.assign({}, c, { obra: ' · OBRA 12/12: el colector de 3" termina en esta brida; las válvulas de 3" de salida no están montadas (se salían de la batea) y su nueva posición la define Luciano Stroppiana (dato del usuario).' }));

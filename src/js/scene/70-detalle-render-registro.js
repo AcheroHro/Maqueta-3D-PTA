@@ -23,6 +23,8 @@
     const tmpS = new V(), tmpQ = new THREE.Quaternion();
     scene.traverse(m => {
       if (!m.isMesh || m.isInstancedMesh || !m.geometry || m.geometry.type !== 'CylinderGeometry') return;
+      // un caño corto dibujado con pipe() no es una brida: el 3" (Ø 88,9) mide igual que una brida de ½" (Ø 89)
+      if (m.userData.pipeLen) return;
       const pr = m.geometry.parameters;
       if (Math.abs(pr.radiusTop - pr.radiusBottom) > 1e-6) return;
       const spec = B165.find(s => Math.abs(s[0] / 2 - pr.radiusTop) < 0.0008);
