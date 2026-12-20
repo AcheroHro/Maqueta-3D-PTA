@@ -22,6 +22,7 @@ NAME_TO_CODE = {
     "terceros": "ter",
     "sin relevar": "sr",
 }
+CODES = set(NAME_TO_CODE.values())
 
 
 def main() -> None:
@@ -30,17 +31,27 @@ def main() -> None:
     ap.add_argument("--version", default="", help="Nuevo texto de versión para model-meta.json (opcional)")
     args = ap.parse_args()
 
-    src = json.loads(Path(args.estado_json).read_text(encoding="utf-8"))
-    estados = (src.get("avance") or {}).get("estados") or src.get("estados") or {}
-    if not estados:
+    try:
+        src = json.loads(Path(args.estado_json).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise SystemExit(f"No se pudo leer el JSON: {e}")
+    if not isinstance(src, dict):
+        raise SystemExit("El archivo no es un estado de obra exportado desde la maqueta.")
+    avance = src.get("avance") if isinstance(src.get("avance"), dict) else {}
+    estados = avance.get("estados") or src.get("estados") or {}
+    if not isinstance(estados, dict) or not estados:
         raise SystemExit("No se encontraron estados de avance en el JSON.")
 
     av = json.loads(AV_PATH.read_text(encoding="utf-8"))
     updated = 0
+    ignored = []
     for item_id, val in estados.items():
-        name = val if isinstance(val, str) else (val or {}).get("estado", "")
-        code = NAME_TO_CODE.get(name.strip().lower())
+        # el estado puede venir como texto ("Montado"), como código ("mon") o como {"estado": ...}; vacío o null se ignora
+        name = val if isinstance(val, str) else (val.get("estado") if isinstance(val, dict) else None)
+        name = name.strip().lower() if isinstance(name, str) else ""
+        code = NAME_TO_CODE.get(name) or (name if name in CODES else None)
         if not code:
+            ignored.append(str(item_id))
             continue
         if code == "sr":
             if item_id in av:
@@ -54,15 +65,18 @@ def main() -> None:
     AV_PATH.write_text(json.dumps(av, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     meta = json.loads(META_PATH.read_text(encoding="utf-8"))
-    if src.get("fecha"):
-        meta["fecha"] = src["fecha"]
-        meta["estadoObra"] = f"avance de obra al {src['fecha']}"
+    if isinstance(src.get("fecha"), str) and src["fecha"].strip():
+        meta["fecha"] = src["fecha"].strip()
+        meta["estadoObra"] = f"avance de obra al {meta['fecha']}"
     if args.version:
         meta["version"] = args.version
     META_PATH.write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     print(f"OK · {updated} cambios aplicados a {AV_PATH.relative_to(ROOT)} (total {len(av)} ítems cargados)")
-    print(f"OK · Metadatos actualizados ({meta['estadoObra']})")
+    if ignored:
+        muestra = ", ".join(ignored[:5]) + ("…" if len(ignored) > 5 else "")
+        print(f"Aviso · {len(ignored)} estados vacíos o desconocidos quedaron sin cambiar: {muestra}")
+    print(f"OK · Metadatos actualizados ({meta.get('estadoObra', 'sin fecha nueva')})")
     print("Ahora corré: python3 scripts/build.py")
 
 
