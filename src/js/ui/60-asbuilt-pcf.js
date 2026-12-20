@@ -92,6 +92,14 @@
       const pt = pcfPorts[pcfPort]; if (!pt) return;
       pcfQ.identity(); setXYZ(pt.p.slice(0, 3).map(Math.round)); applyPcfTransform();
     }
+    // Aviso de unidades: el lector ya pasó todo a mm y pulgadas; se dice cuando el archivo venía en otras
+    const pcfUnitsNote = r => {
+      const U = { INCH: 'pulgadas', INCHES: 'pulgadas', IN: 'pulgadas', M: 'metros', METRE: 'metros', METER: 'metros', METRES: 'metros', METERS: 'metros', MM: 'mm' };
+      const n = [];
+      if (r.units && r.units.coords !== 'MM') n.push(`coordenadas en ${U[r.units.coords] || r.units.coords}`);
+      if (r.units && r.units.bore === 'MM') n.push('diámetros en mm');
+      return (n.length ? `El archivo trae ${n.join(' y ')}: se pasaron a mm y pulgadas. ` : '') + (r.warnings || []).join(' ');
+    };
     function loadPcfPreview(name, text) {
       clearPcfPreview();
       // Mismo lector que la prueba de ida y vuelta (src/js/pcf-export.js) y que scripts/import_pcf.py
@@ -178,7 +186,7 @@
       if (pcfPrevCtrls) pcfPrevCtrls.hidden = false;
       if (pcfPrevStatus) pcfPrevStatus.textContent = `Cargado: ${name} (${comps.length} piezas en magenta, ${pcfPorts.length} extremo${pcfPorts.length === 1 ? '' : 's'} libre${pcfPorts.length === 1 ? '' : 's'}). ` +
         (inPlace ? 'Quedó en las coordenadas del archivo. ' : 'Elegí el extremo y tocá «Anclar en 3D» para apoyarlo en una brida o boca. ') +
-        (skipped ? `Quedaron afuera, sin reconocer: ${skipped}.` : '');
+        (skipped ? `Quedaron afuera, sin reconocer: ${skipped}. ` : '') + pcfUnitsNote(parsed);
       flyToObjs([pcfPrevGroup]);
     }
 
