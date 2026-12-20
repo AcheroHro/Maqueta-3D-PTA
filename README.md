@@ -18,7 +18,7 @@ Maqueta 3D CAD interactiva **100% offline** para seguimiento de montaje, control
 - `src/js/pcf-export.js` — Exportador PCF (funciones puras, sin DOM): arma el archivo, completa SKEY y verifica la línea.
 - `src/js/ui/` — Interacción y panel de obra, en partes que `build.py` junta en orden en un solo `ui.js`:
   `00-visor`, `05-buscador-medicion-render`, `10-panel-obra`, `20-capas-avance`, `30-mto`, `40-pendientes`,
-  `50-pruebas`, `60-asbuilt-pcf`, `70-exportar-pcf` y `90-api-url`.
+  `50-pruebas`, `55-informe-obra`, `60-asbuilt-pcf`, `70-exportar-pcf` y `90-api-url`.
   Las partes no corren sueltas: comparten las variables del archivo completo. La primera línea de cada una
   (`// @parte …`) se saca al juntar. Para agregar una parte, usá un número intermedio (por ejemplo `35-…`).
 - `src/styles.css` y `src/template.html` — Estilos y plantilla HTML.
@@ -33,6 +33,18 @@ Maqueta 3D CAD interactiva **100% offline** para seguimiento de montaje, control
 python3 scripts/build.py
 ```
 Genera `dist/maqueta-skids-dilucion-offline.html` y actualiza `docs/index.html`. Antes revisa la sintaxis de `scene.js` y `ui.js` armados y corre la prueba de ida y vuelta de PCF (`scripts/test_pcf_export.js`, necesita Node.js); si algo falla, no escribe nada. Para saltearla: `python3 scripts/build.py --sin-prueba`.
+
+Después de escribir la página corre la **prueba de la escena 3D** (`scripts/test_escena.js`, necesita Node.js con Playwright y Chromium; si no están, solo avisa). Abre la página sin ventana y compara con la foto guardada en `scripts/escena-foto.json.gz`:
+- cada pieza antes de fusionar mallas: capa, tag, geometría con sus medidas, material y ubicación;
+- los datos del inspector y las etiquetas;
+- las uniones bridadas con espárragos;
+- los elementos de avance y el MTO completo.
+
+La tolerancia es 0,2 mm y no importa en qué orden se arman las piezas. Sirve para reordenar o partir el código (por ejemplo `40-interconexion`) y comprobar que la maqueta no se movió ni un milímetro. Si la escena cambió a propósito (una línea nueva, una cota corregida), revisá la lista de diferencias que muestra y guardá la foto nueva:
+```bash
+node scripts/test_escena.js --actualizar
+```
+Con `--todo` lista todas las diferencias.
 
 El encabezado muestra la fecha y el código del último cambio guardado en git (por ejemplo `19-12 (fcc091d)`). Si hay cambios sin guardar en `src/`, muestra la fecha de hoy y lo aclara.
 
@@ -110,3 +122,16 @@ Prueba de ida y vuelta del exportador (exporta todas las líneas y spools, los v
 ```bash
 node scripts/test_pcf_export.js
 ```
+
+### 6. Informe de obra y resumen para WhatsApp
+En **Capas → Semáforo de avance** hay dos botones:
+- **Informe de obra (PDF)** arma una hoja A4 y abre la ventana de imprimir; para el PDF elegí «Guardar como PDF». Trae:
+  - el avance por grupo, con el mismo % de la barra (sin terceros);
+  - lo que falta montar (presentado o pendiente) con su material;
+  - el material de lo que falta montar (el mismo filtro «Pendiente» del MTO);
+  - los pendientes abiertos;
+  - el estado de circuitos de prueba, torqueo y lazos.
+
+  Se imprime desde la misma página, sin ventana emergente.
+- **Resumen WhatsApp** copia un texto corto con negritas de WhatsApp (avance por grupo, lo que falta montar, pendientes
+  abiertos, torqueo, pruebas y lazos). Si el navegador no deja copiar, muestra el texto para copiarlo a mano.
