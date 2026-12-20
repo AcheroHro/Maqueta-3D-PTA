@@ -192,6 +192,44 @@
     return { joints, adj };
   }
 
+  // Bocas abiertas: extremos de una línea que no tocan otra pieza de su línea ni otra línea (punta con punta o sobre el
+  // eje de un caño). opt.gap (mm) es la luz que todavía cuenta como unión: los PCF de obra traen 1–2 mm de junta entre
+  // la cara de la brida y la válvula. Cada boca dice a cuánto está la pieza más cercana de otra línea (near, nearMm),
+  // para ver si está desalineada. Quedan límites de batería, boquillas, venteos, drenajes, instrumentos, tapones y lo
+  // que de verdad falta conectar: la clasificación la hace quien llama.
+  function openEnds(lines, mode, opt) {
+    const gap = (opt && opt.gap) || TOL;
+    const geo = lines.map(line => {
+      const comps = prepare(line, mode, []);
+      const ends = [];
+      comps.forEach((c, i) => {
+        c.e.forEach(p => { if (finite(p)) ends.push({ p, i }); });
+        if (c.br && finite(c.br)) ends.push({ p: c.br, i });
+      });
+      const pipes = comps.map((c, i) => ({ c, i })).filter(x => x.c.t === 'PIPE' && x.c.e.length >= 2 && finite(x.c.e[0]) && finite(x.c.e[1]));
+      // piezas ya unidas entre sí (extremos a menos de TOL): la luz de junta no se cuenta contra ellas. Si no, la cara
+      // libre de una brida slip-on quedaría «unida» a la punta de su propio caño, que está 4,1 mm adentro de la brida.
+      const nb = comps.map(() => new Set());
+      ends.forEach(a => ends.forEach(b => { if (a.i !== b.i && dist(a.p, b.p) < TOL) nb[a.i].add(b.i); }));
+      return { id: line.id, comps, ends, pipes, nb };
+    });
+    const out = [];
+    geo.forEach((A, ai) => A.ends.forEach(x => {
+      if (A.ends.some(b => b.i !== x.i && dist(x.p, b.p) < (A.nb[x.i].has(b.i) ? TOL : gap))) return;
+      let near = null, nearMm = Infinity;
+      geo.forEach((B, bi) => {
+        if (bi === ai) return;
+        B.ends.forEach(q => { const d = dist(x.p, q.p); if (d < nearMm) { nearMm = d; near = B.id; } });
+        B.pipes.forEach(q => { const r = segPoint(x.p, q.c.e[0], q.c.e[1]); if (r.t > 1e-3 && r.t < 1 - 1e-3 && r.d < nearMm) { nearMm = r.d; near = B.id; } });
+      });
+      if (nearMm < gap) return;
+      const c = A.comps[x.i];
+      out.push({ id: A.id, i: x.i, t: c.t, d: c.d, p: x.p.slice(0, 3).map(v => Math.round(v * 10) / 10), bore: +x.p[3] || 0,
+        near, nearMm: Number.isFinite(nearMm) ? Math.round(nearMm * 10) / 10 : null });
+    }));
+    return out;
+  }
+
   function validate(comps) {
     const errors = [], warnings = [];
     const byType = {}, pipeMm = {}, skeyCount = { pcf: 0, regla: 0, falta: 0 }, missingSkey = {};
@@ -459,7 +497,7 @@
     return out;
   }
 
-  const api = { TOL, PIPE_MIN, toAscii, fromSkid, fromSpool, compileRules, skeyFor, prepare, compilePlant, fitPlant, validate, connections, writePcf, exportLine, exportSet, zip, crc32, parse };
+  const api = { TOL, PIPE_MIN, toAscii, fromSkid, fromSpool, compileRules, skeyFor, prepare, compilePlant, fitPlant, validate, connections, openEnds, writePcf, exportLine, exportSet, zip, crc32, parse };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.MaquetaPCF = api;
 })();

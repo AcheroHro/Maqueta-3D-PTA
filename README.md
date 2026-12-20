@@ -18,7 +18,7 @@ Maqueta 3D CAD interactiva **100% offline** para seguimiento de montaje, control
 - `src/js/pcf-export.js` — Exportador PCF (funciones puras, sin DOM): arma el archivo, completa SKEY y verifica la línea.
 - `src/js/ui/` — Interacción y panel de obra, en partes que `build.py` junta en orden en un solo `ui.js`:
   `00-visor`, `05-buscador-medicion-render`, `10-panel-obra`, `20-capas-avance`, `30-mto`, `40-pendientes`,
-  `50-pruebas`, `55-informe-obra`, `60-asbuilt-pcf`, `70-exportar-pcf` y `90-api-url`.
+  `50-pruebas`, `55-informe-obra`, `57-bocas-abiertas`, `60-asbuilt-pcf`, `70-exportar-pcf` y `90-api-url`.
   Las partes no corren sueltas: comparten las variables del archivo completo. La primera línea de cada una
   (`// @parte …`) se saca al juntar. Para agregar una parte, usá un número intermedio (por ejemplo `35-…`).
 - `src/styles.css` y `src/template.html` — Estilos y plantilla HTML.
@@ -135,3 +135,22 @@ En **Capas → Semáforo de avance** hay dos botones:
   Se imprime desde la misma página, sin ventana emergente.
 - **Resumen WhatsApp** copia un texto corto con negritas de WhatsApp (avance por grupo, lo que falta montar, pendientes
   abiertos, torqueo, pruebas y lazos). Si el navegador no deja copiar, muestra el texto para copiarlo a mano.
+
+### 7. Bocas abiertas
+En **Capas**, debajo de las capas 3D, el recuadro **Bocas abiertas para revisar** busca en las líneas PCF (skids y spools de
+obra) las puntas que no se unen con nada. Cuenta como unión punta con punta o sobre el eje de un caño, con hasta 6 mm de
+luz por la junta. Cada punta queda en una clase:
+- **Para revisar:**
+  - **abierta:** no hay nada cerca;
+  - **desalineada:** hay otra línea a menos de 120 mm.
+- **Dadas por buenas** (van al final de la lista):
+  - **cerrada:** tapón, casquete o instrumento;
+  - **descarga abierta de diseño:** embudo, caño dentro del embudo o punta libre del rebalse;
+  - **a equipo o spool:** toca una pieza que no es PCF, como una boquilla de tanque, una bomba o un spool relevado;
+  - **válvula terminal:** toma, venteo o drenaje.
+
+Si dos puntas sueltas de la misma línea quedan a menos de 40 cm, la fila avisa que falta una pieza en el PCF.
+
+«Marcarlas en 3D» pone un anillo en cada boca y tocar la fila vuela hasta ella. Una boca abierta a propósito (la espera de
+una línea futura) se marca **Aceptar**: queda guardada en el navegador y en el archivo de estado de obra.
+

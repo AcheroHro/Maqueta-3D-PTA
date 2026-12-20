@@ -499,3 +499,15 @@ body.pcf-open #info{display:none}
 .io-n{color:#444;margin:3px 0}
 .io-chip{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 .io-f{margin-top:14px;padding-top:5px;border-top:1px solid #cbd5e1;color:#666;font-size:9px}
+
+/* ---------- Bocas abiertas (20/12/2026) ---------- */
+#bocList{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.boc-r{display:flex;align-items:flex-start;gap:6px;border-left:3px solid var(--line);padding:3px 0 3px 6px}
+.boc-r.boc-abierta{border-left-color:#ff8a00}
+.boc-r.boc-desal{border-left-color:#e0245e}
+.boc-go{flex:1;min-width:0;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit;cursor:pointer;display:block;height:auto;white-space:normal;overflow:visible}
+.boc-r>.sm{flex:none}
+.boc-go small{display:block;white-space:normal;color:var(--mute);font-size:11px;line-height:1.3;word-break:break-word}
+.boc-t{font-size:11px;color:var(--mute)}
+.boc-sub{margin-top:6px}
+.boc-sub summary{cursor:pointer;font-size:12px;color:var(--mute)}

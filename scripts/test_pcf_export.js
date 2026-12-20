@@ -319,6 +319,46 @@ let connNote = '';
   connNote = `Uniones: ${nJ} entre líneas de los skids, las esperadas; control.txt con avance, filtro y ${inner.length} uniones a conectar en Plant 3D`;
 }
 
+// Bocas abiertas (openEnds): puntas que no se unen con nada, con la luz de junta de los PCF de obra.
+// Con los datos del PCF original de cada skid (sin los cambios de obra que hace la maqueta).
+let bocNote = '';
+{
+  const GAP = 6;
+  const BASE = ['L01:VALVE:1', 'L04:VALVE:1', 'L05:VALVE:1', 'L06:VALVE:1', 'L10:PIPE:2', 'L10:REDUCER-CONCENTRIC:1', 'L13:PLUG:2',
+    'L13:UNION:1', 'L13:VALVE:5', 'L14:CAP:1', 'L14:INSTRUMENT:1', 'L14:VALVE:1'];
+  const EXPECT = {
+    SKA: BASE.concat(['L01-HRL:FLANGE:1', 'L01-HRL:INSTRUMENT:1', 'L07:COUPLING:2', 'L08:COUPLING:2']),
+    SKS: BASE.concat(['L01-B:FLANGE:1', 'L01-B:INSTRUMENT:1', 'L07:COUPLING:1', 'L07:PIPE:1', 'L08:COUPLING:1', 'L08:PIPE:1'])
+  };
+  let nB = 0;
+  ['SKA', 'SKS'].forEach(pre => {
+    const sk = lines.filter(l => l.id.startsWith(pre + '-'));
+    const o = PCF.openEnds(sk, 'original', { gap: GAP });
+    nB += o.length;
+    const c = {}; o.forEach(b => { const k = b.id.replace(pre + '-', '') + ':' + b.t; c[k] = (c[k] || 0) + 1; });
+    const got = Object.entries(c).map(([k, n]) => k + ':' + n).sort(), want = EXPECT[pre].slice().sort();
+    want.filter(x => !got.includes(x)).forEach(x => fail('BOCAS', `${pre}: falta ${x}`));
+    got.filter(x => !want.includes(x)).forEach(x => fail('BOCAS', `${pre}: sobra ${x}`));
+    // ninguna boca toca otra pieza (de su línea o de otra) a menos de la luz de junta, salvo las ya unidas a ella
+    o.forEach(b => { if (b.nearMm != null && b.nearMm < GAP) fail('BOCAS', `${b.id} ${b.t}: otra línea a ${b.nearMm} mm`); });
+  });
+  // Casos armados: junta de 1,6 mm entre brida y válvula (unidas), cara de brida slip-on a 4,1 mm de la punta de su
+  // propio caño (abierta) y otra línea a 5 mm (unida) o a 30 mm (abierta, con la distancia)
+  const P = (x, b = 2) => [x, 0, 0, b];
+  const L1 = { id: 'J1', comps: [{ t: 'FLANGE', d: 'f', e: [P(0), P(30)] }, { t: 'VALVE', d: 'v', e: [P(31.6), P(200)] }] };
+  const o1 = PCF.openEnds([L1], 'original', { gap: GAP }).map(b => b.p[0]).sort((a, b) => a - b);
+  if (o1.join() !== '0,200') fail('BOCAS', `junta de 1,6 mm: puntas ${o1.join()}`);
+  const L2 = { id: 'J2', comps: [{ t: 'PIPE', d: 'p', e: [P(0), P(100)] }, { t: 'FLANGE', d: 'so', e: [P(104.1), P(100)] }] };
+  const o2 = PCF.openEnds([L2], 'original', { gap: GAP }).map(b => b.p[0]).sort((a, b) => a - b);
+  if (o2.join() !== '0,104.1') fail('BOCAS', `brida slip-on: puntas ${o2.join()}`);
+  const otra = dx => ({ id: 'J3', comps: [{ t: 'PIPE', d: 'q', e: [P(200 + dx), P(400 + dx)] }] });
+  const o3 = PCF.openEnds([L1, otra(5)], 'original', { gap: GAP });
+  if (o3.some(b => b.p[0] === 200 || b.p[0] === 205)) fail('BOCAS', 'una línea a 5 mm no queda unida');
+  const o4 = PCF.openEnds([L1, otra(30)], 'original', { gap: GAP }).find(b => b.id === 'J1' && b.p[0] === 200);
+  if (!o4 || o4.near !== 'J3' || o4.nearMm !== 30) fail('BOCAS', `una línea a 30 mm: ${o4 ? o4.near + ' a ' + o4.nearMm : 'no aparece abierta'}`);
+  bocNote = `Bocas abiertas: ${nB} en los PCF originales de los skids, las esperadas; junta, brida slip-on y luz entre líneas bien`;
+}
+
 // Controles puntuales de las reglas de SKEY y del texto ASCII
 const { rules } = PCF.compileRules(SKEY_CFG);
 const expect = [
@@ -350,5 +390,6 @@ console.log(`SKEY: ${tot.pcf} del PCF original · ${tot.regla} deducidos por reg
 if (pyNote) console.log(pyNote);
 if (zipNote) console.log(zipNote);
 if (connNote) console.log(connNote);
+if (bocNote) console.log(bocNote);
 if (fails) { console.log(`FALLARON ${fails} controles`); process.exit(1); }
 console.log('OK · ida y vuelta sin diferencias');
