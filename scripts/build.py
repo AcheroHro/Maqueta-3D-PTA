@@ -17,6 +17,7 @@ Qué hace además (20/12/2026):
   - Después de escribir la página corre la prueba de la escena 3D (scripts/test_escena.js), que compara cada pieza,
     unión bridada, etiqueta, elemento de avance y renglón de MTO con la foto guardada. Necesita Playwright; si no está,
     solo avisa. Si la escena cambió a propósito: node scripts/test_escena.js --actualizar. También la saltea --sin-prueba.
+  - --estricto (lo usa el CI de GitHub): si falta Node.js o Playwright, falla en vez de avisar.
 """
 import json
 import re
@@ -140,9 +141,11 @@ def run_pcf_test() -> None:
     print("OK · Prueba PCF: " + (last[-1] if last else "sin salida"))
 
 
-def run_scene_test() -> None:
+def run_scene_test(estricto: bool = False) -> None:
     r = subprocess.run(["node", str(ROOT / "scripts" / "test_escena.js")], capture_output=True, text=True)
     if r.returncode == 2 and "Falta Playwright" in r.stderr:
+        if estricto:
+            raise SystemExit("ERROR · --estricto: no está Playwright, no se pudo correr la prueba de la escena 3D")
         print("Aviso · no está Playwright: no se corrió la prueba de la escena 3D", file=sys.stderr)
         return
     if r.returncode != 0:
@@ -153,7 +156,7 @@ def run_scene_test() -> None:
     print("OK · Prueba de la escena: " + (last[-1].removeprefix("OK · ") if last else "sin salida"))
 
 
-def build(con_prueba: bool = True) -> None:
+def build(con_prueba: bool = True, estricto: bool = False) -> None:
     template = read_text(SRC / "template.html")
     styles = read_text(SRC / "styles.css")
     three_bundle = read_text(VENDOR / "three-bundle.js")
@@ -166,6 +169,8 @@ def build(con_prueba: bool = True) -> None:
             check_syntax("scene", scene_js, scene_spans)
             check_syntax("ui", ui_js, ui_spans)
             run_pcf_test()
+        elif estricto:
+            raise SystemExit("ERROR · --estricto: no está Node.js, no se pudo revisar la sintaxis ni correr las pruebas")
         else:
             print("Aviso · no está Node.js: no se pudo revisar la sintaxis ni correr la prueba PCF", file=sys.stderr)
 
@@ -215,8 +220,9 @@ def build(con_prueba: bool = True) -> None:
     print(f"OK · Copiado  {out_docs.relative_to(ROOT)} (GitHub Pages)")
 
     if con_prueba and node_ok():
-        run_scene_test()
+        run_scene_test(estricto)
 
 
 if __name__ == "__main__":
-    build(con_prueba="--sin-prueba" not in sys.argv[1:])
+    # --estricto (lo usa el CI): si falta Node.js o Playwright es un error, no un aviso
+    build(con_prueba="--sin-prueba" not in sys.argv[1:], estricto="--estricto" in sys.argv[1:])

@@ -127,6 +127,12 @@ Prueba de ida y vuelta del exportador (exporta todas las líneas y spools, los v
 node scripts/test_pcf_export.js
 ```
 
+Prueba automática en GitHub (CI): en cada PR y en cada cambio de `main`, GitHub corre `python3 scripts/build.py --estricto`
+(sintaxis, ida y vuelta de PCF y escena 3D contra la foto; con `--estricto`, si falta Node.js o Playwright es un error) y
+`scripts/check_pagina.py`, que controla que `dist/` y `docs/` sean la página que sale de `src/` (sin contar versión y fecha
+del encabezado). Si falla, el PR lo muestra en rojo con el detalle en la pestaña **Checks**. El archivo es
+`.github/workflows/prueba.yml`.
+
 ### 6. Informe de obra y resumen para WhatsApp
 En **Capas → Semáforo de avance** hay dos botones:
 - **Informe de obra (PDF)** arma una hoja A4 y abre la ventana de imprimir; para el PDF elegí «Guardar como PDF». Trae:

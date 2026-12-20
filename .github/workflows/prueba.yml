@@ -1,0 +1,49 @@
+# Prueba de la maqueta en cada PR y en cada cambio de main: arma la página desde src/ con todas las pruebas
+# (sintaxis, ida y vuelta de PCF, escena 3D contra la foto) y controla que dist/ y docs/ estén regenerados.
+name: Prueba de la maqueta
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prueba-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prueba:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      # El repo no tiene package.json: Playwright se instala aparte y los scripts lo encuentran por NODE_PATH
+      - name: Instalar Playwright y Chromium
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+
+      - name: Guardar la página del commit
+        run: cp dist/maqueta-skids-dilucion-offline.html "$RUNNER_TEMP/antes.html"
+
+      - name: Armar la página con todas las pruebas
+        run: python3 scripts/build.py --estricto
+
+      - name: Controlar que dist/ y docs/ estén regenerados
+        run: python3 scripts/check_pagina.py "$RUNNER_TEMP/antes.html"
