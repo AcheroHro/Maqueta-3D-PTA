@@ -190,3 +190,13 @@ elegido en **Extremo a apoyar** va en amarillo.
 - **Coordenadas del archivo:** vuelve a las coordenadas del PCF, sin giro. Si el archivo cae dentro de la maqueta (los que
   exporta la maqueta, o Plant 3D con el mismo origen), se carga directamente así.
 - Cambiar de extremo no mueve el spool: el nuevo extremo toma su posición actual.
+
+### 10. Link de vista exacta
+El botón **Link** del encabezado copia un enlace que abre la maqueta con el mismo ángulo de cámara y, si hay una pieza
+elegida, con esa pieza seleccionada (por su tag P&ID o, si no tiene, por el elemento de avance, por ejemplo `OBRA-RET-A`).
+El inspector trae también **Copiar link de esta vista**. Además guarda lo que difiere de la vista inicial: colores
+(`mode`), flujo animado (`flow`), rayos X, despiece, plano de corte y tema oscuro.
+
+Ejemplo: `?cam=0.4,2.27,1.49&tgt=1.37,1.7,2.27&sel=CV-1029`. Con `sel` sin `cam`, la maqueta vuela hasta la pieza.
+Desde el HTML offline el link apunta a la página publicada (`pagesUrl` en `src/data/model-meta.json`). Si el navegador no
+deja copiar solo, el aviso muestra el link para copiarlo a mano.

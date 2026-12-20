@@ -286,7 +286,7 @@
     renderPunch();
     setTab('capas');
     const avStates = ST_KEYS.map(k => ({ k, n: ST[k].n, c: '#' + ST[k].c.toString(16).padStart(6, '0') }));
-    window.__ctlUI = { items: itemList, PUNCH, pins, buildMTO, setColMode, setTab, stateOf, setState, avStates, exportEstado, importEstado, mtoRows, mtoCSV, itemOfObj, TP: () => TP, JNT, LZ, comisExport, comisImport, setPrbSub, STORE, tqSet, lzSet, tpMatOf, abStateOf, pcfPrev: { load: loadPcfPreview, ports: () => pcfPorts, group: () => pcfPrevGroup, pick: pcfPickStart, rotate: pcfRotate, toFile: pcfToFile }, uniones: { list: () => weldList(), csv: () => weldCSV() }, informe: { html: informeHtml, whatsapp: whatsappText, print: printObraReport }, bocas: { calc: bocCalc, revisar: bocRevisar, render: renderBocas, reg: () => app.pcfReg } };
+    window.__ctlUI = { items: itemList, PUNCH, pins, buildMTO, setColMode, colMode: () => colMode, setTab, stateOf, setState, avStates, exportEstado, importEstado, mtoRows, mtoCSV, itemOfObj, TP: () => TP, JNT, LZ, comisExport, comisImport, setPrbSub, STORE, tqSet, lzSet, tpMatOf, abStateOf, pcfPrev: { load: loadPcfPreview, ports: () => pcfPorts, group: () => pcfPrevGroup, pick: pcfPickStart, rotate: pcfRotate, toFile: pcfToFile }, uniones: { list: () => weldList(), csv: () => weldCSV() }, informe: { html: informeHtml, whatsapp: whatsappText, print: printObraReport }, bocas: { calc: bocCalc, revisar: bocRevisar, render: renderBocas, reg: () => app.pcfReg } };
     document.querySelectorAll('#ctlSaved, .ctl-saved').forEach(el => { el.textContent = storageStatusText(); el.classList.toggle('bad', !STORE.ok); });
   })();
 
