@@ -359,6 +359,49 @@ let bocNote = '';
   bocNote = `Bocas abiertas: ${nB} en los PCF originales de los skids, las esperadas; junta, brida slip-on y luz entre líneas bien`;
 }
 
+// Mapa de uniones (jointMap): juntas por tipo en cada skid y en un spool contado a mano, más casos armados.
+let jtNote = '';
+{
+  const { rules: R } = PCF.compileRules(SKEY_CFG);
+  const cnt = J => { const n = {}; J.forEach(j => { n[j.t] = (n[j.t] || 0) + 1; }); return PCF.JT.filter(t => n[t]).map(t => t + ':' + n[t]).join(' '); };
+  const EXPECT = { SKA: 'BW:15 SW:26 SO:26 DE:4 PE:114 RO:39 BR:66', SKS: 'BW:19 SW:103 SO:60 DE:4 RO:41 BR:62', 'SPOOL-retorno_acido': 'BW:1 SW:6 SO:2' };
+  let nJ = 0;
+  Object.entries(EXPECT).forEach(([pre, want]) => {
+    const L = lines.filter(l => l.id === pre || l.id.startsWith(pre + '-'));
+    const J = PCF.jointMap(L, 'original', { gap: 6, rules: R });
+    nJ += J.length;
+    if (process.env.JT_PRINT) console.log(pre, cnt(J));
+    if (cnt(J) !== want) fail('UNIONES', `${pre}: ${cnt(J)} en vez de ${want}`);
+    // cada brida slip-on es una junta SO (no se cuenta dos veces ni se pierde)
+    const nSO = L.reduce((s, l) => s + PCF.prepare(l, 'original', R).filter(c => c.skey === 'FLSO').length, 0);
+    if (J.filter(j => j.t === 'SO').length !== nSO) fail('UNIONES', `${pre}: ${J.filter(j => j.t === 'SO').length} juntas slip-on para ${nSO} bridas FLSO`);
+  });
+  // Casos armados (x en mm sobre una recta; el cuarto valor es el diámetro)
+  const P = (x, y = 0, b = 2) => [x, y, 0, b];
+  const tipos = (ls) => cnt(PCF.jointMap(ls, 'original', { gap: 6, rules: R }));
+  const caso = (nombre, ls, want) => { const got = tipos(ls); if (got !== want) fail('UNIONES', `${nombre}: ${got || '(ninguna)'} en vez de ${want}`); };
+  caso('brida SO + caño + válvula con junta de 1,6 mm', [{ id: 'A', comps: [
+    { t: 'PIPE', d: 'p', e: [P(-100), P(0)] }, { t: 'FLANGE', d: 'BRIDA 2" SO', e: [P(4.1), P(0)] }, { t: 'VALVE', d: 'VALV. 2" RF', e: [P(5.7), P(200)] }] }], 'SO:1 BR:1');
+  caso('codo socket CPVC', [{ id: 'B', spec: 'AES-CPVC80', comps: [
+    { t: 'PIPE', d: 'p', e: [P(0), P(100)] }, { t: 'ELBOW', d: 'CODO 90 1-1/2" CPVC SCH80 SOCKET', e: [P(100), P(120, 20)] }, { t: 'PIPE', d: 'p', e: [P(120, 20), P(120, 200)] }] }], 'PE:2');
+  caso('tee roscada y caño contra caño', [{ id: 'C', comps: [
+    { t: 'PIPE', d: 'p', e: [P(0), P(100)] }, { t: 'PIPE', d: 'p', e: [P(100), P(200)] }, { t: 'TEE', d: 'TEE 1/2" ROSCADA BSPT', e: [P(200), P(250)] }, { t: 'PIPE', d: 'p', e: [P(250), P(300)] }] }], 'BW:1 RO:2');
+  caso('stub-in: una sola soldadura', [{ id: 'D', comps: [
+    { t: 'PIPE', d: 'p', e: [P(0, 0, 4), P(400, 0, 4)] }, { t: 'OLET', d: 'DERIVACION CANO A CANO 3" s/4" (STUB-IN)', e: [], c: [200, 0, 0], br: P(200, 60, 3) },
+    { t: 'PIPE', d: 'p', e: [P(200, 60, 3), P(200, 300, 3)] }] }], 'DE:1');
+  caso('sockolet: derivación + socket del ramal', [{ id: 'E', comps: [
+    { t: 'PIPE', d: 'p', e: [P(0, 0, 3), P(400, 0, 3)] }, { t: 'OLET', d: 'SOCKOLET 1/2" 3000 s/3"', e: [], c: [200, 0, 0], br: P(200, 55, 0.5) },
+    { t: 'PIPE', d: 'p', e: [P(200, 55, 0.5), P(200, 200, 0.5)] }] }], 'SW:1 DE:1');
+  caso('caños a 3 mm: la luz solo vale entre caras bridadas', [{ id: 'J', comps: [
+    { t: 'PIPE', d: 'p', e: [P(0), P(100)] }, { t: 'PIPE', d: 'p', e: [P(103), P(200)] }] }], '');
+  caso('línea que llega al medio de otro caño', [{ id: 'F', comps: [{ t: 'PIPE', d: 'p', e: [P(0), P(400)] }] },
+    { id: 'G', comps: [{ t: 'PIPE', d: 'p', e: [P(200), P(200, 300)] }] }], 'DE:1');
+  const emp = PCF.jointMap([{ id: 'H', comps: [{ t: 'FLANGE', d: 'BRIDA 2" SO', e: [P(0), P(-4.1)] }] },
+    { id: 'I', comps: [{ t: 'FLANGE', d: 'BRIDA 2" SO', e: [P(1.6), P(5.7)] }] }], 'original', { gap: 6, rules: R });
+  if (emp.length !== 1 || emp[0].t !== 'BR' || emp[0].kind !== 'empalme') fail('UNIONES', `empalme bridado entre líneas: ${JSON.stringify(emp.map(j => j.t + ' ' + j.kind))}`);
+  jtNote = `Mapa de uniones: ${nJ} juntas en los dos skids y el retorno de ácido, las esperadas; slip-on, junta, CPVC, rosca, stub-in, sockolet y empalmes bien`;
+}
+
 // Controles puntuales de las reglas de SKEY y del texto ASCII
 const { rules } = PCF.compileRules(SKEY_CFG);
 const expect = [
@@ -391,5 +434,6 @@ if (pyNote) console.log(pyNote);
 if (zipNote) console.log(zipNote);
 if (connNote) console.log(connNote);
 if (bocNote) console.log(bocNote);
+if (jtNote) console.log(jtNote);
 if (fails) { console.log(`FALLARON ${fails} controles`); process.exit(1); }
 console.log('OK · ida y vuelta sin diferencias');

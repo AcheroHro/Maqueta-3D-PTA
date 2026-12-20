@@ -15,7 +15,7 @@ Maqueta 3D CAD interactiva **100% offline** para seguimiento de montaje, control
   `00-base` (renderer, cámara, luces, materiales), `10-biblioteca-valvulas-accesorios`, `20-equipos-civil-tanques`,
   `30-skids`, `40-interconexion` (spools PCF de obra), `50-cotas-ergonomia`, `60-flujos-simulador` y
   `70-detalle-render-registro` (bulonería, Rayos X, despiece, datos para el panel).
-- `src/js/pcf-export.js` — Exportador PCF (funciones puras, sin DOM): arma el archivo, completa SKEY y verifica la línea.
+- `src/js/pcf-export.js` — Exportador PCF (funciones puras, sin DOM): arma el archivo, completa SKEY, verifica la línea y cuenta bocas abiertas y juntas.
 - `src/js/ui/` — Interacción y panel de obra, en partes que `build.py` junta en orden en un solo `ui.js`:
   `00-visor`, `05-buscador-medicion-render`, `10-panel-obra`, `20-capas-avance`, `30-mto`, `40-pendientes`,
   `50-pruebas`, `55-informe-obra`, `57-bocas-abiertas`, `60-asbuilt-pcf`, `70-exportar-pcf` y `90-api-url`.
@@ -154,3 +154,24 @@ Si dos puntas sueltas de la misma línea quedan a menos de 40 cm, la fila avisa 
 «Marcarlas en 3D» pone un anillo en cada boca y tocar la fila vuela hasta ella. Una boca abierta a propósito (la espera de
 una línea futura) se marca **Aceptar**: queda guardada en el navegador y en el archivo de estado de obra.
 
+
+### 8. Mapa de uniones
+La pestaña **MTO** cuenta las juntas de las líneas PCF (skids y spools de obra) tal como están dibujadas. Cada encuentro de
+dos piezas es **una junta**, dentro de una línea o entre dos líneas (el empalme de campo va al spool de obra). El tipo sale
+de cómo termina cada pieza en ese punto (SKEY, spec y descripción):
+
+| Tipo | Qué cuenta | Cordones |
+|---|---|---|
+| **BW** | a tope: caño con accesorio BW, brida WN o caño con caño | 1 |
+| **SW** | socket: codos, tees, cuplas y bridas SW, ramal del sockolet | 1 |
+| **slip-on** | brida SO con su caño o accesorio | 2 (filete exterior e interior) |
+| **deriv.** | sockolet o stub-in sobre el caño principal, o caño que llega al medio de otro | 1 |
+| **pegadas** | CPVC: accesorios socket, Van Stone y adaptadores del lado del caño | — |
+| **rosc.** | accesorios, válvulas, uniones dobles y tapones roscados | — |
+| **bridadas** | cara con cara (brida, válvula, instrumento wafer), con hasta 6 mm de junta | — |
+
+No se separa taller de campo. Las caras contra boquillas de equipos no cuentan (no hay pieza PCF enfrente): se ven en
+**Bocas abiertas**. En la consulta rápida aparece la franja «Uniones: …» del filtro elegido (General, Skid ácido, Skid soda,
+Interconexión o lo que falta montar) y cada línea de **Por línea** trae la suya. **Mapa uniones (CSV)** baja
+`Uniones-spools-AES-AAAA-MM-DD.csv` con una fila por junta (línea, estado, tipo, DN, cordones, las dos piezas, la línea del
+empalme y la posición en mm de planta) y el resumen por tipo y diámetro; respeta los filtros Área, Origen y Estado.

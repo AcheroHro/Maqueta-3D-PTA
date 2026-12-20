@@ -362,6 +362,8 @@ label.chk.sm{font-size:11px;margin:0}
 .mq-cards>div{background:var(--acc-soft);border-radius:6px;padding:4px;text-align:center}
 .mq-cards b{display:block;font-size:15px}.mq-cards span{font-size:10px;color:var(--mute)}
 .mq-dn{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:11px;color:var(--mute);margin:2px 0 6px}
+.mq-welds{font-size:11px;color:var(--mute);margin:2px 0 6px;line-height:1.35}.mq-welds b{color:var(--ink);font-weight:600}
+.mq-lb .mq-welds{margin:2px 0 4px}
 .mq-ln{border-bottom:1px solid var(--line-soft)}
 .mq-lh{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;width:100%;text-align:left;background:none;border:0;padding:4px 0;font:inherit;font-size:12px;color:var(--ink);cursor:pointer}
 .mq-lh span{color:var(--mute);font-size:11px}.mq-lh small{flex-basis:100%;color:var(--mute);font-size:10.5px}
