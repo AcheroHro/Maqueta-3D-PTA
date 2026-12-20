@@ -34,6 +34,8 @@ python3 scripts/build.py
 ```
 Genera `dist/maqueta-skids-dilucion-offline.html` y actualiza `docs/index.html`. Antes revisa la sintaxis de `scene.js` y `ui.js` armados y corre la prueba de ida y vuelta de PCF (`scripts/test_pcf_export.js`, necesita Node.js); si algo falla, no escribe nada. Para saltearla: `python3 scripts/build.py --sin-prueba`.
 
+Si hay un error de sintaxis, el build dice en qué parte y en qué línea está (`Ubicación exacta: src/js/ui/30-mto.js:200`), no la línea del archivo armado. Cuando el error cae en un cierre de bloque (`})();`), avisa que casi siempre es una llave o un paréntesis sin cerrar más arriba. Cada parte tiene que terminar con un salto de línea: si falta, el build lo dice y para.
+
 Después de escribir la página corre la **prueba de la escena 3D** (`scripts/test_escena.js`, necesita Node.js con Playwright y Chromium; si no están, solo avisa). Abre la página sin ventana y compara con la foto guardada en `scripts/escena-foto.json.gz`:
 - cada pieza antes de fusionar mallas: capa, tag, geometría con sus medidas, material y ubicación;
 - los datos del inspector y las etiquetas;
