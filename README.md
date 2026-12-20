@@ -5,15 +5,22 @@ Maqueta 3D CAD interactiva **100% offline** para seguimiento de montaje, control
 ## Estructura del proyecto
 
 - `src/data/` — Datos editables del modelo (sin tocar JavaScript):
-  - `model-meta.json`: proyecto, planta, versión, fecha y responsable.
+  - `model-meta.json`: proyecto, planta, estado de obra y responsable. La versión y la fecha del encabezado las pone `build.py` sola desde el último cambio del repositorio; las de este archivo se usan solo si no hay git.
   - `obra-cfg.json`: cotas y ajustes medidos en obra (bateas, PTFE, skids, bandejas).
   - `pcf-skids.json`: cañerías, válvulas e instrumentos PCF de ambos skids.
   - `obra-spools.json`: spools PCF de interconexión (rebalse, retornos, vaciado, salida de soda, etc.).
   - `avance-default.json`: estado de avance base por elemento.
   - `pcf-skey.json`: reglas para completar el SKEY al exportar PCF (ver punto 5).
-- `src/js/scene.js` — Escena 3D Three.js, geometría, detalle mecánico, bulonería ASME B16.5 y flujos P&ID.
+- `src/js/scene/` — Escena 3D Three.js, en partes que `build.py` junta en orden en un solo `scene.js`:
+  `00-base` (renderer, cámara, luces, materiales), `10-biblioteca-valvulas-accesorios`, `20-equipos-civil-tanques`,
+  `30-skids`, `40-interconexion` (spools PCF de obra), `50-cotas-ergonomia`, `60-flujos-simulador` y
+  `70-detalle-render-registro` (bulonería, Rayos X, despiece, datos para el panel).
 - `src/js/pcf-export.js` — Exportador PCF (funciones puras, sin DOM): arma el archivo, completa SKEY y verifica la línea.
-- `src/js/ui.js` — Interacción CAD, semáforo de avance, modo As-Built, MTO, Punch List, Comisionado y previsualizador `.pcf`.
+- `src/js/ui/` — Interacción y panel de obra, en partes que `build.py` junta en orden en un solo `ui.js`:
+  `00-visor`, `05-buscador-medicion-render`, `10-panel-obra`, `20-capas-avance`, `30-mto`, `40-pendientes`,
+  `50-pruebas`, `60-asbuilt-pcf`, `70-exportar-pcf` y `90-api-url`.
+  Las partes no corren sueltas: comparten las variables del archivo completo. La primera línea de cada una
+  (`// @parte …`) se saca al juntar. Para agregar una parte, usá un número intermedio (por ejemplo `35-…`).
 - `src/styles.css` y `src/template.html` — Estilos y plantilla HTML.
 - `vendor/three-bundle.js` — Three.js r160 + OrbitControls + CSS2DRenderer empaquetado offline.
 - `dist/maqueta-skids-dilucion-offline.html` — **Entregable único 100% offline** listo para abrir en PC/celular o compartir.
@@ -25,7 +32,9 @@ Maqueta 3D CAD interactiva **100% offline** para seguimiento de montaje, control
 ```bash
 python3 scripts/build.py
 ```
-Genera `dist/maqueta-skids-dilucion-offline.html` y actualiza `docs/index.html`.
+Genera `dist/maqueta-skids-dilucion-offline.html` y actualiza `docs/index.html`. Antes revisa la sintaxis de `scene.js` y `ui.js` armados y corre la prueba de ida y vuelta de PCF (`scripts/test_pcf_export.js`, necesita Node.js); si algo falla, no escribe nada. Para saltearla: `python3 scripts/build.py --sin-prueba`.
+
+El encabezado muestra la fecha y el código del último cambio guardado en git (por ejemplo `19-12 (fcc091d)`). Si hay cambios sin guardar en `src/`, muestra la fecha de hoy y lo aclara.
 
 ### 2. Sincronizar el avance exportado desde obra (JSON)
 Cuando exportes `estado-obra-skids-AAAA-MM-DD.json` desde la maqueta:

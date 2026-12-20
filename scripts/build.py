@@ -5,8 +5,22 @@ Compila la maqueta modular de src/ + vendor/ en un único archivo HTML 100% offl
 Salidas:
   - dist/maqueta-skids-dilucion-offline.html  (archivo único para compartir/usar offline)
   - docs/index.html                           (copia lista para GitHub Pages)
+
+Qué hace además (20/12/2026):
+  - Arma scene.js y ui.js juntando, en orden, las partes de src/js/scene/ y src/js/ui/ (00-…, 10-…, …).
+    Cada parte empieza con una línea "// @parte …" que se saca al juntar, así la página sale igual que con un
+    solo archivo. Las partes no corren sueltas: comparten las variables del archivo completo.
+  - Pone sola la versión y la fecha del encabezado, tomadas del último cambio del repositorio (git). Si hay
+    cambios sin guardar en src/, usa la fecha de hoy y lo aclara. Sin git, deja las de src/data/model-meta.json.
+  - Antes de escribir la página revisa la sintaxis de scene.js y ui.js armados y corre la prueba de ida y vuelta
+    de PCF (scripts/test_pcf_export.js). Si algo falla, no escribe nada. Para saltearla: --sin-prueba.
 """
 import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -15,6 +29,8 @@ DATA = SRC / "data"
 VENDOR = ROOT / "vendor"
 DIST = ROOT / "dist"
 DOCS = ROOT / "docs"
+PARTE = "// @parte "
+TZ_AR = timezone(timedelta(hours=-3))   # America/Buenos_Aires (sin horario de verano)
 
 
 def read_text(path: Path) -> str:
@@ -25,16 +41,90 @@ def read_json(path: Path):
     return json.loads(read_text(path))
 
 
-def build() -> None:
+def join_parts(name: str) -> str:
+    """Junta src/js/<name>/*.js en orden de nombre, sacando la primera línea '// @parte …' de cada una."""
+    folder = SRC / "js" / name
+    parts = sorted(folder.glob("*.js"))
+    if not parts:
+        raise RuntimeError(f"No hay partes en {folder.relative_to(ROOT)}")
+    out = []
+    for p in parts:
+        txt = read_text(p)
+        if txt.startswith(PARTE):
+            txt = txt.split("\n", 1)[1] if "\n" in txt else ""
+        out.append(txt)
+    return "".join(out)
+
+
+def git(*args: str) -> str:
+    r = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, check=True)
+    return r.stdout.strip()
+
+
+def version_from_git(meta: dict) -> dict:
+    """Devuelve model-meta con version y fecha del último commit (hora de Argentina)."""
+    try:
+        sha = git("rev-parse", "--short", "HEAD")
+        when = datetime.fromtimestamp(int(git("log", "-1", "--format=%ct")), TZ_AR)
+        dirty = bool(git("status", "--porcelain", "--", "src", "vendor"))
+    except (OSError, subprocess.CalledProcessError, ValueError):
+        print("Aviso · sin git: el encabezado queda con la versión y fecha de model-meta.json", file=sys.stderr)
+        return meta
+    if dirty:
+        when = datetime.now(TZ_AR)
+        etiqueta = f"{when:%d-%m} ({sha} + cambios sin guardar)"
+    else:
+        etiqueta = f"{when:%d-%m} ({sha})"
+    meta = dict(meta)
+    meta["version"] = etiqueta
+    meta["fecha"] = f"{when:%d/%m/%Y}"
+    return meta
+
+
+def node_ok() -> bool:
+    return shutil.which("node") is not None
+
+
+def check_syntax(name: str, code: str) -> None:
+    with tempfile.NamedTemporaryFile("w", suffix=f"-{name}.js", delete=False, encoding="utf-8") as f:
+        f.write(code)
+        tmp = f.name
+    try:
+        r = subprocess.run(["node", "--check", tmp], capture_output=True, text=True)
+    finally:
+        Path(tmp).unlink(missing_ok=True)
+    if r.returncode != 0:
+        raise SystemExit(f"ERROR · {name}.js armado tiene un error de sintaxis (revisá las partes de src/js/{name}/):\n{r.stderr}")
+
+
+def run_pcf_test() -> None:
+    r = subprocess.run(["node", str(ROOT / "scripts" / "test_pcf_export.js")], capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.stderr.write(r.stdout + r.stderr)
+        raise SystemExit("ERROR · falló la prueba de ida y vuelta de PCF: no se generó la página.")
+    last = [l for l in r.stdout.splitlines() if l.strip()]
+    print("OK · Prueba PCF: " + (last[-1] if last else "sin salida"))
+
+
+def build(con_prueba: bool = True) -> None:
     template = read_text(SRC / "template.html")
     styles = read_text(SRC / "styles.css")
     three_bundle = read_text(VENDOR / "three-bundle.js")
-    scene_js = read_text(SRC / "js" / "scene.js")
-    ui_js = read_text(SRC / "js" / "ui.js")
+    scene_js = join_parts("scene")
+    ui_js = join_parts("ui")
     pcf_js = read_text(SRC / "js" / "pcf-export.js")
 
+    if con_prueba:
+        if node_ok():
+            check_syntax("scene", scene_js)
+            check_syntax("ui", ui_js)
+            run_pcf_test()
+        else:
+            print("Aviso · no está Node.js: no se pudo revisar la sintaxis ni correr la prueba PCF", file=sys.stderr)
+
+    meta = version_from_git(read_json(DATA / "model-meta.json"))
     data_payload = {
-        "MODEL_META": read_json(DATA / "model-meta.json"),
+        "MODEL_META": meta,
         "OBRA_CFG": read_json(DATA / "obra-cfg.json"),
         "PCF_SK": read_json(DATA / "pcf-skids.json"),
         "OBRA_SPOOLS": read_json(DATA / "obra-spools.json"),
@@ -46,9 +136,12 @@ def build() -> None:
         + json.dumps(data_payload, ensure_ascii=False, separators=(",", ":"))
         + ";"
     )
+    # Mismo texto que pone scene.js al abrir (se ve también antes de que cargue el 3D)
+    subtitulo = f"{meta['planta']} · Maqueta 3D versión {meta['version']} · {meta['estadoObra']} · {meta['responsable']}"
 
     out = template
     replacements = {
+        "<!--__SUBTITULO__-->": subtitulo,
         "/*__STYLES__*/": styles,
         "/*__THREE_BUNDLE__*/": three_bundle,
         "/*__MAQUETA_DATA__*/": data_js,
@@ -70,9 +163,10 @@ def build() -> None:
     out_docs.write_text(out, encoding="utf-8")
 
     kb = out_dist.stat().st_size / 1024
+    print(f"OK · Versión del encabezado: {meta['version']} · {meta['fecha']}")
     print(f"OK · Generado {out_dist.relative_to(ROOT)} ({kb:.1f} KB)")
     print(f"OK · Copiado  {out_docs.relative_to(ROOT)} (GitHub Pages)")
 
 
 if __name__ == "__main__":
-    build()
+    build(con_prueba="--sin-prueba" not in sys.argv[1:])
