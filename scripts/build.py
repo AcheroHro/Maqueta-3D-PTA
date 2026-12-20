@@ -14,6 +14,9 @@ Qué hace además (20/12/2026):
     cambios sin guardar en src/, usa la fecha de hoy y lo aclara. Sin git, deja las de src/data/model-meta.json.
   - Antes de escribir la página revisa la sintaxis de scene.js y ui.js armados y corre la prueba de ida y vuelta
     de PCF (scripts/test_pcf_export.js). Si algo falla, no escribe nada. Para saltearla: --sin-prueba.
+  - Después de escribir la página corre la prueba de la escena 3D (scripts/test_escena.js), que compara cada pieza,
+    unión bridada, etiqueta, elemento de avance y renglón de MTO con la foto guardada. Necesita Playwright; si no está,
+    solo avisa. Si la escena cambió a propósito: node scripts/test_escena.js --actualizar. También la saltea --sin-prueba.
 """
 import json
 import shutil
@@ -106,6 +109,19 @@ def run_pcf_test() -> None:
     print("OK · Prueba PCF: " + (last[-1] if last else "sin salida"))
 
 
+def run_scene_test() -> None:
+    r = subprocess.run(["node", str(ROOT / "scripts" / "test_escena.js")], capture_output=True, text=True)
+    if r.returncode == 2 and "Falta Playwright" in r.stderr:
+        print("Aviso · no está Playwright: no se corrió la prueba de la escena 3D", file=sys.stderr)
+        return
+    if r.returncode != 0:
+        sys.stderr.write(r.stdout + r.stderr)
+        raise SystemExit("ERROR · la escena 3D no coincide con la foto guardada (la página ya se escribió). "
+                         "Si el cambio es a propósito: node scripts/test_escena.js --actualizar")
+    last = [l for l in r.stdout.splitlines() if l.strip()]
+    print("OK · Prueba de la escena: " + (last[-1].removeprefix("OK · ") if last else "sin salida"))
+
+
 def build(con_prueba: bool = True) -> None:
     template = read_text(SRC / "template.html")
     styles = read_text(SRC / "styles.css")
@@ -166,6 +182,9 @@ def build(con_prueba: bool = True) -> None:
     print(f"OK · Versión del encabezado: {meta['version']} · {meta['fecha']}")
     print(f"OK · Generado {out_dist.relative_to(ROOT)} ({kb:.1f} KB)")
     print(f"OK · Copiado  {out_docs.relative_to(ROOT)} (GitHub Pages)")
+
+    if con_prueba and node_ok():
+        run_scene_test()
 
 
 if __name__ == "__main__":

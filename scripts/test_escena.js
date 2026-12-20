@@ -1,0 +1,237 @@
+#!/usr/bin/env node
+/* Prueba de la escena 3D ("foto de la escena").
+ *
+ * Abre la página armada (dist/maqueta-skids-dilucion-offline.html) en Chromium sin ventana y saca una foto de todo
+ * lo que dibuja la maqueta, antes de que se fusionen las mallas para ganar velocidad:
+ *   - cada pieza: capa, tag/línea, tipo de geometría con sus medidas, material, visible y su posición, giro y escala
+ *     en la planta (matriz de mundo);
+ *   - cada dato de inspector (userData.info) y cada etiqueta con su texto y ubicación;
+ *   - después de cargar: uniones bridadas con espárragos (DN, cantidad, diámetro, largo), elementos del semáforo de
+ *     avance con su cantidad de mallas y el MTO completo (cantidades por renglón y por elemento).
+ *
+ * Después la compara con la foto guardada en scripts/escena-foto.json.gz. Las medidas se guardan redondeadas a 0,1 mm
+ * y se comparan con tolerancia de 0,2 mm (0,001 en cantidades del MTO), así un redondeo distinto en el código no cuenta
+ * como diferencia. Las medidas propias de una geometría armada a mano (válvulas, codos) entran en una suma de control:
+ * ahí cualquier cambio de 0,1 mm o más aparece como pieza que falta y pieza nueva. El orden en que se arman las piezas no importa.
+ *
+ * Uso:
+ *   node scripts/test_escena.js               compara con la foto guardada (sale con error si hay diferencias)
+ *   node scripts/test_escena.js --actualizar  guarda la foto actual como la nueva referencia
+ *   node scripts/test_escena.js --todo        lista todas las diferencias (sin --todo muestra hasta 40 por grupo)
+ * Hace falta Node.js con Playwright y Chromium (npm i playwright && npx playwright install chromium).
+ * Antes hay que armar la página: python3 scripts/build.py
+ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const zlib = require('zlib');
+
+const ROOT = path.resolve(__dirname, '..');
+const PAGE = path.join(ROOT, 'dist', 'maqueta-skids-dilucion-offline.html');
+const FOTO = path.join(__dirname, 'escena-foto.json.gz');
+const args = process.argv.slice(2);
+const ACTUALIZAR = args.includes('--actualizar');
+const TODO = args.includes('--todo');
+
+let chromium;
+try { ({ chromium } = require('playwright')); } catch (e) {
+  console.error('Falta Playwright: npm i playwright && npx playwright install chromium');
+  process.exit(2);
+}
+
+/* Corre dentro de la página, antes de que cargue la maqueta. scene/70 llama a window.__fotoEscena(scene, THREE)
+   con la escena recién armada, antes de fusionar mallas. */
+function gancho() {
+  window.__fotoEscena = (scene, THREE) => {
+    const r4 = v => Math.round(v * 1e4) / 1e4;   // 0,1 mm
+    const num = v => (typeof v === 'number' ? r4(v) : v);
+    const plain = o => {
+      const out = {};
+      Object.keys(o || {}).sort().forEach(k => {
+        const v = o[k];
+        if (v == null || typeof v === 'function') return;
+        if (typeof v === 'number') out[k] = r4(v);
+        else if (typeof v === 'string' || typeof v === 'boolean') out[k] = v;
+        else if (Array.isArray(v) && v.every(x => x == null || ['string', 'number', 'boolean'].includes(typeof x))) out[k] = v.map(num);
+      });
+      return out;
+    };
+    const geoSig = g => {
+      if (!g) return '';
+      if (g.parameters) {
+        const p = plain(g.parameters);
+        return g.type + JSON.stringify(p);
+      }
+      const pos = g.attributes && g.attributes.position;
+      if (!pos) return g.type;
+      // geometría armada a mano: cantidad de vértices + caja + suma de coordenadas (0,1 mm)
+      let s = 0, sx = 0;
+      const a = pos.array;
+      for (let i = 0; i < a.length; i++) { const v = Math.round(a[i] * 1e4); s += v; sx += v * ((i % 3) + 1); }
+      if (!g.boundingBox) g.computeBoundingBox();
+      const b = g.boundingBox;
+      return `${g.type}{n:${pos.count},i:${g.index ? g.index.count : 0},b:[${[b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z].map(r4)}],s:${s},t:${sx}}`;
+    };
+    const matSig = m => {
+      if (!m) return '';
+      if (Array.isArray(m)) return m.map(matSig).join('+');
+      return [m.type, m.color ? m.color.getHexString() : '', m.transparent ? r4(m.opacity) : 1, m.side || 0, m.visible === false ? 'oculto' : ''].join(':');
+    };
+    scene.updateMatrixWorld(true);
+    const piezas = [], datos = [], textos = [];
+    const ctx = o => {
+      let layer = '', tag = '', vis = true;
+      for (let p = o; p; p = p.parent) {
+        const u = p.userData || {};
+        if (!layer && u.layer) layer = u.layer;
+        const i = u.info;
+        if (!tag && i && (i.tag || i.ln || i.t)) tag = i.tag || i.ln || i.t;
+        if (p.visible === false) vis = false;
+      }
+      return { layer, tag, vis };
+    };
+    const mw = o => o.matrixWorld.elements.map(r4);
+    scene.traverse(o => {
+      const c = ctx(o);
+      if (o.isCSS2DObject) {
+        const e = o.element;
+        textos.push({ k: [c.layer, (e && e.textContent || '').trim().replace(/\s+/g, ' '), e ? e.className : ''].join('|'), v: mw(o).slice(12, 15) });
+        return;
+      }
+      if (o.userData && o.userData.info) datos.push({ k: [c.layer, JSON.stringify(plain(o.userData.info))].join('|'), v: mw(o).slice(12, 15) });
+      if (!o.geometry) return;
+      const kind = o.isInstancedMesh ? 'inst' : o.isMesh ? 'mesh' : o.isLineSegments ? 'lseg' : o.isLine ? 'line' : o.isPoints ? 'pts' : o.type;
+      const u = o.userData || {};
+      const k = [kind, c.layer, c.tag, geoSig(o.geometry), matSig(o.material), c.vis ? '' : 'oculto', u.vflg ? 'vflg' : '', u.pipeLen ? 'L' + r4(u.pipeLen) : ''].join('|');
+      let v = mw(o);
+      if (o.isInstancedMesh) {
+        // cada instancia: matriz completa, ordenadas
+        const m = new THREE.Matrix4(), w = new THREE.Matrix4();
+        const inst = [];
+        for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); w.multiplyMatrices(o.matrixWorld, m); inst.push(w.elements.map(r4).join(',')); }
+        inst.sort();
+        v = v.concat([o.count]);
+        piezas.push({ k: k + '|inst:' + inst.join(';'), v });
+        return;
+      }
+      piezas.push({ k, v });
+    });
+    window.__fotoPre = { piezas, datos, textos };
+  };
+}
+
+async function sacarFoto() {
+  if (!fs.existsSync(PAGE)) throw new Error('No está la página armada: corré primero python3 scripts/build.py');
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    const errores = [];
+    page.on('pageerror', e => errores.push(String(e)));
+    await page.addInitScript(gancho);
+    await page.addInitScript(() => { try { localStorage.clear(); } catch (e) {} });
+    await page.goto('file://' + PAGE);
+    await page.waitForFunction(() => window.__ready === true, null, { timeout: 120000 });
+    if (errores.length) throw new Error('La página tiró errores al cargar:\n' + errores.join('\n'));
+    const foto = await page.evaluate(() => {
+      const r4 = v => Math.round(v * 1e4) / 1e4;
+      const pre = window.__fotoPre;
+      if (!pre) return null;
+      const B = window.__bolts || { list: [] };
+      const uniones = B.list.map(j => ({ k: [j.layer, r4(j.od), j.n, r4(j.d)].join('|'), v: [j.p.x, j.p.y, j.p.z, j.ax.x, j.ax.y, j.ax.z, j.L].map(r4) }));
+      const U = window.__ctlUI;
+      const avance = U.items.map(it => ({ k: [it.id, it.name, it.area, it.grp, U.stateOf(it.id)].join('|'), v: [it.meshes.length] }));
+      const mto = [];
+      U.buildMTO().forEach(r => {
+        const base = [r.area, r.origen, r.fuente, r.cat, r.desc, r.dn, r.unit].join('|');
+        mto.push({ k: base + '|total', v: [r4(r.qty)] });
+        Object.entries(r.ids || {}).forEach(([id, q]) => mto.push({ k: base + '|' + id, v: [r4(q)] }));
+      });
+      return Object.assign({}, pre, { uniones, avance, mto });
+    });
+    if (!foto) throw new Error('La escena no llamó a window.__fotoEscena: falta el gancho en src/js/scene/70-detalle-render-registro.js');
+    return foto;
+  } finally {
+    await browser.close();
+  }
+}
+
+// Tolerancias: 0,2 mm en posiciones (y lo mismo en los términos de giro y escala de la matriz); 0,001 en cantidades del MTO
+const TOL = { piezas: 2e-4, datos: 2e-4, textos: 2e-4, uniones: 2e-4, avance: 0, mto: 1e-3 };
+const near = (a, b, t) => a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) <= (t || 0) + 1e-9);
+
+function comparar(ref, act) {
+  const res = {};
+  Object.keys(TOL).forEach(grupo => {
+    const R = ref[grupo] || [], A = act[grupo] || [], t = TOL[grupo];
+    const porClave = new Map();
+    R.forEach(e => { if (!porClave.has(e.k)) porClave.set(e.k, []); porClave.get(e.k).push(e.v); });
+    const sobran = [], cambian = [];
+    const libres = new Map();
+    A.forEach(e => {
+      const L = porClave.get(e.k);
+      if (!L) { sobran.push(e); return; }
+      const i = L.findIndex(v => near(v, e.v, t));
+      if (i >= 0) L.splice(i, 1);
+      else { if (!libres.has(e.k)) libres.set(e.k, []); libres.get(e.k).push(e.v); }
+    });
+    // misma clave con otros números: se cuentan como "cambian" (movida, otro largo, otra cantidad)
+    libres.forEach((vs, k) => {
+      const L = porClave.get(k);
+      const dist = (a, b) => (a.length !== b.length ? Infinity : a.reduce((m, x, i) => Math.max(m, Math.abs(x - b[i])), 0));
+      vs.forEach(v => {
+        if (!L.length) { sobran.push({ k, v }); return; }
+        let best = 0;
+        L.forEach((w, i) => { if (dist(w, v) < dist(L[best], v)) best = i; });
+        cambian.push({ k, antes: L.splice(best, 1)[0], ahora: v });
+      });
+    });
+    const faltan = [];
+    porClave.forEach((vs, k) => vs.forEach(v => faltan.push({ k, v })));
+    res[grupo] = { total: A.length, totalRef: R.length, faltan, sobran, cambian };
+  });
+  return res;
+}
+
+const NOMBRE = { piezas: 'Piezas 3D', datos: 'Datos de inspector', textos: 'Etiquetas', uniones: 'Uniones con espárragos', avance: 'Elementos de avance', mto: 'Renglones de MTO' };
+const corto = (s, n = 220) => (s.length > n ? s.slice(0, n) + '…' : s);
+const fmtV = v => '[' + v.map(x => (Math.abs(x) >= 100 ? Math.round(x) : x)).join(', ') + ']';
+
+function leerFoto() { return JSON.parse(zlib.gunzipSync(fs.readFileSync(FOTO)).toString('utf8')); }
+function guardarFoto(f) {
+  const ord = a => a.slice().sort((x, y) => (x.k < y.k ? -1 : x.k > y.k ? 1 : (x.v.join() < y.v.join() ? -1 : 1)));
+  const out = {};
+  Object.keys(TOL).forEach(g => { out[g] = ord(f[g]); });
+  // gzip con fecha fija: el archivo solo cambia si cambia la escena
+  const buf = zlib.gzipSync(Buffer.from(JSON.stringify(out)), { level: 9 });
+  buf.writeUInt32LE(0, 4);
+  fs.writeFileSync(FOTO, buf);
+}
+
+(async () => {
+  const act = await sacarFoto();
+  const resumen = Object.keys(TOL).map(g => `${act[g].length} ${NOMBRE[g].toLowerCase()}`).join(' · ');
+  if (ACTUALIZAR || !fs.existsSync(FOTO)) {
+    guardarFoto(act);
+    console.log(`Foto guardada en ${path.relative(ROOT, FOTO)}: ${resumen}`);
+    return;
+  }
+  const res = comparar(leerFoto(), act);
+  let hay = 0;
+  Object.entries(res).forEach(([g, r]) => {
+    const n = r.faltan.length + r.sobran.length + r.cambian.length;
+    if (!n) return;
+    hay += n;
+    const lim = TODO ? Infinity : 40;
+    console.log(`\n${NOMBRE[g]}: ${r.totalRef} antes, ${r.total} ahora · ${r.cambian.length} cambian, ${r.faltan.length} faltan, ${r.sobran.length} nuevas`);
+    r.cambian.slice(0, lim).forEach(d => console.log(`  cambia  ${corto(d.k)}\n          antes ${fmtV(d.antes)}\n          ahora ${fmtV(d.ahora)}`));
+    r.faltan.slice(0, lim).forEach(d => console.log(`  falta   ${corto(d.k)} ${fmtV(d.v)}`));
+    r.sobran.slice(0, lim).forEach(d => console.log(`  nueva   ${corto(d.k)} ${fmtV(d.v)}`));
+    const resto = n - Math.min(lim, r.cambian.length) - Math.min(lim, r.faltan.length) - Math.min(lim, r.sobran.length);
+    if (resto > 0) console.log(`  … y ${resto} más (con --todo se ven todas)`);
+  });
+  if (hay) {
+    console.log(`\nLa escena cambió (${hay} diferencias). Si el cambio es el que querías: node scripts/test_escena.js --actualizar`);
+    process.exit(1);
+  }
+  console.log(`OK · escena igual a la foto: ${resumen}`);
+})().catch(e => { console.error(String(e && e.stack || e)); process.exit(2); });

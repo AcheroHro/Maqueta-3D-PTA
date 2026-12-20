@@ -118,6 +118,10 @@
     window.__bolts = { flanges: fl.length, joints: groups.size, studs: nBolts, list: JOINTS };
   })();
 
+  /* Prueba de la escena (scripts/test_escena.js): si la prueba dejó este gancho, saca la foto de cada pieza
+     antes de que se fusionen las mallas. En la página normal no existe y no hace nada. */
+  if (typeof window.__fotoEscena === 'function') window.__fotoEscena(scene, THREE);
+
   /* ---------- OPTIMIZACIÓN: fusión de sub-mallas cosméticas repetidas (casquillos SW, esferas codo, tuercas anclaje) ----------
      Agrupa mallas sin userData.info dentro de su mismo grupo padre por (capa + material), manteniendo intactos
      el raycasting, los Tags P&ID, el Torqueo de Bridas (JOINTS) y el semáforo de avance/Test Pack. */
