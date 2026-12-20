@@ -158,6 +158,33 @@ const MUESTRA_OK = { tipos: 'OLET,UNION,PLUG', skipped: { 'FLANGE-BLIND': 1, 'PI
   if (!o || !sameP(o.c, [0, 0, 100], 3) || !sameP(o.b, [0, 60, 100, 0.5], 4) || o.skey !== 'SKSW' || o.e.length) fail('MUESTRA', 'OLET mal leída');
 }
 
+// Unidades: el mismo spool en pulgadas (coordenadas) y mm (diámetros) se lee igual que en mm / pulgadas
+const enUnidades = (text, co, bo) => text.split(/\r?\n/).map(l => {
+  if (/^UNITS-CO-ORDS/.test(l)) return 'UNITS-CO-ORDS ' + co.name;
+  if (/^UNITS-BORE/.test(l)) return 'UNITS-BORE ' + bo.name;
+  const m = /^(\s+)(END-POINT|CENTRE-POINT|BRANCH1-POINT)\s+(.*)$/.exec(l);
+  if (!m) return l;
+  const v = m[3].split(/\s+/);
+  return m[1] + m[2] + ' ' + v.map((x, i) => i < 3 ? String(+x / co.k) : i === 3 ? String(bo.f(+x)) : x).join(' ');
+}).join('\r\n');
+const DN_OF = { 0.5: 15, 0.75: 20, 1: 25, 1.5: 40, 2: 50, 3: 80, 4: 100 };
+const UNIT_CASES = [];
+{
+  const base = allFiles.find(f => /RETORNO|retorno/.test(f.name)) || allFiles[0];
+  const ref = PCF.parse(base.text);
+  [[{ name: 'INCH', k: 25.4 }, { name: 'MM', f: v => DN_OF[v] || v * 25.4 }], [{ name: 'M', k: 1000 }, { name: 'INCH', f: v => v }]].forEach(([co, bo]) => {
+    const txt = enUnidades(base.text, co, bo), r = PCF.parse(txt), tag = `Unidades ${co.name}/${bo.name}`;
+    UNIT_CASES.push({ txt, ref });
+    if (r.units.coords !== co.name || r.units.bore !== bo.name) fail(tag, `unidades leídas ${JSON.stringify(r.units)}`);
+    if (r.comps.length !== ref.comps.length) return fail(tag, `${r.comps.length} piezas en vez de ${ref.comps.length}`);
+    const near = (a, b) => (!a && !b) || (!!a && !!b && a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < (i < 3 ? 1e-6 * Math.max(1, Math.abs(v)) : 1e-9)));
+    r.comps.forEach((c, k) => { const o = ref.comps[k];
+      if (c.e.length !== o.e.length || c.e.some((q, m) => !near(q, o.e[m])) || !near(c.c, o.c) || !near(c.b, o.b)) fail(tag, `pieza ${k + 1} (${c.t}) con otros puntos`); });
+  });
+  const w = PCF.parse('UNITS-CO-ORDS FEET\r\nPIPE\r\n    END-POINT 0 0 0 1\r\n    END-POINT 1 0 0 1\r\n');
+  if (w.warnings.length !== 1 || w.comps[0].e[1][0] !== 1) fail('Unidades', 'una unidad desconocida tiene que avisar y leerse como mm');
+}
+
 // Cruce con scripts/import_pcf.py: tiene que leer lo mismo que el previsualizador, pieza por pieza
 let pyNote = '';
 {
@@ -169,23 +196,26 @@ let pyNote = '';
     'out = []',
     'for text in json.load(sys.stdin):',
     '    sk = {}',
-    '    r = import_pcf.parse_pcf(text, skipped=sk)',
+    '    w = []',
+    '    r = import_pcf.parse_pcf(text, skipped=sk, warnings=w)',
     '    r["skipped"] = sk',
+    '    r["warnings"] = w',
     '    out.append(r)',
     'json.dump(out, sys.stdout, ensure_ascii=False)'
   ].join('\n');
-  const texts = allFiles.map(f => f.text).concat([MUESTRA]);
+  const texts = allFiles.map(f => f.text).concat([MUESTRA], UNIT_CASES.map(u => u.txt));
   const py = spawnSync('python3', ['-c', PY], { input: JSON.stringify(texts), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (py.error && py.error.code === 'ENOENT') pyNote = 'import_pcf.py: no se cruzó (no hay python3)';
   else if (py.status !== 0) fail('import_pcf.py', (py.stderr || String(py.error)).trim().split('\n').pop());
   else {
-    const res = JSON.parse(py.stdout), jsAll = allFiles.map(f => f.parsed).concat([PCF.parse(MUESTRA)]);
-    const names = allFiles.map(f => f.name).concat(['MUESTRA']);
+    const res = JSON.parse(py.stdout), jsAll = allFiles.map(f => f.parsed).concat([PCF.parse(MUESTRA)], UNIT_CASES.map(u => PCF.parse(u.txt)));
+    const names = allFiles.map(f => f.name).concat(['MUESTRA'], UNIT_CASES.map((u, i) => 'UNIDADES-' + (i + 1)));
     const samePts = (a, b) => (!a && !b) || (!!a && !!b && a.length === b.length && a.every((v, i) => close(v, b[i])));
     let nPy = 0;
     res.forEach((p, i) => {
       const j = jsAll[i], tag = `import_pcf.py ${names[i]}`;
       if (p.ref !== j.ref || p.spec !== j.spec) fail(tag, `referencia/spec ${p.ref} / ${p.spec}`);
+      if (JSON.stringify(p.warnings) !== JSON.stringify(j.warnings)) fail(tag, `avisos ${JSON.stringify(p.warnings)}`);
       if (JSON.stringify(p.skipped) !== JSON.stringify(j.skipped)) fail(tag, `no reconocidas ${JSON.stringify(p.skipped)} en vez de ${JSON.stringify(j.skipped)}`);
       if (p.comps.length !== j.comps.length) return fail(tag, `${p.comps.length} piezas en vez de ${j.comps.length}`);
       p.comps.forEach((pc, k) => {

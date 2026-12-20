@@ -15,7 +15,13 @@
     let pState = store.get(PK, {});
     // Pendientes creados desde la maqueta con «+ Crear pendiente aquí» (revisión técnica 14/12)
     const PU_KEY = 'maqueta-skids-punch-usuario-v1';
-    let pUser = store.get(PU_KEY, []);
+    // pendientes creados en la maqueta: se limpian al leerlos (pueden venir de un JSON importado antes de este control)
+    const cleanUser = u => {
+      const id = u && safeId(u.id); if (!id) return null;
+      return { id, t: safeStr(u.t, 120) || 'Pendiente', d: safeStr(u.d, 600), resp: safeStr(u.resp, 60), f: safeStr(u.f, 16), tag: safeStr(u.tag, 40),
+        elem: safeStr(u.elem, 160), item: safeId(u.item), pos: safePos(u.pos) };
+    };
+    let pUser = (Array.isArray(store.get(PU_KEY, [])) ? store.get(PU_KEY, []) : []).map(cleanUser).filter(Boolean);
     const userObjs = u => () => u.tag ? byTag(u.tag) : (u.elem ? findBy(i => i.t === u.elem) : []);
     const toPunch = u => ({ id: u.id, t: u.t, d: u.d || '', resp: u.resp || '-', f: u.f || '', user: true, pos: u.pos, tag: u.tag || '', elem: u.elem || '', item: u.item || '', objs: userObjs(u) });
     pUser.forEach(u => PUNCH.push(toPunch(u)));
@@ -66,16 +72,16 @@
       $('pnCount').textContent = `${open} abiertos de ${PUNCH.length}`;
       $('pnList').innerHTML = PUNCH.map(P => {
         const s = { res: isRes(P), fecha: resDate(P) };
-        return `<div class="pn${s.res ? ' res' : ''}${P.user ? ' user' : ''}" data-id="${P.id}">
-          <button class="pn-h" data-act="fly"><span class="pn-id">${P.id}</span><span class="pn-t">${esc(P.t)}</span></button>
+        return `<div class="pn${s.res ? ' res' : ''}${P.user ? ' user' : ''}" data-id="${esc(P.id)}">
+          <button class="pn-h" data-act="fly"><span class="pn-id">${esc(P.id)}</span><span class="pn-t">${esc(P.t)}</span></button>
           <div class="pn-d">${esc(P.d)}</div>
-          <div class="pn-f"><span>${esc(P.resp)} · desde ${P.f}${s.res ? ' · resuelto ' + esc(s.fecha || '') : ''}</span>
+          <div class="pn-f"><span>${esc(P.resp)} · desde ${esc(P.f)}${s.res ? ' · resuelto ' + esc(s.fecha || '') : ''}</span>
           <span>${P.user ? '<button type="button" class="sm" data-act="del" title="Borrar este pendiente creado en la maqueta">Borrar</button> ' : ''}<label class="chk sm"><input type="checkbox" data-act="res"${s.res ? ' checked' : ''}> Resuelto</label></span></div></div>`;
       }).join('');
       updatePins();
     }
     function openPunch(id, fly) {
-      const card = document.querySelector(`.pn[data-id="${id}"]`);
+      const card = document.querySelector(`.pn[data-id="${CSS.escape(String(id))}"]`);
       document.querySelectorAll('.pn.sel').forEach(c => c.classList.remove('sel'));
       if (card) { card.classList.add('sel'); if (card.scrollIntoView) card.scrollIntoView({ block: 'nearest' }); }
       const P = PUNCH.find(x => x.id === id);
@@ -138,15 +144,16 @@
       }
       if (Array.isArray(pend)) {
         pend.forEach(it => {
-          if (!it || !it.id) return;
-          let P0 = PUNCH.find(P => P.id === it.id);
+          const pid = it && safeId(it.id);
+          if (!pid) return;   // id vacío o con caracteres raros: se ignora
+          let P0 = PUNCH.find(P => P.id === pid);
           if (!P0 && it.creado_en_maqueta) {
-            const u = { id: it.id, t: it.titulo || 'Pendiente', d: it.detalle || '', resp: it.responsable || '', f: it.desde || '', tag: it.tag || '', elem: it.elemento || '', item: it.item || '', pos: Array.isArray(it.pos) ? it.pos : null };
+            const u = cleanUser({ id: pid, t: it.titulo, d: it.detalle, resp: it.responsable, f: it.desde, tag: it.tag, elem: it.elemento, item: it.item, pos: it.pos });
             pUser.push(u); P0 = toPunch(u); PUNCH.push(P0); makePins(P0); nN++;
           }
           if (!P0) return;
-          if (it.estado === 'resuelto') pState[it.id] = { res: true, fecha: it.resuelto_el || hoy() };
-          else if (P0.res0) pState[it.id] = { res: false }; else delete pState[it.id];
+          if (it.estado === 'resuelto') pState[pid] = { res: true, fecha: safeStr(it.resuelto_el, 16) || hoy() };
+          else if (P0.res0) pState[pid] = { res: false }; else delete pState[pid];
           nP++;
         });
         store.set(PU_KEY, pUser); store.set(PK, pState); renderPunch();

@@ -787,7 +787,8 @@
         const toP = q => { const d = q.clone().sub(vO); return [d.dot(vX) * 1000, d.dot(vY0) * 1000, d.dot(vZ) * 1000]; };
         const SP0 = OBRA_SPOOLS.vaciado_soda.comps;
         let vacKey = 'vaciado_soda', vacFit = null;
-        if (SP0.length === 12 && SP0[11].t === 'PIPE' && SP0[10].t === 'ELBOW' && SP0[9].t === 'PIPE') {
+        const vacOk = pcfFirmaOk('vaciado_soda', SP0, 'PIPE:x REDUCER-CONCENTRIC PIPE:x ELBOW PIPE:y ELBOW PIPE:x ELBOW FLANGE PIPE:z ELBOW PIPE:xy');
+        if (vacOk) {
           const tcP = toP(wT(new V(0, 0, 0)));
           const tip0 = SP0[11].e[1], rIs = SP0[9].e[0];
           const rTip = Math.hypot(tip0[0] - tcP[0], tip0[1] - tcP[1]);                 // radio de la punta del PCF (D sin brida)
@@ -824,14 +825,14 @@
         {
           const spV = OBRA_SPOOLS[vacKey];
           const pV = a => vO.clone().addScaledVector(vX, a[0] / 1000).addScaledVector(vY0, a[1] / 1000).addScaledVector(vZ, a[2] / 1000);
-          const vPts = [
+          const vPts = vacOk ? [
             pV(spV.comps[11].e[1]),
             pV(spV.comps[10].c),
             pV(spV.comps[7].c),
             pV(spV.comps[5].c),
             pV(spV.comps[3].c),
             vF.clone()
-          ];
+          ] : [vp.end.clone(), vF.clone()];
           pendingFlows.push({
             group: scene, direct: true, r: OD[25] / 2, mode: 'vac', chem: S.isSoda ? 'soda' : 'acid', color: SVC.vac.c,
             pts: vPts, speed: 0.65
@@ -951,6 +952,7 @@
     const dW = wS.clone().sub(tipS0);
     const dxS = dW.dot(uxAir) * 1000, dyS = dW.dot(uyAir) * 1000, dzS = dW.dot(uzAir) * 1000;
     const adjKey = 'alimentacion_aire_aj';
+    if (!OBRA_SPOOLS[adjKey] && !pcfFirmaOk('alimentacion_aire', sp0.comps, 'VALVE REDUCER-CONCENTRIC REDUCER-CONCENTRIC PIPE:z ELBOW TEE PIPE:y TEE PIPE:y PIPE:z ELBOW PIPE:x TEE PIPE:x ELBOW PIPE:z PIPE:z ELBOW PIPE:y PIPE:y ELBOW PIPE:z ELBOW PIPE:y COUPLING CAP COUPLING CAP PIPE:y ELBOW PIPE:z ELBOW PIPE:y')) OBRA_SPOOLS[adjKey] = sp0;
     if (!OBRA_SPOOLS[adjKey]) {
       const C = JSON.parse(JSON.stringify(sp0.comps));
       const shPt = (pt, dx, dy, dz) => { if (!pt) return; pt[0] += dx; pt[1] += dy; pt[2] += dz; };
@@ -1046,6 +1048,7 @@
       const xDropPcf = 3354.3 - (xDropMain - pTap.x) * 1000;
       const dxDrop = xDropPcf - (-300.0);
       const mainAdjKey = 'ad_main_3in_aj';
+      if (!OBRA_SPOOLS[mainAdjKey] && !pcfFirmaOk('ad_main_3in', OBRA_SPOOLS.ad_main_3in.comps, 'PIPE:x ELBOW PIPE:z ELBOW ELBOW PIPE:x FLANGE VALVE')) OBRA_SPOOLS[mainAdjKey] = OBRA_SPOOLS.ad_main_3in;
       if (!OBRA_SPOOLS[mainAdjKey]) {
         const C = JSON.parse(JSON.stringify(OBRA_SPOOLS.ad_main_3in.comps));
         const shX = (pt, dx) => { if (pt) pt[0] += dx; };
@@ -1130,6 +1133,7 @@
       const xTapAdj = -786.2 + (wAdS.x - pDropX) * 1000;                      // desplazamiento hacia lado Ácido (−X) hasta eje del niple 3"
       const yTapAdj = 627.974 - (wAdS.z - pDropZ) * 1000;                     // avance hacia atrás (−Z) hasta eje del niple 3"
       const adjSKey = 'alimentacion_ad_soda_aj';
+      if (!OBRA_SPOOLS[adjSKey] && !pcfFirmaOk('alimentacion_ad_soda', spS0.comps, 'PIPE:y ELBOW PIPE:x ELBOW PIPE:z ELBOW PIPE:y FLANGE OLET')) OBRA_SPOOLS[adjSKey] = spS0;
       if (!OBRA_SPOOLS[adjSKey]) {
         const C = JSON.parse(JSON.stringify(spS0.comps));
         // Conservar subida vertical exacta de 270 mm ([4]) y ajustar cortes horizontales ([2] hacia Ácido y [0] hacia atrás)

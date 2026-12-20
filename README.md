@@ -62,6 +62,8 @@ python3 scripts/build.py
 python3 scripts/import_pcf.py ruta/al/spool.pcf --key salida_acido --ref "Salida Acido-CPVC-3\""
 python3 scripts/build.py
 ```
+Los dos lectores (este script y la previsualización de la maqueta) respetan las líneas `UNITS-CO-ORDS` (MM, INCH o M) y `UNITS-BORE` (INCH o MM) del archivo: todo queda en mm y pulgadas (un diámetro DN 50 pasa a 2"). Una unidad desconocida se avisa y se lee como mm / pulgadas.
+
 También podés arrastrar cualquier `.pcf` directamente dentro del panel **Capas → Previsualizar spool .pcf en 3D** en la maqueta abierta para chequear interferencias antes de integrarlo.
 
 El importador y el previsualizador leen lo mismo: caños, codos, tes, bridas, válvulas, reducciones, cuplas, casquetes, OLET (que no tienen extremos, solo centro y derivación), uniones dobles (`UNION`), tapones (`PLUG`) e instrumentos. Si el archivo trae una pieza de otro tipo (por ejemplo `FLANGE-BLIND`), no se pierde en silencio: el importador lo avisa y el previsualizador lo muestra al cargar.

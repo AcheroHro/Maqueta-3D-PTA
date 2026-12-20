@@ -70,6 +70,8 @@
     }
     const tpGuardado = store.get(PRB_KEY, null);
     let TP = Object.assign(tpDefault(), tpGuardado || {});
+    if (!Array.isArray(TP.packs)) TP.packs = tpDefault().packs;
+    TP.packs = TP.packs.filter(p => p && safeId(p.id) === p.id);   // ids raros (JSON importado antes de este control) se descartan
     if (tpGuardado && !tpGuardado.prop) TP.prop = 1;   // guardado antes del 20/12: propuesta 1
     const tpSave = () => { store.set(PRB_KEY, TP); };
     if (tpMigrar()) tpSave();
@@ -92,12 +94,12 @@
         ? `Asignación confirmada por vos el ${esc(TP.confirmada)}. ${nAs} de ${TP_ITEMS.length} líneas en algún circuito.`
         : `<b>Propuesta mía por fluido, a confirmar:</b> revisá qué línea va en cada circuito y tocá «Confirmar asignación». ${nAs} de ${TP_ITEMS.length} líneas asignadas.`;
       $('tpConfirm').hidden = !!TP.confirmada;
-      const opts = sel => `<option value="">Sin asignar</option>` + TP.packs.map(p => `<option value="${p.id}"${p.id === sel ? ' selected' : ''}>${esc(p.id)}</option>`).join('');
+      const opts = sel => `<option value="">Sin asignar</option>` + TP.packs.map(p => `<option value="${esc(p.id)}"${p.id === sel ? ' selected' : ''}>${esc(p.id)}</option>`).join('');
       const rowsOf = pid => TP_ITEMS.filter(it => (TP.asig[it.id] || '') === pid).map(it =>
         `<div class="tp-l"><button type="button" class="av-name" data-fly="${esc(it.id)}" title="Ver en 3D">${esc(it.name)}</button><select data-asig="${esc(it.id)}" aria-label="Circuito de ${esc(it.name)}">${opts(pid)}</select></div>`).join('');
       box.innerHTML = TP.packs.map(p => {
         const n = TP_ITEMS.filter(it => TP.asig[it.id] === p.id).length;
-        return `<div class="tp" data-tp="${p.id}">
+        return `<div class="tp" data-tp="${esc(p.id)}">
           <div class="tp-h"><i style="background:${hex(tpColor(p.id))}"></i><b>${esc(p.id)}</b><input type="text" data-k="nombre" value="${esc(p.nombre)}" aria-label="Nombre del circuito"></div>
           <div class="tp-g">
             <label>Fluido de prueba<input type="text" data-k="fluido" value="${esc(p.fluido)}" placeholder="a completar"></label>
@@ -365,10 +367,12 @@
       if (!c || typeof c !== 'object') return 0;
       let n = 0;
       if (Array.isArray(c.circuitos)) {
-        TP.packs = c.circuitos.filter(p => p && p.id).map(p => ({ id: p.id, nombre: p.nombre || p.id, fluido: p.fluido || '', presion: p.presion || '', estado: TPST[p.estado] ? p.estado : 'pen', fecha: p.fecha || '', notas: p.notas || '' }));
+        const ok = c.circuitos.filter(p => p && safeId(p.id));   // ids raros se ignoran
+        TP.packs = ok.map(p => ({ id: safeId(p.id), nombre: safeStr(p.nombre, 120) || safeId(p.id), fluido: safeStr(p.fluido, 80), presion: safeStr(p.presion, 40),
+          estado: Object.prototype.hasOwnProperty.call(TPST, p.estado) ? p.estado : 'pen', fecha: safeStr(p.fecha, 16), notas: safeStr(p.notas, 400) }));
         TP.asig = {};
-        c.circuitos.forEach(p => (p.lineas || []).forEach(id => { if (items.has(id)) TP.asig[id] = p.id; }));
-        TP.confirmada = /^confirmada el (.+)$/.exec(c.asignacion || '') ? RegExp.$1 : '';
+        ok.forEach(p => (Array.isArray(p.lineas) ? p.lineas : []).forEach(id => { if (typeof id === 'string' && items.has(id)) TP.asig[id] = safeId(p.id); }));
+        TP.confirmada = safeStr((/^confirmada el (.+)$/.exec(safeStr(c.asignacion, 60)) || [])[1], 40);
         TP.prop = Number(c.propuesta) || 1;   // archivos de antes del 20/12 vienen con la propuesta 1
         tpMigrar();
         tpSave(); n += TP.packs.length;

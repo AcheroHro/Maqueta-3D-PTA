@@ -414,9 +414,16 @@
     'CAP', 'COUPLING', 'OLET', 'INSTRUMENT', 'UNION', 'PLUG']);
   const PARSE_SKIP = new Set(['GASKET', 'BOLT', 'WELD', 'SUPPORT']);
   const GEOM_KW = new Set(['END-POINT', 'CENTRE-POINT', 'BRANCH1-POINT']);
+  // Unidades del archivo (líneas UNITS-CO-ORDS y UNITS-BORE de la cabecera). Lo leído queda siempre en mm (coordenadas)
+  // y pulgadas (diámetro), como obra-spools.json. Un diámetro en mm se pasa a la pulgada nominal (DN 50 → 2").
+  const CO_UNITS = { MM: 1, INCH: 25.4, INCHES: 25.4, IN: 25.4, M: 1000, METRE: 1000, METER: 1000, METRES: 1000, METERS: 1000 };
+  const DN_INCH = { 6: 0.125, 8: 0.25, 10: 0.375, 15: 0.5, 20: 0.75, 25: 1, 32: 1.25, 40: 1.5, 50: 2, 65: 2.5, 80: 3, 90: 3.5, 100: 4, 125: 5, 150: 6, 200: 8, 250: 10, 300: 12, 350: 14, 400: 16, 450: 18, 500: 20, 600: 24 };
+  const boreMM = v => DN_INCH[Math.round(v)] !== undefined && Math.abs(v - Math.round(v)) < 1e-6 ? DN_INCH[Math.round(v)] : Math.round(v / 25.4 * 1e6) / 1e6;
   function parse(text) {
     let ref = '', spec = '', cur = null, unknown = null;
-    const comps = [], skipped = {};
+    const comps = [], skipped = {}, warnings = [], units = { coords: 'MM', bore: 'INCH' };
+    let kc = 1, boreIn = v => v;
+    const pt = (n, k) => n.slice(0, k).map((v, i) => i < 3 ? v * kc : boreIn(v));
     const count = k => { skipped[k] = (skipped[k] || 0) + 1; };
     const flush = () => {
       if (cur && !PARSE_SKIP.has(cur.t)) {
@@ -431,7 +438,14 @@
       const rest = line.slice(parts[0].length).trim();
       if (!/^\s/.test(raw)) {
         unknown = null;
-        if (kw === 'PIPELINE-REFERENCE') { flush(); if (!ref) ref = rest; }
+        if (kw === 'UNITS-CO-ORDS' || kw === 'UNITS-BORE') {
+          const u = (parts[1] || '').toUpperCase();
+          if (kw === 'UNITS-CO-ORDS' && CO_UNITS[u]) { kc = CO_UNITS[u]; units.coords = u; }
+          else if (kw === 'UNITS-BORE' && (u === 'INCH' || u === 'INCHES' || u === 'IN')) { boreIn = v => v; units.bore = 'INCH'; }
+          else if (kw === 'UNITS-BORE' && u === 'MM') { boreIn = boreMM; units.bore = 'MM'; }
+          else warnings.push(`${kw} ${parts[1] || '(vacía)'}: unidad que no se reconoce, se lee como ${kw === 'UNITS-BORE' ? 'pulgadas' : 'mm'}.`);
+        }
+        else if (kw === 'PIPELINE-REFERENCE') { flush(); if (!ref) ref = rest; }
         else if (kw === 'PIPING-SPEC') { if (!spec) spec = rest; }
         else if (PARSE_TYPES.has(kw) || PARSE_SKIP.has(kw)) { flush(); cur = { t: kw, e: [], c: null, b: null, desc: '', skey: '', spec }; }
         else { flush(); unknown = kw; }
@@ -444,14 +458,14 @@
         return;
       }
       const nums = parts.slice(1).map(Number);
-      if (kw === 'END-POINT' && nums.length >= 4) cur.e.push(nums.slice(0, 4));
-      else if (kw === 'CENTRE-POINT' && nums.length >= 3) cur.c = nums.slice(0, 3);
-      else if (kw === 'BRANCH1-POINT' && nums.length >= 4) cur.b = nums.slice(0, 4);
+      if (kw === 'END-POINT' && nums.length >= 4) cur.e.push(pt(nums, 4));
+      else if (kw === 'CENTRE-POINT' && nums.length >= 3) cur.c = pt(nums, 3);
+      else if (kw === 'BRANCH1-POINT' && nums.length >= 4) cur.b = pt(nums, 4);
       else if (kw === 'SKEY' && parts[1]) cur.skey = parts[1];
       else if (kw === 'ITEM-DESCRIPTION' || kw === 'DESCRIPTION') cur.desc = rest;
     });
     flush();
-    return { ref, spec, comps, skipped };
+    return { ref, spec, comps, skipped, units, warnings };
   }
 
   const safeName = s => toAscii(s).replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._]+|[._]+$/g, '');

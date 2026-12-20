@@ -2,6 +2,18 @@
   // --- Spools dibujados por el usuario en su app (PCF) y ubicados en la maqueta (12/12/2026) ---
   //     place: origen del PCF en mundo (O), eje X del PCF (ux) y eje Z del PCF (uz) en mundo.
   const SPOOL_USE = [];   // spools PCF colocados en la maqueta (para el MTO)
+  // Firma de un spool: tipos de pieza en orden y, en los caños, el eje en que corren. Los ajustes de obra que corrigen
+  // piezas por su número ([4], [28]…) primero comparan la firma: si el PCF del usuario cambió, no se toca nada
+  // (se dibuja el PCF tal cual), queda el aviso en la consola y la prueba de la escena falla.
+  const PCF_AJUSTES_FALLIDOS = [];
+  const pcfFirma = comps => comps.map(c => c.t !== 'PIPE' ? c.t : 'PIPE:' + ['x', 'y', 'z'].filter((a, j) => Math.abs(c.e[1][j] - c.e[0][j]) > 1).join('')).join(' ');
+  function pcfFirmaOk(key, comps, esperada) {
+    const f = pcfFirma(comps || []);
+    if (f === esperada) return true;
+    if (!PCF_AJUSTES_FALLIDOS.some(x => x.key === key)) PCF_AJUSTES_FALLIDOS.push({ key, esperada, encontrada: f });
+    console.warn(`Ajuste de obra de "${key}" sin aplicar: el PCF cambió.\n  esperado:   ${esperada}\n  encontrado: ${f}`);
+    return false;
+  }
   function placeSpool(g, key, O, ux, uz, mat, info, layer) {
     const sp = OBRA_SPOOLS[key];
     const spTag = (info && info.tag) || ('SPOOL-' + key.toUpperCase());

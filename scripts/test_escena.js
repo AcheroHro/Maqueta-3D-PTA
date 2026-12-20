@@ -132,6 +132,9 @@ async function sacarFoto() {
     await page.goto('file://' + PAGE);
     await page.waitForFunction(() => window.__ready === true, null, { timeout: 120000 });
     if (errores.length) throw new Error('La página tiró errores al cargar:\n' + errores.join('\n'));
+    const fallidos = await page.evaluate(() => (window.__ctl && window.__ctl.PCF_AJUSTES_FALLIDOS) || []);
+    if (fallidos.length) throw new Error('Ajustes de obra sin aplicar porque el PCF del spool cambió (revisar los números de pieza en 45-interconexiones-obra.js):\n' +
+      fallidos.map(x => `  ${x.key}\n    esperado:   ${x.esperada}\n    encontrado: ${x.encontrada}`).join('\n'));
     const foto = await page.evaluate(() => {
       const r4 = v => Math.round(v * 1e4) / 1e4;
       const pre = window.__fotoPre;
