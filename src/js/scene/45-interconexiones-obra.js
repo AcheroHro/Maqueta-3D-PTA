@@ -776,7 +776,7 @@
         // concéntrica 1½"×1" y va en 1" con codos SW 3000 hacia la boquilla D (1") del tanque. X del PCF = desde el skid
         // hacia el tanque; Z del PCF = vertical.
         const zc = S.isSoda ? 128 : 208;   // cota del colector de vaciado L06 en el PCF del skid
-        const vF = wS(217, zc, -200);   // cara de la brida 1½" del extremo de L06 (PCF skid x -1), sin válvula
+        const vF = wS(217, zc, -200);   // cara de la brida 1½" del extremo de L06 (PCF skid x -1)
         const vX = wS(0, zc, -200).sub(wS(1000, zc, -200)).normalize();
         const vZ = new V(0, 1, 0);
         const vO = vF.clone().addScaledVector(vX, 0.004064);
@@ -785,9 +785,21 @@
         // y se ajustan los cortes de dos tramos horizontales (‑Y y +X del PCF) y del montante para que la punta caiga en D.
         const vY0 = new V().crossVectors(vZ, vX).normalize();
         const toP = q => { const d = q.clone().sub(vO); return [d.dot(vX) * 1000, d.dot(vY0) * 1000, d.dot(vZ) * 1000]; };
-        const SP0 = OBRA_SPOOLS.vaciado_soda.comps;
-        let vacKey = 'vaciado_soda', vacFit = null;
-        const vacOk = pcfFirmaOk('vaciado_soda', SP0, 'PIPE:x REDUCER-CONCENTRIC PIPE:x ELBOW PIPE:y ELBOW PIPE:x ELBOW FLANGE PIPE:z ELBOW PIPE:xy');
+        const vacOk = pcfFirmaOk('vaciado_soda', OBRA_SPOOLS.vaciado_soda.comps, 'PIPE:x REDUCER-CONCENTRIC PIPE:x ELBOW PIPE:y ELBOW PIPE:x ELBOW FLANGE PIPE:z ELBOW PIPE:xy');
+        // Obra 21/12 (fotos del usuario): válvula diafragma 1½" agregada entre la brida de L06 y la brida del spool.
+        // Para que el resto del spool quede donde estaba, se acortó el niple de 1" que sigue a la reducción [2]:
+        // brida [8], tramo 1½" [0] y reducción [1] se corren el largo de la válvula hacia el tanque.
+        const vLv = vacOk ? (+OBRA_CFG.valvulaVaciadoL06 || 0) : 0;
+        let SP0 = OBRA_SPOOLS.vaciado_soda.comps, vacNiple = null;
+        if (vLv) {
+          SP0 = JSON.parse(JSON.stringify(SP0));
+          const mv = c => { c.e.forEach(p => { p[0] += vLv; }); if (c.c) c.c[0] += vLv; };
+          [0, 1, 8].forEach(i => mv(SP0[i]));
+          SP0[2].e[0][0] += vLv;
+          vacNiple = { antes: OBRA_SPOOLS.vaciado_soda.comps[2].e[1][0] - OBRA_SPOOLS.vaciado_soda.comps[2].e[0][0], ahora: SP0[2].e[1][0] - SP0[2].e[0][0] };
+          OBRA_SPOOLS.vaciado_valv = Object.assign({}, OBRA_SPOOLS.vaciado_soda, { comps: SP0, ref: OBRA_SPOOLS.vaciado_soda.ref + ' · niple 1" acortado por la válvula de L06' });
+        }
+        let vacKey = vLv ? 'vaciado_valv' : 'vaciado_soda', vacFit = null;
         if (vacOk) {
           const tcP = toP(wT(new V(0, 0, 0)));
           const tip0 = SP0[11].e[1], rIs = SP0[9].e[0];
@@ -814,12 +826,14 @@
           C[11].e[0] = C[10].e[1].slice();
           C[11].e[1] = [tip[0], tip[1], zt, C[11].e[1][3]];
           vacKey = 'vaciado_fit_' + pfx;
-          OBRA_SPOOLS[vacKey] = Object.assign({}, OBRA_SPOOLS.vaciado_soda, { comps: C, ref: OBRA_SPOOLS.vaciado_soda.ref + ' · ajustado a D del plano' });
+          OBRA_SPOOLS[vacKey] = Object.assign({}, OBRA_SPOOLS.vaciado_soda, { comps: C, ref: OBRA_SPOOLS.vaciado_soda.ref + (vLv ? ' · niple 1" acortado por la válvula de L06' : '') + ' · ajustado a D del plano' });
           vacFit = { dy: -dy, dx, dz, leg4: Math.abs(C[4].e[1][1] - C[4].e[0][1]), leg6: Math.abs(C[6].e[1][0] - C[6].e[0][0]), riser: Math.abs(C[9].e[1][2] - C[9].e[0][2]), dAng: Math.atan2(uy, ux) * 180 / Math.PI };
         }
+        const valvTxt = vacNiple ? ` Obra 21/12 (fotos del usuario): se agregó la válvula diafragma 1½" del extremo de L06 (${vLv} mm entre caras) entre la brida del colector y la brida SO del spool; para compensar se acortó el niple de 1" que sigue a la reducción de ${Math.round(vacNiple.antes)} a ${Math.round(vacNiple.ahora)} mm.` : '';
         const fitTxt = vacFit ? ` Ajustado para que la punta llegue a la boquilla D en la posición del plano del tanque (pedido del usuario 13/12): tramo de 1" hacia el costado ${Math.round(vacFit.leg4)} mm (PCF 305), tramo hacia el tanque ${Math.round(vacFit.leg6)} mm (PCF 228) y montante ${Math.round(vacFit.riser)} mm (PCF 183); mismos accesorios. Largos confirmados en obra por el usuario (13/12).` : '';
         const vp = placeSpool(obraG, vacKey, vO, vX, vZ, mDr, Object.assign(OBRA_INFO(`Vaciado tanque de ${nm} ↔ skid (spool del usuario)`,
-          'Spool dibujado por el usuario en su app (PCF 12/12/2026): brida SO 1½" abulonada directo a la brida del extremo del colector de vaciado del skid (L06, sin válvula), 100 mm en 1½", reducción concéntrica 1½"×1" y tramo en 1" con 5 codos 90° SW hasta el caño de descarga del tanque, sin válvulas (dato y foto del usuario 12/12).' + fitTxt,
+          (vLv ? 'Spool dibujado por el usuario en su app (PCF 12/12/2026): brida SO 1½" abulonada a la válvula diafragma 1½" del extremo del colector de vaciado del skid (L06), 100 mm en 1½", reducción concéntrica 1½"×1" y tramo en 1" con 5 codos 90° SW hasta el caño de descarga del tanque.'
+            : 'Spool dibujado por el usuario en su app (PCF 12/12/2026): brida SO 1½" abulonada directo a la brida del extremo del colector de vaciado del skid (L06, sin válvula), 100 mm en 1½", reducción concéntrica 1½"×1" y tramo en 1" con 5 codos 90° SW hasta el caño de descarga del tanque, sin válvulas (dato y foto del usuario 12/12).') + valvTxt + fitTxt,
           area, { tag: `OBRA-VAC-${pfx}`, svc: SVC[v.k98].n, dn: '1½" → 1"' }), { mat: 'ASTM A53 sin costura · reducción conc. BW ASME B16.9 · codos 90° SW 3000 ASME B16.11 · brida SO 150 RF ASME B16.5' }), 'obra');
         window['__vac' + pfx] = { fit: vacFit, end: vp.end.toArray(), D: wT(dD.clone().multiplyScalar(0.85).setY(0.035)).toArray() };
         {

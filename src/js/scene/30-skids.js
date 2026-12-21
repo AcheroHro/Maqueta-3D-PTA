@@ -725,9 +725,17 @@
         list.push(Object.assign({}, c, { obra: ' · OBRA 12/12: el colector de 3" termina en esta brida; las válvulas de 3" de salida no están montadas (se salían de la batea) y su nueva posición la define Luciano Stroppiana (dato del usuario).' }));
         return;
       }
-      // Obra (dato del usuario 12/12/2026): en el skid de soda el colector de vaciado (L06) termina en la brida, sin la
-      // válvula de diafragma del extremo; ahí se abulona el spool de vaciado del tanque.
-      if (c.l === 'L06' && c.t === 'VALVE' && Math.min(c.e[0][0], c.e[1][0]) < 0) return;
+      // Válvula diafragma 1½" del extremo del colector de vaciado (L06, pos.47 ácido / pos.73 soda). El 12/12 no estaba
+      // montada y el spool de vaciado se abulonaba directo a la brida. Obra 21/12 (fotos del usuario): se agregó en los dos
+      // skids, entre la brida de L06 y la brida del spool. Largo entre caras: OBRA_CFG.valvulaVaciadoL06 (0 = sin válvula).
+      if (c.l === 'L06' && c.t === 'VALVE' && Math.min(c.e[0][0], c.e[1][0]) < 0) {
+        const Lv = +OBRA_CFG.valvulaVaciadoL06 || 0;
+        if (!Lv) return;
+        const xf = Math.max(c.e[0][0], c.e[1][0]);   // cara contra la brida de L06 (x −1)
+        list.push(Object.assign({}, c, { e: [[xf - Lv, c.e[0][1], c.e[0][2]], [xf, c.e[1][1], c.e[1][2]]],
+          obra: ` · OBRA 21/12: válvula agregada en obra entre la brida de L06 y el spool de vaciado del tanque (fotos del usuario); ${Lv} mm entre caras, como la de entrada L05.` }));
+        return;
+      }
       // Obra (dato del usuario 12/12/2026): la válvula de entrada del skid de soda (L05, diafragma 1½") mide 160 mm.
       if (c.l === 'L05' && c.t === 'VALVE' && Math.min(c.e[0][0], c.e[1][0]) < 0) {
         list.push(Object.assign({}, c, { e: [[-161.0, c.e[0][1], c.e[0][2]], c.e[1]], obra: ' · OBRA 12/12: válvula de 160 mm; su cara lado tanque queda a 615 mm de la cara de la brida B (medido por el usuario).' }));
