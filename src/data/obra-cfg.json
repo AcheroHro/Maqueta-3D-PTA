@@ -12,6 +12,7 @@
   "skidTapialCorr": 0.095,
   "succionBaja": true,
   "vaciadoConSpool": true,
+  "valvulaVaciadoL06": 160,
   "bandejasY": [
     2.14,
     2.34
