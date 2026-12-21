@@ -14,6 +14,7 @@
   "vaciadoConSpool": true,
   "valvulaVaciadoL06": 160,
   "cruceL06L05Acido": 300,
+  "cruceL06L05Soda": 300,
   "bandejasY": [
     2.14,
     2.34

@@ -667,7 +667,44 @@
   // Obra 21/12 (fotos del usuario, Skid Ácido): cruce entre el colector de vaciado L06 y la succión L05. Te CPVC Sch.80
   // en L06 a OBRA_CFG.cruceL06L05Acido mm de la cara de la brida del extremo de L06 (la que toca la válvula de vaciado),
   // otra te en L05 en el mismo lugar y entre las dos: niple + brida + válvula diafragma 1½" + brida + niple.
+  // Skid Soda (acero al carbono): el cruce es en 1" con boca de pescado (niple soldado sobre el caño de 1½", sin te):
+  // niple + brida SO 1" + válvula diafragma 1" + brida SO 1" + niple, a OBRA_CFG.cruceL06L05Soda mm de la misma cara.
+  function pcfCruceVaciadoSuccionSoda(src) {
+    const D = +OBRA_CFG.cruceL06L05Soda || 0;
+    const fl6 = src.find(c => c.l === 'L06' && c.t === 'FLANGE' && Math.min(c.e[0][0], c.e[1][0]) < 0.5 && c.e[0][1] === c.e[1][1] && c.e[0][2] === c.e[1][2]);
+    if (!D || !fl6) return src;
+    const xt = Math.min(fl6.e[0][0], fl6.e[1][0]) + D;
+    const OBRA = ` · OBRA 21/12: cruce entre el colector de vaciado L06 y la succión L05 del skid de soda (dato del usuario): niple 1" A53 con boca de pescado sobre cada línea a ${D} mm de la cara de la brida de la válvula de vaciado, brida SO RF 1", válvula diafragma 1" (Saunders), brida SO RF 1" y niple con boca de pescado.`;
+    const run = l => src.find(c => c.l === l && c.t === 'PIPE' && c.e[0][1] === c.e[1][1] && c.e[0][2] === c.e[1][2] &&
+      Math.min(c.e[0][0], c.e[1][0]) < xt - 20 && Math.max(c.e[0][0], c.e[1][0]) > xt + 20);
+    const p6 = run('L06'), p5 = run('L05');
+    if (!p6 || !p5 || p6.e[0][2] !== p5.e[0][2]) return src;
+    const z = p6.e[0][2], y6 = p6.e[0][1], y5 = p5.e[0][1], s = Math.sign(y5 - y6);
+    const r = 48.3 / 2;                                        // radio exterior del caño 1½" (la boca de pescado apoya ahí)
+    const flL = 17.5, Lv = 125;                                // brida SO 1" CL150 (largo por el cubo) · diafragma 1" EN 558 serie 1
+    const a = y6 + s * r, bY = y5 - s * r, nip = (Math.abs(bY - a) - 2 * flL - Lv) / 2;
+    if (nip < 10) return src;
+    const P = y => [xt, y, z];
+    const y1 = a + s * nip, y2 = y1 + s * flL, y3 = y2 + s * Lv, y4 = y3 + s * flL;
+    const stub = (l, y, yp) => ({ t: 'OLET', l, d: 'DERIVACION CANO A CANO 1" s/1-1/2" (STUB-IN, BOCA DE PESCADO) cruce L06-L05', b: 0, b2: 0, e: [], c: [xt, y, z], p: [xt, yp, z], pb: 1.0, obra: OBRA });
+    const fl = (f, t) => ({ t: 'FLANGE', l: 'L06', d: 'BRIDA 1" SO RF CL150 ASME B16.5 A105', b: 1.0, b2: 1.0, e: [P(f), P(t)], obra: OBRA });
+    const cruce = [
+      stub('L06', y6, a),
+      { t: 'PIPE', l: 'L06', d: 'Cano 1" A53 (niple boca de pescado, cruce L06-L05)', b: 1.0, b2: 1.0, e: [P(a), P(y1)], obra: OBRA },
+      fl(y2, y1),
+      { t: 'VALVE', l: 'L06', d: 'VALV. DIAFRAGMA 1" CL150 RF MSS SP-88 (SAUNDERS TIPO A) (cruce vaciado L06 - succion L05)', b: 1.0, b2: 1.0, e: [P(y2), P(y3)], obra: OBRA },
+      fl(y3, y4),
+      { t: 'PIPE', l: 'L06', d: 'Cano 1" A53 (niple boca de pescado, cruce L06-L05)', b: 1.0, b2: 1.0, e: [P(y4), P(bY)], obra: OBRA }];
+    const out = src.slice();
+    let last = -1; out.forEach((c, i) => { if (c.l === 'L06') last = i; });
+    out.splice(last + 1, 0, ...cruce);
+    let last5 = -1; out.forEach((c, i) => { if (c.l === 'L05') last5 = i; });
+    out.splice(last5 + 1, 0, stub('L05', y5, bY));
+    return out;
+  }
+
   function pcfCruceVaciadoSuccion(src, key) {
+    if (key === 'S') return pcfCruceVaciadoSuccionSoda(src);
     const D = +OBRA_CFG.cruceL06L05Acido || 0;
     if (key !== 'A' || !D) return src;
     const fl6 = src.find(c => c.l === 'L06' && c.t === 'FLANGE' && Math.min(c.e[0][0], c.e[1][0]) < 0.5 && c.e[0][1] === c.e[1][1] && c.e[0][2] === c.e[1][2]);
