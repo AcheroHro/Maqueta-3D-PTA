@@ -664,10 +664,58 @@
     return out;
   }
 
+  // Obra 21/12 (fotos del usuario, Skid Ácido): cruce entre el colector de vaciado L06 y la succión L05. Te CPVC Sch.80
+  // en L06 a OBRA_CFG.cruceL06L05Acido mm de la cara de la brida del extremo de L06 (la que toca la válvula de vaciado),
+  // otra te en L05 en el mismo lugar y entre las dos: niple + brida + válvula diafragma 1½" + brida + niple.
+  function pcfCruceVaciadoSuccion(src, key) {
+    const D = +OBRA_CFG.cruceL06L05Acido || 0;
+    if (key !== 'A' || !D) return src;
+    const fl6 = src.find(c => c.l === 'L06' && c.t === 'FLANGE' && Math.min(c.e[0][0], c.e[1][0]) < 0.5 && c.e[0][1] === c.e[1][1] && c.e[0][2] === c.e[1][2]);
+    const tee0 = src.find(c => c.l === 'L06' && c.t === 'TEE');
+    if (!fl6 || !tee0) return src;
+    const xt = Math.min(fl6.e[0][0], fl6.e[1][0]) + D;       // eje de las tes nuevas
+    const h = (tee0.e[1][0] - tee0.e[0][0]) / 2;               // media te 1½" (27 mm), como las del PCF
+    const flL = Math.abs(fl6.e[1][0] - fl6.e[0][0]);           // brida van stone (41 mm), como la del PCF
+    const Lv = 160;                                            // diafragma 1½", igual a la de entrada HV-AS (medida en obra)
+    const OBRA = ` · OBRA 21/12: cruce entre el colector de vaciado L06 y la succión L05 del skid de ácido (fotos del usuario): te CPVC Sch.80 en cada línea a ${D} mm de la cara de la brida de la válvula de vaciado, unidas por niple, brida, válvula diafragma 1½" (Saunders tipo A, como la HV-AS), brida y niple.`;
+    const cut = l => src.find(c => c.l === l && c.t === 'PIPE' && c.e[0][1] === c.e[1][1] && c.e[0][2] === c.e[1][2] &&
+      Math.min(c.e[0][0], c.e[1][0]) < xt - h - 5 && Math.max(c.e[0][0], c.e[1][0]) > xt + h + 5);
+    const p6 = cut('L06'), p5 = cut('L05');
+    if (!p6 || !p5 || p6.e[0][2] !== p5.e[0][2]) return src;
+    const z = p6.e[0][2], y6 = p6.e[0][1], y5 = p5.e[0][1], s = Math.sign(y5 - y6);
+    const split = (p, l, y, sy) => {
+      const [xa, xb] = [p.e[0][0], p.e[1][0]].sort((a, b) => a - b);
+      return [
+        Object.assign({}, p, { e: [[xa, y, z], [xt - h, y, z]], obra: OBRA }),
+        { t: 'TEE', l, d: `${tee0.d.replace(/ pos\.[\d/]+/, '')} (cruce L06-L05)`, b: p.b, b2: p.b, e: [[xt - h, y, z], [xt + h, y, z]], c: [xt, y, z], p: [xt, y + sy * h, z], pb: p.b, obra: OBRA },
+        Object.assign({}, p, { e: [[xt + h, y, z], [xb, y, z]], obra: OBRA })];
+    };
+    const a = y6 + s * h, bY = y5 - s * h, nip = (Math.abs(bY - a) - 2 * flL - Lv) / 2;
+    if (nip < 10) return src;
+    const P = y => [xt, y, z];
+    const y1 = a + s * nip, y2 = y1 + s * flL, y3 = y2 + s * Lv, y4 = y3 + s * flL;
+    const b = p6.b;
+    const cruce = [
+      { t: 'PIPE', l: 'L06', d: 'Cano (niple cruce L06-L05)', b, b2: b, e: [P(a), P(y1)], obra: OBRA },
+      Object.assign({}, fl6, { e: [P(y2), P(y1)], obra: OBRA }),
+      { t: 'VALVE', l: 'L06', d: 'VALV. DIAFRAGMA 1-1/2" CL150 RF MSS SP-88 (SAUNDERS TIPO A) (cruce vaciado L06 - succion L05)', b, b2: b, e: [P(y2), P(y3)], obra: OBRA },
+      Object.assign({}, fl6, { e: [P(y3), P(y4)], obra: OBRA }),
+      { t: 'PIPE', l: 'L06', d: 'Cano (niple cruce L06-L05)', b, b2: b, e: [P(y4), P(bY)], obra: OBRA }];
+    const out = [];
+    src.forEach(c => {
+      if (c === p6) out.push(...split(p6, 'L06', y6, s));
+      else if (c === p5) out.push(...split(p5, 'L05', y5, -s));
+      else out.push(c);
+    });
+    let last = -1; out.forEach((c, i) => { if (c.l === 'L06') last = i; });
+    out.splice(last + 1, 0, ...cruce);
+    return out;
+  }
+
   function pcfBuild(S) {
     const v = S.v, sg = S.sg, key = S.isSoda ? 'S' : 'A';
     const pre = S.isSoda ? 'SKS' : 'SKA';
-    const comps = pcfRerouteDrain(PCF_SK[key]);
+    const comps = pcfCruceVaciadoSuccion(pcfRerouteDrain(PCF_SK[key]), key);
     const mats = { dem: M(SVC.dem.c), vac: M(SVC.vac.c), air: M(SVC.air.c), '98': M(SVC[v.k98].c), dil: M(SVC[v.kdil].c) };
     const svcN = { dem: SVC.dem.n, vac: SVC.vac.n, air: SVC.air.n, '98': SVC[v.k98].n, dil: SVC[v.kdil].n };
     const nAct = {}, nV = {};
