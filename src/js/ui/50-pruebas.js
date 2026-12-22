@@ -86,6 +86,22 @@
       if (!tpMats[key]) tpMats[key] = new THREE.MeshStandardMaterial({ color: tpColor(p), metalness: 0.05, roughness: 0.6, emissive: pk && pk.estado === 'run' ? 0x331100 : 0x000000 });
       return tpMats[key];
     }
+    // Después de la te de dilución (22/12, pedido del usuario): lo que sale ya es ácido o soda diluida y va con otro color. Se prueba
+    // con el circuito del agua demi; si le ponés un circuito propio a ese tramo, manda el color de ese circuito.
+    const DIL = { A: { c: 0xf07fb4, n: SVC.adil.n }, S: { c: 0x86c440, n: SVC.sdil.n } };
+    const DIL_IDS = /^(PEND-SAL-A|OBRA-SAL-S|OBRA-CV-SAL-S)$/;   // salidas de obra: diluidas de punta a punta
+    const esDiluido = (id, m) => { if (DIL_IDS.test(id)) return true; for (let p = m; p; p = p.parent) if (p.userData.dil) return true; return false; };
+    const dilSkid = id => /^SKA-|-A$/.test(id) ? 'A' : 'S';
+    function tpDilMat(it) {
+      if (!/^SK[AS]-L(01|14)/.test(it.id) && !DIL_IDS.test(it.id)) return null;
+      const k = dilSkid(it.id), p = TP.asig[it.id];
+      if (!p || p !== TP.asig[`SK${k}-L01`]) return null;
+      const run = (TP.packs.find(x => x.id === p) || {}).estado === 'run', key = `dil${k}${run}`;
+      if (!tpMats[key]) tpMats[key] = new THREE.MeshStandardMaterial({ color: DIL[k].c, metalness: 0.05, roughness: 0.6, emissive: run ? 0x331100 : 0x000000 });
+      return tpMats[key];
+    }
+    const tpDilLeyenda = () => ['A', 'S'].filter(k => itemList.some(it => dilSkid(it.id) === k && tpDilMat(it) && it.meshes.some(m => esDiluido(it.id, m))))
+      .map(k => [DIL[k].c, DIL[k].n.split(' (')[0]]);
     const hex = c => '#' + c.toString(16).padStart(6, '0');
     function renderTP() {
       const box = $('tpList'); if (!box) return;

@@ -238,13 +238,39 @@ async function sacarFoto() {
       });
       if (ls() !== antes) mal.push('las capas no quedaron como estaban');
       const ley = document.getElementById('leyenda'), U = window.__ctlUI;
-      [['obra', 0], ['pid', 7], ['av', 5], ['ab', 3], ['tp', U.TP().packs.length], ['obra', 0]].forEach(([m, n]) => {
+      [['obra', 0], ['pid', 7], ['av', 5], ['ab', 3], ['tp', U.TP().packs.length + 2], ['obra', 0]].forEach(([m, n]) => {
         U.setColMode(m); const hay = ley.hidden ? 0 : ley.querySelectorAll('span').length;
         if (hay !== n) mal.push(`leyenda en modo ${m}: ${hay} colores, van ${n}`);
       });
       return mal;
     });
     if (capas.length) throw new Error('Capas y leyenda (src/js/ui/00-visor.js):\n  ' + capas.join('\n  '));
+    // Toda la cañería del skid va con su línea: lo que cae en «estructura del skid» queda transparente en Pruebas
+    const sueltas = await page.evaluate(() => ['SKID-A', 'SKID-S'].flatMap(id => window.__ctlUI.items.find(i => i.id === id).meshes.filter(m => {
+      let capa = null, info = null; for (let p = m; p; p = p.parent) { capa = capa || p.userData.layer; info = info || p.userData.info; }
+      return !info && (capa === 'pip' || capa === 'val');
+    }).map(m => `${id}: pieza de ${m.userData.layer} en ${m.getWorldPosition(m.position.clone()).toArray().map(v => v.toFixed(2))}`)));
+    if (sueltas.length) throw new Error(`Cañería sin línea (src/js/scene/30-skids.js): ${sueltas.length}\n  ` + sueltas.slice(0, 8).join('\n  '));
+    // Te de dilución: agua demi hasta la te y diluido desde su centro, en P&ID y en Pruebas; en obra, todo el mismo caño
+    const dil = await page.evaluate(() => {
+      const U = window.__ctlUI, mal = [], it = id => U.items.find(i => i.id === id), col = m => m.material.color.getHex().toString(16);
+      const inf = m => { let p = m; while (p && !p.userData.info) p = p.parent; return (p && p.userData.info) || {}; };
+      [['SKA', 'SKA-L01-HRL', 'PEND-SAL-A'], ['SKS', 'SKS-L01-B', 'OBRA-SAL-S']].forEach(([k, salida, obra]) => {
+        const te = it(k + '-L01').meshes.filter(m => /^Te de dilución/.test(inf(m).t || '')), de = r => te.find(m => r.test(inf(m).svc));
+        const agua = de(/^Agua/), sale = de(/dilu/), ramal = de(/(98|48) %/);
+        if (te.length !== 3 || !agua || !sale || !ramal) { mal.push(`${k}: la te no tiene sus tres partes`); return; }
+        U.setColMode('tp');
+        const c = col(sale), tramo = [...it(salida).meshes, ...it(k + '-L14').meshes, ...it(obra).meshes];
+        if (c === col(agua) || tramo.some(m => col(m) !== c)) mal.push(`${k}: en Pruebas lo diluido no va todo de un color propio`);
+        U.setColMode('pid'); if (new Set([agua, sale, ramal].map(col)).size !== 3) mal.push(`${k}: en P&ID la te no muestra los tres fluidos`);
+        U.setColMode('obra'); if (new Set([agua, sale, ramal].map(col)).size !== 1) mal.push(`${k}: en obra la te cambió de color`);
+      });
+      U.setColMode('tp'); const ley = document.getElementById('leyenda').textContent;
+      if (!/Ácido diluido 2,5–4 %/.test(ley) || !/Soda diluida 3,2–4 %/.test(ley)) mal.push('la leyenda no nombra lo diluido');
+      U.setColMode('obra');
+      return mal;
+    });
+    if (dil.length) throw new Error('Te de dilución (src/js/scene/30-skids.js, src/js/ui/50-pruebas.js):\n  ' + dil.join('\n  '));
     // Planillas CSV de Material → Consulta: por línea y por vista; las líneas suman lo mismo que el general
     const plan = await page.evaluate(() => {
       const U = window.__ctlUI, mal = [], q = s => document.querySelector(s), B = window.Blob, dl = HTMLAnchorElement.prototype.click;

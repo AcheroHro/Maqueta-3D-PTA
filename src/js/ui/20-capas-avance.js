@@ -44,12 +44,13 @@
           if (!ln && i.ln) ln = i.ln;
           if (!obraT && i.t && (i.tag || titleTag[i.t])) { obraT = i.t; obraTag = i.tag || titleTag[i.t]; }
         }
+        if (!ln && u.ln) ln = u.ln;
         if (!av && u.av) av = u.av;
         p = p.parent;
       }
       if (layer === 'erg' || layer === 'tie' || layer === 'flow') return;
       if (ais) { addItem('AIS-S', 'Aislación y tracing del skid de soda', 'Soda', 'Skid soda', m); return; }   // solo la soda lleva aislación + tracing
-      if (ln) { const k = areaKey(area); addItem(ln, `${ln}${lineDesc(ln) ? ' · ' + lineDesc(ln) : ''}`, k, 'Skid ' + k.toLowerCase(), m); return; }
+      if (ln) { const k = areaKey(area || (av && av.area)); addItem(ln, `${ln}${lineDesc(ln) ? ' · ' + lineDesc(ln) : ''}`, k, 'Skid ' + k.toLowerCase(), m); return; }
       const tag = spTag || obraTag, title = spTag ? spT : obraT;
       if ((layer === 'obra' || layer === 'bpc') && tag) {
         const k = areaKey(spArea || area);
@@ -82,7 +83,8 @@
         itemList.forEach(it => {
           const mat = matFor(it.id);
           if (!mat) return;
-          it.meshes.forEach(m => { if (!saved.has(m)) saved.set(m, m.material); m.material = mat; });
+          const dil = colMode === 'tp' && tpDilMat(it);
+          it.meshes.forEach(m => { if (!saved.has(m)) saved.set(m, m.material); m.material = dil && esDiluido(it.id, m) ? dil : mat; });
         });
       } else {
         saved.forEach((mat, m) => { m.material = mat; });
@@ -101,7 +103,8 @@
       ids.forEach(id => {
         const it = items.get(id); if (!it) return;
         const mat = matFor(id); if (!mat) return;
-        it.meshes.forEach(m => { if (!saved.has(m)) saved.set(m, m.material); m.material = mat; });
+        const dil = colMode === 'tp' && tpDilMat(it);
+        it.meshes.forEach(m => { if (!saved.has(m)) saved.set(m, m.material); m.material = dil && esDiluido(id, m) ? dil : mat; });
       });
       if (keep) selectObject(keep.obj, keep.inf, keep.pt);
     }
@@ -129,7 +132,7 @@
       const de = o => Object.values(o).map(x => [x.c, x.n]);
       if (colMode === 'av') return { t: 'Avance', f: de(ST) };
       if (colMode === 'ab') return { t: 'As-Built', f: de(AB_ST) };
-      if (colMode === 'tp') return { t: 'Circuitos de prueba', f: TP.packs.map(p => [tpColor(p.id), `${p.id} ${p.nombre.split(' (')[0]}`]) };
+      if (colMode === 'tp') return { t: 'Circuitos de prueba', f: TP.packs.map(p => [tpColor(p.id), `${p.id} ${p.nombre.split(' (')[0]}`]).concat(tpDilLeyenda()) };
       if (colMode === 'pid' || (simApi && simApi.isActive())) return { t: colMode === 'pid' ? 'P&ID' : 'Flujos', f: SERVICIO.map(([k, n]) => [SVC[k].c, n]) };
       return null;
     };

@@ -37,6 +37,7 @@ misma barra va al costado. Tocar la pestaña abierta la cierra. Con el panel a m
   Los pendientes resueltos van al final de la lista. Los abiertos se pueden modificar y todos se pueden eliminar; lo cambiado y lo
   eliminado también viaja en el JSON.
 - **Pruebas:** circuitos, soldaduras, torqueo, lazos y válvulas.
+  Los circuitos se pintan en 3D; después de la te de dilución, el ácido y la soda diluidos llevan su propio color (también en P&ID).
 - **Material:** consulta rápida (con las planillas CSV de materiales, cortes y uniones), bocas abiertas y PCF.
 - **Más:** bajar e importar el JSON, link, HTML, tema y ayuda. Lleva un punto ámbar si hay cambios sin bajar.
 

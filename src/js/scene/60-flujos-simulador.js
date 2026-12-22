@@ -32,6 +32,8 @@
       if (L === 'ais') return;
       const pr = m.geometry.parameters, h = pr.height;
       if (h < 0.015 || pr.radiusTop > 0.075) return;
+      const ft = m.userData.flujoTramo;                // te de dilución, dibujada en dos mitades
+      if (ft) { if (ft.length) segs.push({ a: ft[0].clone().applyMatrix4(m.parent.matrixWorld), b: ft[1].clone().applyMatrix4(m.parent.matrixWorld), r: pr.radiusTop, cuts: [] }); return; }
       // eje del cilindro: el eje de la geometría puede venir rotado (cylX/cylZ); se toma el de mayor extensión
       if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
       const bb = m.geometry.boundingBox, sz = bb.getSize(new V()), c = bb.getCenter(new V());
