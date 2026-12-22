@@ -38,7 +38,7 @@ misma barra va al costado. Tocar la pestaña abierta la cierra. Con el panel a m
   eliminado también viaja en el JSON.
 - **Pruebas:** circuitos, soldaduras, torqueo, lazos y válvulas.
 - **Material:** consulta rápida, MTO, bocas abiertas y PCF.
-- **Más:** bajar e importar el JSON, link, HTML, tema, ayuda y memoria técnica. Lleva un punto ámbar si hay cambios sin bajar.
+- **Más:** bajar e importar el JSON, link, HTML, tema y ayuda. Lleva un punto ámbar si hay cambios sin bajar.
 
 La leyenda aparece sobre la maqueta solo si los colores dicen algo (P&ID, avance, circuitos, As-Built o flujos) y se achica con un toque.
 En el teléfono, Válvulas, Preparar prueba y Exportar PCF suben desde abajo con la misma manija; hacia abajo se achican, no se cierran.
