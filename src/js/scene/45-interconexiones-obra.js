@@ -433,6 +433,33 @@
         const end = O.clone().addScaledVector(xL, -4.420764).addScaledVector(pX, -1.3512).addScaledVector(zUp, 0.605911);
         S.__salPcf = { O, xL, pX, end, lo: sp.lo };
 
+        // 22/12 (pedido del usuario): separador suelto para las tres subidas de 2": ángulo 2"×2"×1/4" con 3 U-bolts de 1/4",
+        // sin soldar ni fijar a la estructura, 400 mm por debajo de la punta inferior del codo superior.
+        // La posición de los caños sale del PCF: si el spool cambia, el separador y sus agujeros lo siguen.
+        {
+          const uySep = new V().crossVectors(zUp, pX).normalize();
+          const subidas = OBRA_SPOOLS.salida_soda.comps
+            .filter(c => c.t === 'PIPE' && c.e[0][3] === 2 && Math.abs(c.e[1][2] - c.e[0][2]) > 2000)
+            .map(c => ({ x: c.e[0][0], y: c.e[0][1], zTop: Math.max(c.e[0][2], c.e[1][2]) }))
+            .sort((p, q) => p.y - q.y);
+          if (subidas.length === 3) {
+            const med = subidas[1], paso = (subidas[2].y - subidas[0].y) / 2000;
+            const sep = B.separadorCanos({ largo: 1.0, xs: subidas.map(p => (p.y - med.y) / 1000), od: SP_OD[2] });
+            // Ejes locales: X = fila de caños, Y = arriba, Z = del caño hacia el ángulo
+            const nSep = new V().crossVectors(uySep, zUp).normalize();
+            sep.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(uySep, zUp, nSep));
+            sep.position.copy(O).addScaledVector(pX, med.x / 1000).addScaledVector(uySep, med.y / 1000).addScaledVector(zUp, (med.zTop - 400) / 1000);
+            sep.userData.mto = [
+              ['Ángulo 2"×2"×1/4" × 1000 mm (A36)', '2"', 1], ['U-bolt 1/4" para caño 2"', '2"', 3],
+              ['Tuerca hexagonal 1/4" UNC', '1/4"', 12], ['Arandela plana 1/4"', '1/4"', 6]
+            ];
+            const mm1 = v => (v * 1000).toFixed(1).replace('.', ',');
+            put(obraG, sep, OBRA_INFO('Separador de subidas 2" (salida de soda diluida)',
+              `Ángulo 2"×2"×1/4" de 1000 mm con 3 U-bolts de 1/4", tuerca y contratuerca. Suelto: solo mantiene los caños en línea y separados, no va soldado ni carga su peso. Eje de los U-bolts a 400 mm por debajo del codo. Separación entre caños según el PCF: ${mm1(paso)} mm; medir en obra y medir el U-bolt antes de agujerear.`,
+              area, { tag: 'OBRA-SEP-S', dn: '2"', mat: 'Acero al carbono A36 · U-bolts zincados' }), 'obra');
+          }
+        }
+
         // 16/12 (fotos reales): válvula esférica actuada neumática de PVC 2" (+GF+ Typ 230 / PA21) en la brida de 2"
         // cerca del piso de la salida de soda diluida: brida PVC 2" CL150 pegada (abulonada contra la brida de acero)
         // y salida en enchufe PVC SCH80 de 2" para continuar con cañería PVC SCH80.

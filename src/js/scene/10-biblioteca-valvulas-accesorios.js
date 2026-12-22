@@ -1055,6 +1055,33 @@
     hw.position.copy(mid).addScaledVector(st, hL); hw.quaternion.setFromUnitVectors(new V(0, 0, 1), st); vg.add(hw);
   };
 
+  // Separador de caños verticales: ángulo 2"×2"×1/4" con un U-bolt de 1/4" por caño, tuerca y contratuerca por fuera.
+  // Origen en el eje del caño de referencia, a la altura de los U-bolts. X = fila de caños, Y = arriba, Z = hacia el ángulo.
+  // xs: posición de cada caño en X (m); od: diámetro exterior del caño (m).
+  B.separadorCanos = function ({ largo, xs, od }) {
+    const g = new THREE.Group();
+    const mAng = M(0x66707a, { metalness: 0.45, roughness: 0.48 });          // ángulo pintado gris
+    const mZn  = M(0xc9ced3, { metalness: 0.78, roughness: 0.30 });          // herrajes zincados
+    const ala = 0.0508, esp = 0.00635, gramil = 0.0286;                      // gramil: del talón al agujero
+    const rV = 0.00635 / 2, rU = 0.0683 / 2;                                 // varilla y medio entre centros de patas (típico)
+    const cara = od / 2, xc = (xs[0] + xs[xs.length - 1]) / 2;
+    g.add(at(box(largo, ala, esp, mAng), xc, ala / 2 - gramil, cara + esp / 2));                  // ala apoyada en los caños
+    g.add(at(box(largo, esp, ala - esp, mAng), xc, esp / 2 - gramil, cara + (ala + esp) / 2));    // ala saliente, abajo
+    const zArco = rU - rV - od / 2, zPunta = cara + 0.024;                   // el arco toca el caño del lado opuesto
+    xs.forEach(x => {
+      const arco = new THREE.Mesh(new THREE.TorusGeometry(rU, rV, 8, 24, Math.PI), mZn);
+      arco.rotation.x = -Math.PI / 2;
+      g.add(at(arco, x, 0, zArco));
+      [-rU, rU].forEach(dx => {
+        g.add(at(cylZ(rV, zPunta - zArco, mZn), x + dx, 0, (zPunta + zArco) / 2));
+        g.add(at(cylZ(0.0093, 0.00165, mZn), x + dx, 0, cara + esp + 0.000825));
+        [0, 1].forEach(k => g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.0064, 0.0064, 0.0054, 6), mZn).rotateX(Math.PI / 2),
+          x + dx, 0, cara + esp + 0.00165 + 0.0028 + k * 0.0056)));
+      });
+    });
+    return g;
+  };
+
   // Manifold 2 vías ABAC VI550M-CT ½" NPT + manómetro ASHCROFT 0–10 kgf/cm² (foto 18/12/2026) sobre una cupla ½":
   // devuelve el grupo listo para put(). faceSignX = −1: carátula hacia −X (Agua Demi Ácido); +1 la gira media vuelta.
   B.manifoldPI = function (pos, opts) {

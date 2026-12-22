@@ -5,7 +5,7 @@
     const clean = d => String(d || '').replace(/\s*pos\.\s*[\d/]+/gi, '').replace(/\s*\(CUSTOM\)/gi, '').replace(/\s*\((?=[^)]*[a-záéíóúñ]{3})[^)]*\)/g, '').replace(/\s+/g, ' ').trim();
     const catOf = t => t === 'PIPE' ? 'Cañería' : t === 'VALVE' ? 'Válvulas' : t === 'INSTRUMENT' ? 'Instrumentos' : 'Accesorios y bridas';
     const len3 = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-    const CAT_ORDER = ['Cañería', 'Válvulas', 'Accesorios y bridas', 'Instrumentos', 'Bulonería B16.5'];
+    const CAT_ORDER = ['Cañería', 'Válvulas', 'Accesorios y bridas', 'Instrumentos', 'Soportes', 'Bulonería B16.5'];
     let MTO = null;
     function buildMTO() {
       const acc = new Map();
@@ -53,10 +53,12 @@
         const i = o.userData && o.userData.info;
         if (!i || !i.tag || !i.t) return;
         if (spoolTitles.has(i.t) || /^PEND-SAL/.test(i.tag) || /^Boquilla|Bandeja/.test(i.t)) return;
-        if (!relev.has(i.t)) relev.set(i.t, { t: i.t, area: areaKey(i.area), dn: i.dn || '', tag: i.tag });
+        if (!relev.has(i.t)) relev.set(i.t, { t: i.t, area: areaKey(i.area), dn: i.dn || '', tag: i.tag, mto: o.userData.mto });
       });
       relev.forEach(r => {
         const origen = isExistId(r.tag) ? 'Existente' : 'Interconexión obra';
+        // soportes: traen su propia lista de materiales [descripción, medida, cantidad]
+        if (r.mto) { r.mto.forEach(([d, dn, n]) => add(r.area, origen, 'diseño', 'Soportes', d, dn, n, 'u', r.tag)); return; }
         if (/^Válvula/.test(r.t)) { add(r.area, origen, 'relevado', 'Válvulas', r.t, r.dn, 1, 'u', r.tag); return; }
         if (/Radar|Sensor|Man[oó]metro/.test(r.t)) { add(r.area, origen, 'relevado', 'Instrumentos', r.t, r.dn, 1, 'u', r.tag); return; }
         if (/^Brida ciega|^Cupla/.test(r.t)) { add(r.area, origen, 'relevado', 'Accesorios y bridas', r.t, r.dn, 1, 'u', r.tag); return; }
@@ -280,17 +282,18 @@
       return [...out.values()];
     }
     function mqTotals(rows) {
-      const t = { can: 0, acc: 0, val: 0, ins: 0, esp: 0, dn: new Map() };
+      const t = { can: 0, acc: 0, val: 0, ins: 0, sop: 0, esp: 0, dn: new Map() };
       rows.forEach(r => {
         if (r.cat === 'Cañería') { t.can += r.qty; t.dn.set(r.dn, (t.dn.get(r.dn) || 0) + r.qty); }
         else if (r.cat === 'Válvulas') t.val += r.qty;
         else if (r.cat === 'Instrumentos') t.ins += r.qty;
+        else if (r.cat === 'Soportes') t.sop += r.qty;
         else if (r.cat === 'Bulonería B16.5') { if (/^Espárrago/.test(r.desc)) t.esp += r.qty; }
         else t.acc += r.qty;
       });
       return t;
     }
-    const mqShort = t => [t.can > 0 ? `${mqNum(t.can, 1)} m caño` : '', t.acc ? `${Math.round(t.acc)} acc.` : '', t.val ? `${Math.round(t.val)} válv.` : '', t.ins ? `${Math.round(t.ins)} instr.` : '', t.esp ? `${Math.round(t.esp)} esp.` : ''].filter(Boolean).join(' · ') || 'sin material';
+    const mqShort = t => [t.can > 0 ? `${mqNum(t.can, 1)} m caño` : '', t.acc ? `${Math.round(t.acc)} acc.` : '', t.val ? `${Math.round(t.val)} válv.` : '', t.ins ? `${Math.round(t.ins)} instr.` : '', t.sop ? `${Math.round(t.sop)} pzas. de soporte` : '', t.esp ? `${Math.round(t.esp)} esp.` : ''].filter(Boolean).join(' · ') || 'sin material';
     function mqCards(t) {
       const dn = [...t.dn.entries()].sort((a, b) => a[0].localeCompare(b[0], 'es', { numeric: true }))
         .map(([d, m]) => `<span>${esc(d || 's/d')}: <b>${mqNum(m, 1)} m</b></span>`).join('');
