@@ -24,6 +24,7 @@
   <div class="toolbar-group">
     <button id="btnMeasure" title="Medidor 3D punto a punto (M)">Medir</button>
     <button id="btnHtml" title="Descargar maqueta en un solo archivo HTML 100% offline">HTML</button>
+    <button type="button" id="btnVal" aria-controls="valDlg" title="Simulador de válvulas: hasta dónde llega el producto y qué cerrar para aislar una pieza">Válvulas</button>
     <button id="btnPcf" aria-controls="pcfDlg" title="Exportar líneas de skid y spools de obra a archivos PCF (para Plant 3D)">PCF</button>
     <button type="button" id="btnShare" title="Copiar enlace directo a esta vista, cámara y selección">Link</button>
     <button id="btnTheme" class="icon-btn" title="Tema claro / oscuro">☾</button>
@@ -71,6 +72,32 @@
     <button type="button" id="pcfGo" class="on" disabled>Descargar PCF</button>
     <span id="pcfStatus" class="pcf-status" aria-live="polite"></span>
   </div>
+</section>
+
+<section id="valDlg" class="pcf-dlg val-dlg" hidden role="dialog" aria-labelledby="valTitle">
+  <div class="pcf-h">
+    <b id="valTitle">Válvulas <span id="valCount" class="pcf-count"></span></b>
+    <span class="pcf-hbtn">
+      <button type="button" id="valMin" class="sm pcf-min" aria-expanded="true" aria-controls="valDlg">Minimizar</button>
+      <button type="button" id="valClose" class="sm icon-btn" aria-label="Cerrar simulador de válvulas" title="Cerrar (Esc)">✕</button>
+    </span>
+  </div>
+  <p class="pcf-hint">Tocá una válvula en la maqueta para abrirla o cerrarla. Tocá un caño para ver qué cerrar antes de abrirlo.</p>
+  <div id="valProd" class="pcf-view" aria-label="Productos"></div>
+  <div class="pcf-tools">
+    <button type="button" class="sm" data-pre="marcha" title="Cierra bypass, drenajes, vaciado, cruces y venteos. Es una propuesta: revisala con operación">Marcha (propuesta)</button>
+    <button type="button" class="sm" data-pre="cerradas">Todas cerradas</button>
+    <button type="button" class="sm" data-pre="abiertas">Todas abiertas</button>
+  </div>
+  <div id="valRep" class="pcf-rep"></div>
+  <input type="search" id="valFilter" placeholder="Buscar: L06, cruce, CV-1037…" aria-label="Buscar válvula" autocomplete="off">
+  <div id="valList" class="pcf-list"></div>
+  <div class="pcf-view">
+    <label class="chk sm"><input type="checkbox" id="valConf" checked> Las retenciones y las bombas frenan el retroceso</label>
+    <label class="chk sm"><input type="checkbox" id="valXray" checked> Rayos X</label>
+  </div>
+  <p class="val-note">«Llega» quiere decir que hay un camino abierto: no calcula presión, altura ni caudal, y supone todo montado. Sirve para planificar; no reemplaza la verificación en campo ni el bloqueo y etiquetado.</p>
+  <div class="pcf-foot"><span id="valStatus" class="pcf-status" aria-live="polite"></span></div>
 </section>
 
 <details id="side" open>
@@ -170,6 +197,7 @@
       <button data-flow="air">Aire ½"</button>
     </div>
     <div id="flowSimBar" class="flow-sim" style="display:none"></div>
+    <button type="button" id="valFlow" class="sm">Simulador de válvulas y aislación</button>
 
     <div class="sec-h">Plano de corte <span id="secVal" class="mono-val">—</span></div>
     <select id="secMode">

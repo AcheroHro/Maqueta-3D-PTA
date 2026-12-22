@@ -407,6 +407,34 @@ label.chk.sm{font-size:11px;margin:0}
 .pcf-status{color:var(--mute);font-size:11.5px;word-break:break-all}
 #info .i-pcf{margin-top:7px}
 body.pcf-open #info{display:none}
+/* Simulador de válvulas (22/12) */
+.val-dlg{border-left-color:#22c55e}
+.val-dlg .pcf-count{color:var(--mute)}
+.val-dlg.min .pcf-min{background:#15803d;border-color:#166534}
+.val-dlg p{margin:0}
+.val-dlg .pcf-tools{flex-wrap:wrap}
+#valProd i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+#valRep{gap:9px}
+#valFilter{font:inherit;font-size:12.5px;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel-solid);color:var(--ink)}
+.val-b{display:flex;flex-direction:column;gap:6px}
+.val-b summary{cursor:pointer;font-weight:600}
+.val-a{border-left:3px solid var(--bad);padding:1px 0 1px 8px;display:flex;flex-direction:column;gap:3px;margin-top:4px}
+.val-a.s{border-left-color:var(--line)}
+.val-ok{color:#15803d;font-weight:600}
+[data-theme="dark"] .val-ok{color:#4ade80}
+.val-cs{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.val-cs small,.val-sel small{color:var(--mute);font-size:11.5px}
+.val-c{min-height:24px;padding:0 7px;font:600 11px var(--mono);border-radius:12px;border:1px solid #ef4444;background:none;color:var(--ink)}
+.val-dlg .val-c{background:rgba(239,68,68,.12);color:var(--ink)}
+.val-dlg .val-c.on{background:rgba(34,197,94,.16);border-color:#22c55e;color:var(--ink)}
+.val-note{color:var(--mute);font-size:11.5px}
+.val-sel{display:flex;flex-direction:column;gap:6px;border:1px solid #eab308;border-radius:8px;padding:8px 9px}
+.val-sh{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.val-r{display:flex;align-items:center;gap:6px;padding:3px 0;border-bottom:1px solid var(--line-soft)}
+.val-sw{flex:none;width:68px;min-height:28px;padding:0;font-size:11.5px;font-weight:600;border-radius:14px;border:1px solid #dc2626;background:#dc2626;color:#fff}
+.val-sw.on{background:#15803d;border-color:#15803d}
+.val-n{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;border:0;background:none;padding:0;color:inherit;text-align:left;line-height:1.25}
+.val-n small{color:var(--mute);font-size:11px;font-weight:400}
 /* fase 2: varias líneas, lista por skid, rótulos y ZIP */
 .pcf-count{font-weight:600;font-size:11.5px;color:#c026d3;margin-left:4px}
 /* Panel minimizado (pedido del usuario 20/12): queda una barra con el contador, Descargar y el último aviso;

@@ -168,6 +168,44 @@ async function sacarFoto() {
     await page.waitForTimeout(300);
     const despues = await canvas.screenshot();
     if (!antes.equals(despues)) throw new Error('Sombras viejas: después de cambiar la maqueta y mover la cámara, el mapa de sombras no se volvió a dibujar (ver requestRender en src/js/ui/05-buscador-medicion-render.js)');
+    // Simulador de válvulas: la red sale de la cañería dibujada; si se corta un camino o una válvula cambia, se nota acá
+    const val = await page.evaluate(() => {
+      const V = window.__valvUI, mal = [];
+      if (!V) return ['no está el simulador de válvulas'];
+      V.open();
+      const R = V.red(), tag = t => R.valves.find(v => v.tag === t), pieza = (id, i) => R.N.comps.findIndex(c => c.id === id && c.i === i);
+      const abrir = l => { V.preset('marcha'); l.forEach(t => { const v = tag(t); if (v) v.open = true; else mal.push('no está la válvula ' + t); }); return V.calcular().avisos.map(a => a.txt); };
+      const igual = (n, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) mal.push(`${n}: ${JSON.stringify(a)} en vez de ${JSON.stringify(b)}`); };
+      igual('sin encontrar', R.falta, []);
+      igual('avisos en marcha', abrir([]), []);
+      ['A', 'S'].forEach(k => {
+        const p = `SK${k}-`, otro = k === 'A' ? 'TK-01' : 'TK-02';
+        // succión de la bomba A: entrada del tanque, cruce con L06 y las dos succiones
+        const b = V.aislar(pieza(p + 'L07', 1)).borde.filter(x => x.ks.length).map(x => x.v.tag).sort();
+        igual('aislar ' + p + 'L07', b, ['L05-V1', 'L06-V2', 'L07-V1', 'L08-V1'].map(t => p + t));
+        // el retorno cuenta como entrada desde el tanque
+        const rt = V.aislar(pieza(p + 'L04', 6)).borde.find(x => x.v.tag === p + 'L04-V2');
+        if (!rt || !rt.ks.length) mal.push(`${p}L04: no pide cerrar la válvula de retorno`);
+        // con el bypass drenando al colector y el colector abierto al tanque, el agua entra al tanque
+        const av = abrir([p + 'L02-V1', p + 'L02-V2', p + 'L06-V1']);
+        if (!av.some(t => t.startsWith('Llega agua demi al tanque ' + otro))) mal.push(`${p}: no avisa que el agua demi llega al ${otro} (${av.join('; ')})`);
+        // el vaciado del tanque llega al resumidero solo con las dos válvulas abiertas
+        const sale = l => { abrir(l); return V.calcular().sale.some(x => x.txt.includes('OBRA-VAC-SUM-' + k)); };
+        igual('resumidero ' + k, [sale([p + 'L06-V1']), sale([p + 'L06-V1', 'OBRA-HV-VAC-SUM-' + k]), sale([p + 'L06-V2', 'OBRA-HV-VAC-SUM-' + k])], [false, true, true]);
+      });
+      // cerrar lo que pide «Aislar» tiene que aislar cualquier pieza
+      const suelta = [];
+      R.N.comps.forEach((c, ci) => {
+        R.valves.forEach(v => { v.open = true; });
+        const s = V.aislar(ci); if (s.fuentes.length) return;
+        s.borde.forEach(b => { if (b.ks.length) b.v.open = false; });
+        if (V.aislar(ci).llega.length) suelta.push(`${c.id}#${c.i}`);
+      });
+      igual('piezas que quedan con producto', suelta, []);
+      V.preset('marcha'); V.close();
+      return mal;
+    });
+    if (val.length) throw new Error('Simulador de válvulas (src/js/ui/80-simulador-valvulas.js):\n  ' + val.join('\n  '));
     return foto;
   } finally {
     await browser.close();

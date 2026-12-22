@@ -429,6 +429,11 @@ let jtNote = '';
   const emp = PCF.jointMap([{ id: 'H', comps: [{ t: 'FLANGE', d: 'BRIDA 2" SO', e: [P(0), P(-4.1)] }] },
     { id: 'I', comps: [{ t: 'FLANGE', d: 'BRIDA 2" SO', e: [P(1.6), P(5.7)] }] }], 'original', { gap: 6, rules: R });
   if (emp.length !== 1 || emp[0].t !== 'BR' || emp[0].kind !== 'empalme') fail('UNIONES', `empalme bridado entre líneas: ${JSON.stringify(emp.map(j => j.t + ' ' + j.kind))}`);
+  // Red de cañerías: caño – válvula – caño con junta de 3 mm, y un ramal que llega al medio del segundo caño
+  const N = PCF.network([{ id: 'J', comps: [{ t: 'PIPE', d: 'p', e: [P(0), P(100)] }, { t: 'VALVE', d: 'v', e: [P(103), P(200)] }, { t: 'PIPE', d: 'p', e: [P(203), P(600)] }] },
+    { id: 'K', comps: [{ t: 'PIPE', d: 'p', e: [P(400), P(400, 300)] }] }, { id: 'M', comps: [{ t: 'PIPE', d: 'p', e: [P(640), P(700)] }] }], 'original', { gap: 6 });
+  const lk = N.links.map(l => l.slice().sort((x, y) => x - y).join('-')).sort().join(' ');
+  if (N.n !== 6 || N.gates.join() !== '1' || lk !== '0-1 2-3 3-4') fail('RED', `nudos ${N.n}, válvulas ${N.gates}, uniones ${lk}`);
   jtNote = `Mapa de uniones: ${nJ} juntas en los dos skids y el retorno de ácido, las esperadas; slip-on, junta, CPVC, rosca, stub-in, sockolet y empalmes bien`;
 }
 

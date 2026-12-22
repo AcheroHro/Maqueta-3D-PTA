@@ -18,7 +18,7 @@ Maqueta 3D CAD interactiva **100% offline** para seguimiento de montaje, control
 - `src/js/pcf-export.js` — Exportador PCF (funciones puras, sin DOM): arma el archivo, completa SKEY, verifica la línea y cuenta bocas abiertas y juntas.
 - `src/js/ui/` — Interacción y panel de obra, en partes que `build.py` junta en orden en un solo `ui.js`:
   `00-visor`, `05-buscador-medicion-render`, `10-panel-obra`, `20-capas-avance`, `30-mto`, `40-pendientes`,
-  `50-pruebas`, `55-informe-obra`, `57-bocas-abiertas`, `60-asbuilt-pcf`, `70-exportar-pcf` y `90-api-url`.
+  `50-pruebas`, `55-informe-obra`, `57-bocas-abiertas`, `60-asbuilt-pcf`, `70-exportar-pcf`, `80-simulador-valvulas` y `90-api-url`.
   Las partes no corren sueltas: comparten las variables del archivo completo. La primera línea de cada una
   (`// @parte …`) se saca al juntar. Para agregar una parte, usá un número intermedio (por ejemplo `35-…`).
 - `src/styles.css` y `src/template.html` — Estilos y plantilla HTML.
@@ -208,3 +208,22 @@ El inspector trae también **Copiar link de esta vista**. Además guarda lo que 
 Ejemplo: `?cam=0.4,2.27,1.49&tgt=1.37,1.7,2.27&sel=CV-1029`. Con `sel` sin `cam`, la maqueta vuela hasta la pieza.
 Desde el HTML offline el link apunta a la página publicada (`pagesUrl` en `src/data/model-meta.json`). Si el navegador no
 deja copiar solo, el aviso muestra el link para copiarlo a mano.
+
+### 11. Simulador de válvulas
+Botón **Válvulas** del encabezado (o el que está debajo de los flujos P&ID). Recorre la cañería real de los PCF y pinta
+hasta dónde llega el ácido, la soda, el agua demi y el aire con las válvulas como están.
+- **Tocar una válvula** en la maqueta o en la lista la abre (verde) o la cierra (roja).
+- **Avisos:** agua en un tanque o en la succión de un producto concentrado, ácido y soda comunicados, o producto que puede
+  volver a la línea existente de agua demi. Cada aviso dice por qué válvulas abiertas pasa.
+- **Por dónde puede salir:** salidas, embudos, venteos, resumideros y bocas abiertas que quedan con producto.
+- **Tocar un caño** (o «Aislar» en una válvula, para desmontarla) muestra en amarillo el tramo que queda entre válvulas y
+  cuáles hay que cerrar. Para esto no cuentan como bloqueo las retenciones, las bombas ni las válvulas automáticas. Si el
+  tramo da directo a un tanque o a la alimentación, lo dice.
+- **Marcha (propuesta)** cierra bypass, drenajes, vaciado, cruces L06-L05 y venteos. No la dio operación: hay que revisarla.
+
+No calcula presión, altura ni caudal, y supone todo montado. Sirve para planificar; **no reemplaza la verificación en campo
+ni el bloqueo y etiquetado**. Los tanques, las bombas, los embudos, las bajadas al resumidero y la válvula actuada de la
+salida de soda no están en los PCF: se agregan en `80-simulador-valvulas.js` (`buildRed`). Si alguno no se encuentra, el panel
+lo avisa. Las retenciones de L01 y L04 se toman con sentido del tanque hacia la salida.
+
+Es aparte de los flujos animados, que siguen recorridos escritos a mano y tienen sus propias válvulas abiertas o cerradas.

@@ -544,6 +544,7 @@
   const simApi = {
     isActive: () => flowMode !== 'off',
     getValve: id => SIM_VALVES.get(id) || null,
+    valves: () => [...SIM_VALVES.values()],
     getPump: tag => SIM_PUMPS.get(tag) || null,
     toggleValve(id) {
       const v = SIM_VALVES.get(id);
