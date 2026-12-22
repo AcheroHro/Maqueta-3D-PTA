@@ -123,6 +123,15 @@
       else if (selTop) refreshInspector();
     }
     let MTO_DIRTY = false;
+    const SERVICIO = [['dem', 'Agua demi'], ['a98', 'Ácido 98 %'], ['adil', 'Ácido diluido'], ['s48', 'Soda 48 %'], ['sdil', 'Soda diluida'], ['air', 'Aire'], ['vac', 'Vaciado y drenajes']];
+    leyendaDe = () => {
+      const de = o => Object.values(o).map(x => [x.c, x.n]);
+      if (colMode === 'av') return { t: 'Avance', f: de(ST) };
+      if (colMode === 'ab') return { t: 'As-Built', f: de(AB_ST) };
+      if (colMode === 'tp') return { t: 'Circuitos de prueba', f: TP.packs.map(p => [tpColor(p.id), `${p.id} ${p.nombre.split(' (')[0]}`]) };
+      if (colMode === 'pid' || (simApi && simApi.isActive())) return { t: colMode === 'pid' ? 'P&ID' : 'Flujos', f: SERVICIO.map(([k, n]) => [SVC[k].c, n]) };
+      return null;
+    };
     function setColMode(k) {
       colMode = k;
       document.querySelectorAll('#colMode button').forEach(b => b.classList.toggle('on', b.dataset.m === k));
@@ -136,6 +145,7 @@
         paintAvance(true);
       }
       $('avPinta').checked = k === 'av';
+      pintarLeyenda();
       if (window.__requestRender) window.__requestRender(2);
     }
     document.querySelectorAll('#colMode button').forEach(b => b.addEventListener('click', () => setColMode(b.dataset.m)));

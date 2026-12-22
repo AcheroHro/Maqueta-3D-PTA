@@ -171,8 +171,6 @@ select option{background:var(--panel-solid);color:var(--ink)}
 .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .chips button{flex:1 1 auto;min-height:28px;font-size:13px;padding:0 7px}
 
-/* Legend */
-.leg{display:grid;grid-template-columns:13px 1fr;gap:5px 8px;align-items:center;font-size:13px}
 
 /* Measurement HUD */
 #measHud{
@@ -438,7 +436,7 @@ body.pcf-open #info{display:none}
 /* Simulador de válvulas (22/12) */
 .val-dlg{border-left-color:#22c55e}
 .val-dlg .pcf-count{color:var(--mute)}
-.val-dlg.min .pcf-min{background:#15803d;border-color:#166534}
+.pcf-dlg.val-dlg.min .pcf-min{background:#15803d;border-color:#166534}
 .val-dlg p{margin:0}
 .val-dlg .pcf-tools{flex-wrap:wrap}
 #valProd i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
@@ -630,4 +628,42 @@ body.pcf-open #info{display:none}
   .pcf-dlg .icon-btn{min-width:44px}
   .pcf-dlg .val-sw{width:78px;border-radius:22px}
   .pcf-dlg .val-c{border-radius:14px;padding-inline:11px}
+}
+
+/* ---------- Capas por grupo, leyenda sobre la maqueta y herramientas como hoja (22/12, etapa 3) ---------- */
+#colMode button{padding:0 5px}
+.lg{border-bottom:1px solid var(--line-soft)}
+.lg:last-child{border-bottom:0}
+.lg-h{display:flex;align-items:center;gap:6px}
+.lg-h label.chk{flex:1;min-width:0;min-height:36px;font-weight:600}
+.lg-b{flex:none;gap:8px;border-color:transparent;background:none;color:var(--mute);font-size:13px;padding:0 4px}
+.lg-b::after{content:"";width:8px;height:8px;margin-top:-4px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg)}
+.lg-b[aria-expanded=true]::after{margin-top:4px;transform:rotate(-135deg)}
+.lg-l{padding:0 0 6px 24px}
+#leyenda{
+  position:fixed;left:84px;bottom:12px;z-index:13;max-width:calc(100vw - 500px);min-height:34px;
+  display:flex;flex-wrap:wrap;justify-content:flex-start;gap:3px 12px;padding:7px 11px;
+  background:var(--panel-solid);border:1px solid var(--line);border-radius:9px;box-shadow:var(--shadow);
+  font-size:13px;font-weight:400;line-height:1.35;text-align:left;white-space:normal;
+}
+#leyenda[hidden],body.pcf-open #leyenda{display:none}
+#leyenda span{display:inline-flex;align-items:center;gap:5px}
+#leyenda i{width:11px;height:11px;border-radius:3px;border:1px solid rgba(0,0,0,.2);flex:none}
+#leyenda b::after{content:" ▾";color:var(--mute)}
+#leyenda[aria-expanded=false] b::after{content:" ▸"}
+#leyenda[aria-expanded=false] span{display:none}
+body.side-open #leyenda{left:438px;max-width:calc(100vw - 850px)}
+@media(max-width:760px){
+  .lg-h label.chk{min-height:44px}
+  .lg-b{min-width:88px;justify-content:flex-end}
+  #leyenda,body.side-open #leyenda{left:8px;top:calc(var(--hd) + 8px);bottom:auto;max-width:calc(100vw - 16px);min-height:44px}
+  #measHud.show ~ #leyenda{display:none}
+  .pcf-dlg{left:0;right:0;bottom:0;height:52%;max-height:none;padding:0 13px calc(11px + env(safe-area-inset-bottom));border-width:3px 0 0;border-top-color:#d946ef;border-radius:14px 14px 0 0}
+  .val-dlg{border-top-color:#22c55e}
+  #prepRep,#pcfRep{flex:none;min-height:0;overflow:visible}
+  .pcf-dlg.full{height:calc(100% - var(--hd))}
+  .pcf-dlg.min{height:auto;padding:0 13px calc(8px + env(safe-area-inset-bottom))}
+  .pcf-dlg > .pcf-h,.pcf-dlg:not(.min) > .pcf-h{position:sticky;top:0;margin:0 -13px;padding:14px 13px 5px;box-shadow:none;border-bottom:1px solid var(--line-soft);touch-action:none;user-select:none;-webkit-user-select:none}
+  .pcf-dlg.min > .pcf-h{border-bottom:0}
+  .pcf-h::before{content:"";position:absolute;top:6px;left:calc(50% - 20px);width:40px;height:4px;border-radius:2px;background:var(--line)}
 }

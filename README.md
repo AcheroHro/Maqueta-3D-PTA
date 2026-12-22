@@ -31,11 +31,15 @@ Maqueta 3D CAD interactiva **100% offline** para seguimiento de montaje, control
 Pensadas para el teléfono: barra abajo y un panel que sube a media altura o completo (se desliza desde la manija). En la PC, la
 misma barra va al costado. Tocar la pestaña abierta la cierra. Con el panel a media altura, la vista se centra en la parte libre.
 
-- **Ver:** colores, aspecto, capas, flujos, corte, vista explosionada y colores de servicio.
+- **Ver:** colores, aspecto, capas en cuatro grupos (tocar el grupo lo apaga entero y tocarlo de nuevo vuelve a lo que tenía; el
+  contador abre el detalle), flujos, corte y vista explosionada.
 - **Avance:** porcentaje, estado por elemento, informe, WhatsApp y pendientes.
 - **Pruebas:** circuitos, torqueo, lazos y válvulas.
 - **Material:** consulta rápida, MTO, bocas abiertas y PCF.
 - **Más:** bajar e importar el JSON, link, HTML, tema, ayuda y memoria técnica. Lleva un punto ámbar si hay cambios sin bajar.
+
+La leyenda aparece sobre la maqueta solo si los colores dicen algo (P&ID, avance, circuitos, As-Built o flujos) y se achica con un toque.
+En el teléfono, Válvulas, Preparar prueba y Exportar PCF suben desde abajo con la misma manija; hacia abajo se achican, no se cierran.
 
 ## Flujo de actualización a medida que avanza la obra
 

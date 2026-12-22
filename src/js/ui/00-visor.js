@@ -26,23 +26,20 @@
   btnTheme.addEventListener('click', () => applyTheme(!isDark));
 
   /* ---------- Capas y visibilidad (sin rótulos huérfanos) ---------- */
-  const LAYERS = [
-    ['civ', 'Bateas y plateas', 1],
-    ['env', 'Entorno muros planta', 0],
-    ['bas', 'Bases de tanques + PTFE', 1],
-    ['tk',  'Tanques TK-01 / TK-02', 1],
-    ['est', 'Estructura de skids', 1],
-    ['pip', 'Cañerías', 1],
-    ['val', 'Válvulas, bombas y embudo', 1],
-    ['ais', 'Aislación + tracing Soda (lleva · falta colocar)', 0],
-    ['dim', 'Cotas 3D CAD', 0],
-    ['erg', 'Ergonomía y mantenimiento', 0],
-    ['lab', 'Rótulos principales', 0],
-    ['noz', 'Boquillas tanques (A–K)', 0],
-    ['obra', 'Obra 10/12: interconexiones y bajadas', 1],
-    ['bpc', 'Bandejas eléctricas (empresa eléctrica)', 0],
-    ['obraLbl', 'Rótulos de obra 10/12', 0]
+  // [clave, nombre, prendida al abrir]. «lista» = lo que prende el grupo la primera vez, si al abrir está todo apagado
+  const LAYER_GRUPOS = [
+    { id: 'civ', n: 'Obra civil y estructura', capas: [
+      ['civ', 'Bateas y plateas', 1], ['bas', 'Bases de tanques + PTFE', 1], ['est', 'Estructura de skids', 1], ['env', 'Muros de la planta', 0]] },
+    { id: 'eq', n: 'Equipos', capas: [
+      ['tk', 'Tanques TK-01 / TK-02', 1], ['val', 'Válvulas, bombas y embudo', 1]] },
+    { id: 'pip', n: 'Cañerías y bandejas', capas: [
+      ['pip', 'Cañerías de los skids', 1], ['obra', 'Interconexiones y bajadas de obra', 1],
+      ['ais', 'Aislación + tracing Soda (falta colocar)', 0], ['bpc', 'Bandejas eléctricas (empresa eléctrica)', 0]] },
+    { id: 'rot', n: 'Rótulos y cotas', lista: ['lab', 'dim'], capas: [
+      ['lab', 'Rótulos principales', 0], ['dim', 'Cotas', 0], ['noz', 'Boquillas de tanques (A–K)', 0],
+      ['obraLbl', 'Rótulos de obra', 0], ['erg', 'Ergonomía y mantenimiento', 0]] }
   ];
+  const LAYERS = LAYER_GRUPOS.flatMap(g => g.capas);
   const vis = {};
   LAYERS.forEach(([k, , on]) => { vis[k] = !!on; });
   let ghost = false;
@@ -56,14 +53,39 @@
       if (vis[l] !== undefined) o.visible = vis[l];
     });
     ergBox.classList.toggle('show', !!vis.erg);
+    syncCapas();
   }
 
-  document.getElementById('layers').innerHTML = LAYERS.map(([k, n]) =>
-    `<label class="chk"><input type="checkbox" data-l="${k}" ${vis[k] ? 'checked' : ''}> ${n}</label>`
+  const layersEl = document.getElementById('layers');
+  layersEl.innerHTML = LAYER_GRUPOS.map(g =>
+    `<div class="lg"><div class="lg-h"><label class="chk"><input type="checkbox" data-g="${g.id}"> <span>${g.n}</span></label>` +
+    `<button type="button" class="lg-b" data-abre="${g.id}" aria-expanded="false" aria-controls="lg-${g.id}" aria-label="Ver las capas de ${g.n}"><span></span></button></div>` +
+    `<div class="lg-l" id="lg-${g.id}" hidden>${g.capas.map(([k, n]) => `<label class="chk"><input type="checkbox" data-l="${k}"> ${n}</label>`).join('')}</div></div>`
   ).join('');
-  document.getElementById('layers').addEventListener('change', e => {
-    const k = e.target.dataset.l;
-    if (k) { vis[k] = e.target.checked; applyVis(); }
+  // Las casillas siguen siempre a «vis»: el buscador, los pendientes y el PCF también prenden capas
+  function syncCapas() {
+    layersEl.querySelectorAll('[data-l]').forEach(cb => { cb.checked = vis[cb.dataset.l]; });
+    LAYER_GRUPOS.forEach(g => {
+      const n = g.capas.filter(([k]) => vis[k]).length, cb = layersEl.querySelector(`[data-g="${g.id}"]`);
+      cb.checked = n === g.capas.length; cb.indeterminate = n > 0 && n < g.capas.length;
+      layersEl.querySelector(`[data-abre="${g.id}"] span`).textContent = `${n} de ${g.capas.length}`;
+    });
+  }
+  // Tocar un grupo lo apaga entero; tocarlo de nuevo vuelve a prender lo que tenía
+  function alternarGrupo(g) {
+    const on = g.capas.map(([k]) => k).filter(k => vis[k]);
+    if (on.length) { g.antes = on; on.forEach(k => { vis[k] = false; }); }
+    else (g.antes || g.lista || g.capas.map(([k]) => k)).forEach(k => { vis[k] = true; });
+  }
+  layersEl.addEventListener('change', e => {
+    const { l, g } = e.target.dataset;
+    if (l) vis[l] = e.target.checked; else if (g) alternarGrupo(LAYER_GRUPOS.find(x => x.id === g)); else return;
+    applyVis();
+  });
+  layersEl.addEventListener('click', e => {
+    const b = e.target.closest('[data-abre]'); if (!b) return;
+    const l = document.getElementById(b.getAttribute('aria-controls')); l.hidden = !l.hidden;
+    b.setAttribute('aria-expanded', String(!l.hidden));
   });
 
   function updateGhostMaterials() {
@@ -95,9 +117,19 @@
     xrayChk.addEventListener('change', e => xrayApi.set(e.target.checked));
   }
 
-  document.getElementById('legend').innerHTML = Object.values(SVC).map(s =>
-    `<span class="sw" style="background:#${s.c.toString(16).padStart(6, '0')}"></span><span>${s.n}</span>`
-  ).join('') + '<span></span><span style="font-size:13px">Colores de servicio P&amp;ID: se ven en los flujos animados y al destildar «Colores como en obra».</span>';
+  // Leyenda sobre la maqueta: solo cuando los colores dicen algo (la completa 20-capas-avance). Se achica con un toque
+  const leyendaEl = document.getElementById('leyenda');
+  const escHtml = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let leyendaDe = () => null, leyendaTit = '', leyendaHtml = '';
+  function pintarLeyenda() {
+    const l = leyendaDe();
+    leyendaEl.hidden = !l;
+    if (!l) { leyendaTit = ''; return; }
+    if (l.t !== leyendaTit) { leyendaTit = l.t; leyendaEl.setAttribute('aria-expanded', 'true'); }
+    const h = `<b>${escHtml(l.t)}</b>` + l.f.map(([c, n]) => `<span><i style="background:#${c.toString(16).padStart(6, '0')}"></i>${escHtml(n)}</span>`).join('');
+    if (h !== leyendaHtml) leyendaEl.innerHTML = leyendaHtml = h;
+  }
+  leyendaEl.addEventListener('click', () => leyendaEl.setAttribute('aria-expanded', String(leyendaEl.getAttribute('aria-expanded') !== 'true')));
   applyVis();
 
   /* ---------- Cortes X / Y / Z calibrados a ejes reales + plano guía visual 3D ---------- */
@@ -221,6 +253,7 @@
 
   const sideEl = document.getElementById('side');
   // Panel (22/12): en la PC va al costado; en el teléfono sube desde abajo, a media altura o completo
+  const herramientas = [...document.querySelectorAll('.pcf-dlg')];
   const movilUI = () => window.matchMedia('(max-width:760px)').matches;
   function setSideOpen(open) {
     sideEl.hidden = !open;
@@ -229,31 +262,46 @@
     encuadreLibre();
   }
   function setSideFull(on) { sideEl.classList.toggle('full', !!on); encuadreLibre(); }
-  // Con el panel a media altura, el centro de la vista pasa al medio de la parte que queda libre
+  // Con un panel a media altura, el centro de la vista pasa al medio de la parte que queda libre
   function encuadreLibre() {
     const w = window.innerWidth, h = window.innerHeight;
-    const tapa = movilUI() && !sideEl.hidden && !sideEl.classList.contains('full') ? h - sideEl.getBoundingClientRect().top : 0;
+    const p = movilUI() && [sideEl, ...herramientas].find(x => !x.hidden);
+    const tapa = p && !p.classList.contains('full') ? h - p.offsetTop : 0;
     if (tapa > 0) perspCam.setViewOffset(w, h, 0, tapa / 2, w, h); else perspCam.clearViewOffset();
     if (window.__requestRender) window.__requestRender(2);
   }
   document.getElementById('sideX').addEventListener('click', () => setSideOpen(false));
-  {
-    // Manija: tocar alterna media/completa; deslizar abajo achica o cierra, arriba agranda
-    const cab = document.getElementById('sideHead'), full = () => sideEl.classList.contains('full');
+  // Manija de los paneles en el teléfono: tocar, o deslizar para arriba o para abajo
+  function deslizable(panel, cab, { tocar, arriba, abajo }) {
     let y0 = null, dy = 0;
-    cab.addEventListener('pointerdown', e => { if (!movilUI() || e.target.closest('#sideX')) return; y0 = e.clientY; dy = 0; cab.setPointerCapture(e.pointerId); });
-    cab.addEventListener('pointermove', e => { if (y0 === null) return; dy = e.clientY - y0; sideEl.style.transform = dy > 0 ? `translateY(${dy}px)` : ''; });
+    cab.addEventListener('pointerdown', e => { if (!movilUI() || e.target.closest('button:not(#sideGrip)')) return; y0 = e.clientY; dy = 0; cab.setPointerCapture(e.pointerId); });
+    cab.addEventListener('pointermove', e => { if (y0 === null) return; dy = e.clientY - y0; panel.style.transform = dy > 0 ? `translateY(${dy}px)` : ''; });
     const fin = e => {
       if (y0 === null) return;
-      y0 = null; sideEl.style.transform = '';
+      y0 = null; panel.style.transform = '';
       if (e.type === 'pointercancel') return;
-      if (Math.abs(dy) < 8) setSideFull(!full());
-      else if (dy < -30) setSideFull(true);
-      else if (dy > 50) { if (full() && dy < window.innerHeight * 0.4) setSideFull(false); else setSideOpen(false); }
+      if (Math.abs(dy) < 8) tocar(); else if (dy < -30) arriba(); else if (dy > 50) abajo(dy);
     };
     cab.addEventListener('pointerup', fin); cab.addEventListener('pointercancel', fin);
-    document.getElementById('sideGrip').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSideFull(!full()); } });
   }
+  {
+    const full = () => sideEl.classList.contains('full'), alternar = () => setSideFull(!full());
+    deslizable(sideEl, document.getElementById('sideHead'), {
+      tocar: alternar, arriba: () => setSideFull(true),
+      abajo: dy => { if (full() && dy < window.innerHeight * 0.4) setSideFull(false); else setSideOpen(false); }
+    });
+    document.getElementById('sideGrip').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alternar(); } });
+  }
+  // Válvulas, Preparar prueba y Exportar PCF: misma hoja. Para abajo se achican a una barra, no se cierran: no se pierde lo elegido
+  herramientas.forEach(d => {
+    const es = c => d.classList.contains(c), achicar = () => d.querySelector('.pcf-min').click(), full = on => d.classList.toggle('full', on);
+    deslizable(d, d.querySelector('.pcf-h'), {
+      tocar: () => { if (es('min')) achicar(); else full(!es('full')); },
+      arriba: () => { if (es('min')) achicar(); else full(true); },
+      abajo: () => { if (es('full')) full(false); else if (!es('min')) achicar(); }
+    });
+    new MutationObserver(() => { if (es('full') && (d.hidden || es('min'))) full(false); encuadreLibre(); }).observe(d, { attributes: true, attributeFilter: ['class', 'hidden'] });
+  });
 
   const btnHtml = document.getElementById('btnHtml');
   if (btnHtml) {
@@ -296,6 +344,7 @@
   const flowSimBar = document.getElementById('flowSimBar');
 
   function renderFlowSimBar() {
+    pintarLeyenda();
     if (!flowSimBar || !simApi) return;
     if (!simApi.isActive()) {
       flowSimBar.style.display = 'none';
