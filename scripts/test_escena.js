@@ -226,6 +226,25 @@ async function sacarFoto() {
       return mal;
     });
     if (tabs.length) throw new Error('Pestañas (src/js/ui/10-panel-obra.js):\n  ' + tabs.join('\n  '));
+    // Capas por grupo y leyenda: el grupo apaga todo y al volver recupera lo que tenía; la leyenda sale solo si los colores dicen algo
+    const capas = await page.evaluate(() => {
+      const mal = [], ls = () => [...document.querySelectorAll('#layers [data-l]')].map(c => +c.checked).join(''), g = k => document.querySelector(`#layers [data-g=${k}]`);
+      const uno = document.querySelectorAll('#layers [data-l]'); if (uno.length !== 15 || new Set([...uno].map(c => c.dataset.l)).size !== 15) mal.push('no están las 15 capas');
+      const antes = ls();
+      ['civ', 'eq', 'pip', 'rot'].forEach(k => {
+        const hijas = () => [...g(k).closest('.lg').querySelectorAll('[data-l]')].filter(c => c.checked).length, n = hijas();
+        g(k).click(); if (n ? hijas() : !hijas()) mal.push(`el grupo ${k} no cambió`);
+        g(k).click(); if (hijas() !== n) mal.push(`el grupo ${k} no volvió a lo que tenía`);
+      });
+      if (ls() !== antes) mal.push('las capas no quedaron como estaban');
+      const ley = document.getElementById('leyenda'), U = window.__ctlUI;
+      [['obra', 0], ['pid', 7], ['av', 5], ['ab', 3], ['tp', U.TP().packs.length], ['obra', 0]].forEach(([m, n]) => {
+        U.setColMode(m); const hay = ley.hidden ? 0 : ley.querySelectorAll('span').length;
+        if (hay !== n) mal.push(`leyenda en modo ${m}: ${hay} colores, van ${n}`);
+      });
+      return mal;
+    });
+    if (capas.length) throw new Error('Capas y leyenda (src/js/ui/00-visor.js):\n  ' + capas.join('\n  '));
     // Legibilidad en el teléfono: letra de 13 px o más, controles de 44 px de alto y nada cortado
     const tamPC = page.viewportSize();
     await page.setViewportSize({ width: 412, height: 839 });
@@ -247,6 +266,16 @@ async function sacarFoto() {
         if (subs.length) subs[0].click();
       });
       window.__ctlUI.setTab('capas');
+      // Las herramientas: hoja al ancho de la pantalla, sin bloques encimados
+      [['valDlg', window.__valvUI], ['prepDlg', window.__prepUI], ['pcfDlg', window.__pcfUI]].forEach(([id, ui]) => {
+        if (id === 'prepDlg') ui.open('TP-02'); else ui.open();
+        const d = document.getElementById(id), r = d.getBoundingClientRect();
+        if (d.hidden || r.left !== 0 || Math.round(r.right) !== innerWidth || Math.round(r.bottom) !== innerHeight) mal.add(`${id} no ocupa el ancho desde abajo`);
+        const h = [...d.children].filter(e => e.offsetHeight && !e.matches('.pcf-h,.pcf-foot'));
+        h.forEach((e, i) => { if (i && e.getBoundingClientRect().top < h[i - 1].getBoundingClientRect().bottom - 1) mal.add(`${id}: ${h[i - 1].id || h[i - 1].className} se encima con ${e.id || e.className}`); });
+        h.forEach(e => { if (getComputedStyle(e).overflowY === 'visible' && e.scrollHeight > e.clientHeight + 3) mal.add(`${id}: ${e.id || e.className} se desborda`); });
+        ui.close();
+      });
       return [...mal];
     });
     await page.setViewportSize(tamPC);

@@ -89,6 +89,7 @@
     const hex = c => '#' + c.toString(16).padStart(6, '0');
     function renderTP() {
       const box = $('tpList'); if (!box) return;
+      pintarLeyenda();
       const nAs = TP_ITEMS.filter(it => TP.asig[it.id]).length;
       $('tpNote').innerHTML = TP.confirmada
         ? `Asignación confirmada por vos el ${esc(TP.confirmada)}. ${nAs} de ${TP_ITEMS.length} líneas en algún circuito.`

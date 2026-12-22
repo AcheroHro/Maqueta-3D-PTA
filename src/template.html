@@ -115,6 +115,8 @@
   <div class="pcf-foot"><button type="button" id="prepPrint">Imprimir hoja</button><span id="prepStatus" class="pcf-status" aria-live="polite"></span></div>
 </section>
 
+<button type="button" id="leyenda" aria-expanded="true" title="Tocá para achicar o agrandar la leyenda" hidden></button>
+
 <section id="side" aria-labelledby="sideTit">
   <div id="sideHead">
     <button type="button" id="sideGrip" aria-label="Agrandar o achicar el panel"><i></i></button>
@@ -132,11 +134,6 @@
       <button type="button" data-m="tp" title="Colores por circuito de prueba hidráulica">Pruebas</button>
       <button type="button" data-m="ab" title="Confirmado / PCF (verde) vs Estimado / a confirmar (ámbar)">As-Built</button>
     </div>
-    <div class="sec-h">Aspecto</div>
-    <label class="chk" hidden><input type="checkbox" id="obraCol" checked> Colores como en obra (fotos 10/12)</label>
-    <label class="chk"><input type="checkbox" id="pbrOn" checked> Materiales realistas (reflejos)</label>
-    <label class="chk"><input type="checkbox" id="ghost"> Tanques translúcidos (ver internos)</label>
-    <label class="chk"><input type="checkbox" id="xrayOn"> Modo Rayos X (muros/skids translúcidos)</label>
     <details class="grp" open>
       <summary>Capas</summary>
     <div id="layers"></div>
@@ -144,6 +141,13 @@
       <div class="ok">✓ 0 colisiones geométricas internas en skids/bases</div>
       <div class="warn">⚠ Volantes línea superior en +2067 mm (&gt;1,80 m)</div>
     </div>
+    </details>
+    <details class="grp">
+      <summary>Aspecto</summary>
+    <label class="chk" hidden><input type="checkbox" id="obraCol" checked> Colores como en obra (fotos 10/12)</label>
+    <label class="chk"><input type="checkbox" id="pbrOn" checked> Materiales realistas (reflejos)</label>
+    <label class="chk"><input type="checkbox" id="ghost"> Tanques translúcidos (ver internos)</label>
+    <label class="chk"><input type="checkbox" id="xrayOn"> Modo Rayos X (muros/skids translúcidos)</label>
     </details>
     <details class="grp">
       <summary>Flujos animados P&amp;ID</summary>
@@ -178,10 +182,6 @@
       <input type="range" id="expSlider" min="0" max="100" value="0" aria-label="Despiece escalonado de la maqueta">
       <button id="btnExpReset" class="sm" style="flex:0 0 auto" disabled>Armar</button>
     </div>
-    </details>
-    <details class="grp">
-      <summary>Colores de servicio</summary>
-    <div class="leg" id="legend"></div>
     </details>
     </div>
     <div class="tabp" id="tab-av" hidden>

@@ -204,11 +204,12 @@
       const dist = Math.max(1.6, sz.length() * 1.35) * fit;
       const side = c.x > 3.5 ? 1 : -1;
       const p = c.clone().add(new V(side * dist * 0.72, dist * 0.45, -dist * 0.55));
-      const cam = getActiveCam();
+      encuadreLibre();   // en el teléfono ya corre el centro a la parte libre: acá se suma solo lo que falta
+      const cam = getActiveCam(), corrido = cam.view && cam.view.enabled ? cam.view.offsetY : 0;
       const d = p.distanceTo(c), visH = 2 * d * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2), visW = visH * cam.aspect;
       const fwd = c.clone().sub(p).normalize(), right = new V().crossVectors(fwd, new V(0, 1, 0)).normalize();
       const up = new V().crossVectors(right, fwd);
-      const dx = (A.left + A.right) / 2 - vw / 2, dy = (A.top + A.bottom) / 2 - vh / 2;   // px desde el centro de la pantalla
+      const dx = (A.left + A.right) / 2 - vw / 2, dy = (A.top + A.bottom) / 2 - (vh / 2 - corrido);   // px desde donde cae el centro de la vista
       const shift = right.multiplyScalar(-dx / vw * visW).addScaledVector(up, dy / vh * visH);
       p.add(shift); c.add(shift);
       flyTo([p.x, Math.max(0.3, p.y), p.z], [c.x, c.y, c.z], 650);

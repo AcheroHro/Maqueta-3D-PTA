@@ -136,7 +136,6 @@
     else legacy();
     return url;
   }
-  const escHtml = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   window.__maquetaView.copyShareLink = copyShareLink;
   const btnShare = document.getElementById('btnShare');
   if (btnShare) btnShare.addEventListener('click', copyShareLink);
