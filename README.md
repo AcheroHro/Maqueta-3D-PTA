@@ -34,7 +34,7 @@ misma barra va al costado. Tocar la pestaña abierta la cierra. Con el panel a m
 - **Ver:** colores, aspecto, capas en cuatro grupos (tocar el grupo lo apaga entero y tocarlo de nuevo vuelve a lo que tenía; el
   contador abre el detalle), flujos, corte y vista explosionada.
 - **Avance:** porcentaje, estado por elemento, informe, WhatsApp y pendientes.
-- **Pruebas:** circuitos, torqueo, lazos y válvulas.
+- **Pruebas:** circuitos, soldaduras, torqueo, lazos y válvulas.
 - **Material:** consulta rápida, MTO, bocas abiertas y PCF.
 - **Más:** bajar e importar el JSON, link, HTML, tema, ayuda y memoria técnica. Lleva un punto ámbar si hay cambios sin bajar.
 
@@ -259,3 +259,17 @@ corto se prueba con el vecino. **Imprimir hoja** arma una lista con casillas y f
 revisarlo a mano.
 
 Son límites propuestos: la presión, el fluido y el procedimiento los pone el usuario, y hay que verificarlos en campo.
+
+### 13. Seguimiento de soldaduras
+**Pruebas → Soldaduras** lleva las juntas BW, SW, slip-on y derivaciones del mapa de uniones (sección 8), línea por línea. Las
+pegadas, las roscadas y la cañería existente no entran; las bridadas están en **Torqueo**.
+- **Estado:** Sin marcar, Presentada, Soldada o END aprobado (ensayo no destructivo). Se cambia en la lista, tocando el anillo en 3D
+  o de una vez para todas las juntas de la línea que deja ver el filtro.
+- **Soldador y fecha:** lo cargado arriba se copia a cada junta que se marca Soldada o END aprobado, si no lo tenía; después se corrige
+  junta por junta. Si una junta vuelve a Presentada, se borran.
+- **Número:** `S01`, `S02`… por línea, el mismo «Junta N°» de **Mapa uniones (CSV)**. Lo guardado va atado a línea, tipo y posición, no al
+  número: si una junta se corre hasta 10 mm en la maqueta, conserva sus datos.
+- **Pulgadas:** suma de los diámetros de las juntas; la slip-on cuenta una vez y la derivación, por el ramal.
+
+Queda en el navegador y en el JSON de estado de obra (`comisionado.soldaduras`). Sale en su CSV, en la ficha imprimible, en el informe de
+obra y, si hay algo marcado, en el resumen de WhatsApp. No cambia el avance de la línea: son datos separados.

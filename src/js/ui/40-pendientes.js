@@ -164,7 +164,7 @@
       const parts = [];
       if (nA) parts.push(`${nA} estados de avance`);
       if (nP) parts.push(`${nP} pendientes${nN ? ` (${nN} nuevos)` : ''}`);
-      if (nC) parts.push(`${nC} datos de pruebas, torqueo y lazos`);
+      if (nC) parts.push(`${nC} datos de pruebas, soldaduras, torqueo y lazos`);
       if (nB) parts.push(`${nB} bocas aceptadas`);
       alertBox(parts.length ? `Se cargaron ${parts.join(' y ')}.` : 'El archivo no tiene datos de esta maqueta.');
     }

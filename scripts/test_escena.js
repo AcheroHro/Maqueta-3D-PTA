@@ -245,6 +245,41 @@ async function sacarFoto() {
       return mal;
     });
     if (capas.length) throw new Error('Capas y leyenda (src/js/ui/00-visor.js):\n  ' + capas.join('\n  '));
+    // Seguimiento de soldaduras: las mismas juntas del mapa de uniones, sin claves repetidas, y el JSON va y vuelve igual
+    const sold = await page.evaluate(() => {
+      const U = window.__ctlUI, W = U.soldaduras, L = W.list(), mal = [], $ = id => document.getElementById(id);
+      const mapa = U.uniones.list().filter(j => /^(BW|SW|SO|DE)$/.test(j.t)).length;
+      if (!L.length || L.length !== mapa) mal.push(`${L.length} soldaduras y el mapa de uniones cuenta ${mapa}`);
+      if (new Set(L.map(J => J.key)).size !== L.length) mal.push('hay claves repetidas');
+      if (new Set(L.map(J => J.id)).size !== L.length) mal.push('hay números repetidos en una línea');
+      if (W.resumen().sin !== L.length) mal.push('arranca con juntas marcadas');
+      const viejo = JSON.parse(JSON.stringify(U.comisExport())), [a, b, c] = [L[0], L[50], L[200]];
+      $('sdSold').value = 'Prueba <b>"1"</b>'; $('sdFecha').value = '2026-12-22';
+      W.set(a.key, { e: 'pre' }); W.set(b.key, { e: 'sol' }); W.set(c.key, { e: 'end' });
+      $('sdSold').value = ''; $('sdFecha').value = '';
+      if (W.dato(a).s || W.dato(a).f) mal.push('la presentada tomó soldador o fecha');
+      if (W.dato(b).s !== 'Prueba <b>"1"</b>' || W.dato(b).f !== '2026-12-22') mal.push('la soldada no tomó soldador y fecha');
+      const foto = () => JSON.stringify(L.map(J => [W.estado(J), W.dato(J).s || '', W.dato(J).f || ''])), antes = foto();
+      const j = JSON.parse(JSON.stringify(U.comisExport()));
+      j.soldaduras[1].pos_mm = j.soldaduras[1].pos_mm.split(',').map((v, i) => i ? v : +v + 4).join(',');   // la maqueta se retocó 4 mm
+      L.forEach(J => W.set(J.key, { e: 'sin' })); U.comisImport(j);
+      if (foto() !== antes) mal.push('el JSON no vuelve igual');
+      delete j.soldaduras; U.comisImport(j);
+      if (foto() !== antes) mal.push('un JSON viejo, sin soldaduras, borró lo cargado');
+      U.setTab('prb'); U.setPrbSub('sd');
+      document.querySelectorAll('#sdList details').forEach(d => { d.open = true; });
+      return new Promise(ok => setTimeout(() => {
+        if (document.querySelectorAll('#sdList .av-row').length !== L.length) mal.push('la lista no muestra todas las juntas');
+        if (document.querySelector('#sdList .av-name small b')) mal.push('el nombre del soldador entra como HTML');
+        const fuera = L.filter(J => !J.mesh || [J.mesh.position.x, J.mesh.position.y, J.mesh.position.z, J.mesh.quaternion.w].some(v => !Number.isFinite(v)));
+        if (fuera.length) mal.push(`${fuera.length} juntas sin anillo`);
+        if (!/Soldaduras/.test($('leyenda').textContent) || $('leyenda').hidden) mal.push('falta la leyenda');
+        viejo.soldaduras = []; U.comisImport(viejo); if (W.resumen().sin !== L.length) mal.push('no volvió a cero');
+        U.setTab('capas'); if (!$('leyenda').hidden) mal.push('la leyenda quedó puesta al salir');
+        ok(mal);
+      }, 150));
+    });
+    if (sold.length) throw new Error('Soldaduras (src/js/ui/52-soldaduras.js):\n  ' + sold.join('\n  '));
     // Legibilidad en el teléfono: letra de 13 px o más, controles de 44 px de alto y nada cortado
     const tamPC = page.viewportSize();
     await page.setViewportSize({ width: 412, height: 839 });
@@ -262,7 +297,7 @@ async function sacarFoto() {
       document.querySelectorAll('#ctlTabs button').forEach(b => {
         document.getElementById('sideX').click(); b.click();
         const subs = [...document.querySelectorAll(`#tab-${b.dataset.tab} > .chips button:not([data-s=val])`)];
-        (subs.length ? subs : [null]).forEach(s => { if (s) s.click(); mirar(b.dataset.tab + (s ? ' ' + s.dataset.s : '')); });
+        (subs.length ? subs : [null]).forEach(s => { if (s) s.click(); side.querySelectorAll('#sdList details').forEach((d, i) => { if (i < 3) d.open = true; }); mirar(b.dataset.tab + (s ? ' ' + s.dataset.s : '')); });
         if (subs.length) subs[0].click();
       });
       window.__ctlUI.setTab('capas');

@@ -631,7 +631,7 @@ body.pcf-open #info{display:none}
 }
 
 /* ---------- Capas por grupo, leyenda sobre la maqueta y herramientas como hoja (22/12, etapa 3) ---------- */
-#colMode button{padding:0 5px}
+#colMode button,#prbSub button{padding:0 5px}
 .lg{border-bottom:1px solid var(--line-soft)}
 .lg:last-child{border-bottom:0}
 .lg-h{display:flex;align-items:center;gap:6px}
@@ -666,4 +666,26 @@ body.side-open #leyenda{left:438px;max-width:calc(100vw - 850px)}
   .pcf-dlg > .pcf-h,.pcf-dlg:not(.min) > .pcf-h{position:sticky;top:0;margin:0 -13px;padding:14px 13px 5px;box-shadow:none;border-bottom:1px solid var(--line-soft);touch-action:none;user-select:none;-webkit-user-select:none}
   .pcf-dlg.min > .pcf-h{border-bottom:0}
   .pcf-h::before{content:"";position:absolute;top:6px;left:calc(50% - 20px);width:40px;height:4px;border-radius:2px;background:var(--line)}
+}
+
+/* ---------- Soldaduras (22/12) ---------- */
+.sd-sum{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13px;color:var(--mute);margin:4px 0 6px}
+.sd-sum i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
+.sd-quien,.sd-i{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;margin-top:6px;font-size:13px;color:var(--mute)}
+.sd-i{width:100%;margin-top:0}
+.sd-i label:first-child{grid-column:1/-1}
+.sd-quien label,.sd-i label{display:flex;flex-direction:column;gap:2px;min-width:0}
+.sd-quien input,.sd-i input{width:100%;min-width:0;min-height:34px;box-sizing:border-box;font:inherit;padding:2px 7px;border:1px solid var(--line);border-radius:7px;background:var(--panel-solid);color:var(--ink)}
+.sd-l{border-bottom:1px solid var(--line-soft)}
+.sd-l > summary{padding:7px 0;cursor:pointer;font-size:13px;line-height:1.3}
+.sd-l > summary > span{display:inline-block;width:calc(100% - 22px);vertical-align:top;font-weight:600}
+.sd-l small,#sdList .av-name small{display:block;font-size:13px;font-weight:400;color:var(--mute)}
+.sd-todas{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute);padding:2px 0 6px}
+.sd-todas select{width:auto;flex:none}
+.sd-f > summary{padding:5px 0;cursor:pointer;font-size:13px}
+#sdList .av-row select{max-width:none;width:142px}
+@media(max-width:760px){
+  #sdList .av-row select{width:152px}
+  /* al tocar una junta, lo primero son sus datos */
+  #info:has(.sd-i) :is(.i-grid,.cota){display:none}
 }

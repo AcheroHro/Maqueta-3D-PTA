@@ -213,6 +213,8 @@
         scene.add(tqG);
       }
       if (tqG) tqG.visible = !!show;
+      leyendaMarcas.tq = show ? { t: 'Torqueo', f: TQ_KEYS.map(k => [TQST[k][1], TQST[k][0]]) } : null;
+      pintarLeyenda();
       if (window.__requestRender) window.__requestRender(2);
     }
     function tqSet(key, k) {
@@ -335,11 +337,13 @@
     function setPrbSub(k) {
       prbSub = k;
       document.querySelectorAll('#prbSub button').forEach(b => b.classList.toggle('on', b.dataset.s === k));
-      ['tp', 'tq', 'lz', 'val'].forEach(x => { const p = $('prb-' + x); if (p) p.hidden = x !== k; });
+      ['tp', 'sd', 'tq', 'lz', 'val'].forEach(x => { const p = $('prb-' + x); if (p) p.hidden = x !== k; });
       if (curTab !== 'prb') return;
       if (k === 'tp') { if (colMode !== 'tp') { colBefore = colBefore || colMode; setColMode('tp'); } renderTP(); }
       else if (colMode === 'tp' && colBefore) { setColMode(colBefore); colBefore = null; }
       tqMarkers(k === 'tq' || ($('tqKeep') && $('tqKeep').checked));
+      sdMarkers(k === 'sd' || $('sdKeep').checked);
+      if (k === 'sd') renderSD();
       if (k === 'tq') renderTQ();
       if (k === 'lz') renderLZ();
     }
@@ -350,6 +354,7 @@
       if (t === 'prb') { setPrbSub(prbSub); renderStoreBox(); return; }
       if (colMode === 'tp' && colBefore) { setColMode(colBefore); colBefore = null; }
       tqMarkers(!!($('tqKeep') && $('tqKeep').checked));
+      sdMarkers($('sdKeep').checked);
     }
     function renderStoreBox() {
       const p = STORE.prev ? new Date(STORE.prev) : null;
@@ -365,6 +370,7 @@
         propuesta: TP.prop || TP_PROP_VER,
         sin_asignar: TP_ITEMS.filter(it => !TP.asig[it.id]).map(it => it.id),
         torqueo: JNT.map(J => ({ id: J.id, estado: TQST[tqOf(J)][0], elemento: J.itemName, brida: J.dn, esparragos: J.bolts, pos_mm: J.key })),
+        soldaduras: sdExport(),
         lazos: LZ.map(z => ({ tag: z.tag, tipo: z.tipo, elemento: z.name, area: z.area, montaje: LZF.mon.o[lzOf(z, 'mon')], cableado: LZF.cab.o[lzOf(z, 'cab')], prueba: LZF.pf.o[lzOf(z, 'pf')] }))
       };
     }
@@ -400,6 +406,7 @@
         store.set(TQ_KEY, tqUser);
         JNT.forEach(J => { if (J.mesh) J.mesh.material = tqMat[tqOf(J)]; });
       }
+      if (Array.isArray(c.soldaduras)) n += sdImport(c.soldaduras);   // los archivos de antes del 22/12 no la traen: queda lo que haya
       if (Array.isArray(c.lazos)) {
         lzUser = {};
         c.lazos.forEach(z => {
@@ -417,6 +424,7 @@
     }
     // inspector: estado de torqueo al tocar una unión, y lazo al tocar un instrumento
     function comisInspector(box, top, inf) {
+      if (top && top.userData && top.userData.weld) { sdInspector(box, top.userData.weld); return; }
       if (top && top.userData && top.userData.joint) {
         const J = JNT.find(x => x.key === top.userData.joint); if (!J) return;
         const w = document.createElement('div'); w.className = 'i-row';
@@ -476,6 +484,7 @@
         const lns = TP_ITEMS.filter(it => TP.asig[it.id] === p.id).map(it => it.id).join(', ') || '—';
         return `<tr><td><b>${esc(p.id)}</b></td><td>${esc(p.nombre)}</td><td>${esc(p.fluido || '—')}</td><td>${esc(p.presion || '—')}</td><td>${esc(TPST[p.estado] || p.estado)}</td><td>${esc(p.fecha || '—')}</td><td>${esc(lns)}</td><td>${esc(p.notas || '—')}</td></tr>`;
       }).join('');
+      const sd = sdResumen(sdList());
       const tqCnt = {}; TQ_KEYS.forEach(k => { tqCnt[k] = 0; }); JNT.forEach(J => tqCnt[tqOf(J)]++);
       const tqRows = JNT.map(J => `<tr><td><b>${esc(J.id)}</b></td><td>${esc(J.area)}</td><td>${esc(J.itemName)}</td><td>${esc(J.dn)}</td><td>${esc(J.bolts)}</td><td>${esc(TQST[tqOf(J)][0])}</td></tr>`).join('');
       const lzRows = LZ.map(z => `<tr><td><b>${esc(z.tag)}</b></td><td>${esc(z.tipo)}</td><td>${esc(z.name)}</td><td>${esc(z.area)}</td><td>${esc(LZF.mon.o[lzOf(z, 'mon')])}</td><td>${esc(LZF.cab.o[lzOf(z, 'cab')])}</td><td>${esc(LZF.pf.o[lzOf(z, 'pf')])}</td></tr>`).join('');
@@ -504,6 +513,9 @@
 <h2>3. Torqueo de uniones bridadas (${JNT.length} uniones)</h2>
 <div class="sum">${TQ_KEYS.map(k => `${TQST[k][0]}: ${tqCnt[k]}`).join(' · ')}</div>
 <table><thead><tr><th>ID</th><th>Área</th><th>Elemento / Línea</th><th>DN</th><th>Bulonería</th><th>Estado</th></tr></thead><tbody>${tqRows}</tbody></table>
+<h2>4. Soldaduras (${sd.n} juntas)</h2>
+<div class="sum">${SD_KEYS.map(k => `${SDST[k][0]}: ${sd[k]}`).join(' · ')} · ${sdNum(sd.pulgOk)} de ${sdNum(sd.pulg)} pulgadas soldadas</div>
+<table><thead><tr><th>Línea</th><th>Área</th><th>Juntas</th><th>Presentadas</th><th>Soldadas</th><th>END aprobado</th><th>Pulgadas</th><th>Soldadores</th></tr></thead><tbody>${sdTabla()}</tbody></table>
 </body></html>`;
       w.document.open(); w.document.write(doc); w.document.close();
       w.focus();

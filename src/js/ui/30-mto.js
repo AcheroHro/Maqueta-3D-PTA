@@ -260,6 +260,9 @@
         const id = j.a === j.b || rank(j.a) <= rank(j.b) ? j.a : j.b, rec = reg.get(id);
         return Object.assign(j, { id, otra: j.a === j.b ? '' : (id === j.a ? j.b : j.a), area: areaKey(rec && rec.area), origen: origenOf(rec), dn: inch(j.bore) });
       }).filter(j => j.origen !== 'Existente');
+      // N° de junta dentro de la línea, primero las soldadas: el mismo en el CSV y en Pruebas → Soldaduras
+      const n = {};
+      WELDS.slice().sort((a, b) => JT_ORDER(a.t) - JT_ORDER(b.t)).forEach(j => { j.nro = n[j.id] = (n[j.id] || 0) + 1; });
       return WELDS;
     }
     const weldCount = L => { const n = {}; L.forEach(j => { n[j.t] = (n[j.t] || 0) + 1; }); return n; };
@@ -272,12 +275,11 @@
       const sortId = (a, b) => (a.area + a.id).localeCompare(b.area + b.id, 'es', { numeric: true });
       const rows = weldList().filter(j => (fa === 'all' || j.area === fa) && (fo === 'all' || j.origen === fo) && (fe === 'all' || stMatch(fe, j.id)))
         .slice().sort((a, b) => sortId(a, b) || JT_ORDER(a.t) - JT_ORDER(b.t));
-      const n = {}, sum = new Map();
+      const sum = new Map();
       const out = rows.map(j => {
-        n[j.id] = (n[j.id] || 0) + 1;
         const it = items.get(j.id), st = ST[stateOf(j.id)] ? ST[stateOf(j.id)].n : 'Sin relevar';
         const k = `${j.t}|${j.dn}`, s = sum.get(k) || { t: j.t, dn: j.dn, bore: j.bore, n: 0 }; s.n++; sum.set(k, s);
-        return [j.id, it ? it.name : '', j.area, j.origen, st, n[j.id], j.t, WD_NOM[j.t], j.dn, cordones(j.t, 1),
+        return [j.id, it ? it.name : '', j.area, j.origen, st, j.nro, j.t, WD_NOM[j.t], j.dn, cordones(j.t, 1),
           `${j.ta} ${j.da}`, `${j.tb} ${j.db}`, j.otra, j.p[0], j.p[1], j.p[2]].map(q).join(';');
       });
       const feTxt = $('mtoEstado') ? $('mtoEstado').options[$('mtoEstado').selectedIndex].text : 'Todos';
