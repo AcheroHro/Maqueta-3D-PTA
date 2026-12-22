@@ -356,6 +356,7 @@
     <div class="tabp" id="tab-prb" hidden>
       <div class="chips" id="prbSub">
         <button type="button" data-s="tp" class="on">Circuitos</button>
+        <button type="button" data-s="sd">Soldaduras</button>
         <button type="button" data-s="tq">Torqueo</button>
         <button type="button" data-s="lz">Lazos</button>
         <button type="button" data-s="val">Válvulas</button>
@@ -368,6 +369,26 @@
         <div class="row-btn"><button type="button" id="tpAdd" class="sm">+ Agregar circuito</button><button type="button" id="tpConfirm" class="sm">Confirmar asignación</button><button type="button" id="tpReset" class="sm">Volver a la propuesta</button></div>
         <div class="row-btn"><button type="button" id="tpCsv" class="sm">CSV Circuitos</button><button type="button" id="prbPrint" class="sm" title="Abre una ficha imprimible / PDF con circuitos, torqueo y lazos">Ficha imprimible (PDF)</button></div>
         <div class="mto-n">Presión y fluido de prueba los cargás vos; no hay valores inventados. En 3D, cada circuito con su color (modo «Pruebas»); lo gris claro no está en ningún circuito.</div>
+      </div>
+      <div id="prb-sd" hidden>
+        <div class="sec-h">Seguimiento de soldaduras</div>
+        <div id="sdSum" class="sd-sum"></div>
+        <details class="sd-f"><summary>Filtros: <span id="sdFiltN">ninguno</span></summary><div class="mto-f">
+          <label>Área <select id="sdArea"><option value="all">Todas</option><option value="Ácido">Ácido</option><option value="Soda">Soda</option><option value="Común">Común</option></select></label>
+          <label>Origen <select id="sdOrigen"><option value="all">Todos</option><option value="Skid PCF">Skids</option><option value="Interconexión obra">Interconexiones de obra</option></select></label>
+          <label>Tipo <select id="sdTipo"><option value="all">Todos</option><option value="BW">A tope (BW)</option><option value="SW">Socket (SW)</option><option value="SO">Slip-on</option><option value="DE">Derivación</option></select></label>
+          <label>Estado <select id="sdEstado"><option value="all">Todos</option><option value="falta">Falta soldar</option><option value="noend">Falta END</option><option value="sin">Sin marcar</option><option value="pre">Presentada</option><option value="sol">Soldada</option><option value="end">END aprobado</option></select></label>
+        </div></details>
+        <div class="sd-quien">
+          <label>Soldador <input type="text" id="sdSold" maxlength="40" list="sdQuienes" placeholder="nombre o cuño" autocomplete="off"></label>
+          <label>Fecha <input type="date" id="sdFecha"></label>
+          <datalist id="sdQuienes"></datalist>
+        </div>
+        <div class="mto-n">Se copian a cada junta que marques Soldada o END aprobado, si no los tenía. Dejalos vacíos si no sabés el dato.</div>
+        <div id="sdList"></div>
+        <label class="chk"><input type="checkbox" id="sdKeep"> Mostrar anillos siempre en la maqueta</label>
+        <div class="row-btn"><button type="button" id="sdCsv" class="sm">Descargar CSV Soldaduras</button></div>
+        <div class="mto-n">Son las BW, SW, slip-on y derivaciones de las líneas en PCF; las pegadas y roscadas no entran. Tocá un anillo en 3D para cargar esa junta. END: ensayo no destructivo.</div>
       </div>
       <div id="prb-tq" hidden>
         <div class="sec-h">Torqueo de uniones bridadas</div>

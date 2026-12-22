@@ -285,11 +285,22 @@
       }
       return out;
     };
+    // eje de la junta (hacia el caño; en una derivación, hacia el ramal) y diámetro del cordón: para dibujarla
+    const ejeDe = (x, t) => {
+      const c = comps[x.ci]; let d = null, b = 0;
+      if (x.k === undefined) { if (c.t !== 'OLET' || !c.br || !c.c) return null; d = c.br.map((v, i) => v - c.c[i]); b = c.br[3]; }
+      else if (x.k === 'br') { if (!c.c) return null; d = c.br.map((v, i) => v - c.c[i]); b = c.br[3]; }
+      else { const o = c.e[x.k ? 0 : 1] || c.c; if (!o) return null; d = o.map((v, i) => v - c.e[x.k][i]); b = c.e[x.k][3]; }
+      const L = Math.hypot(d[0], d[1], d[2]);
+      return L > 0.01 ? { ax: d.slice(0, 3).map(v => v / L), b: +b || 0, cano: c.t === 'PIPE' } : null;
+    };
     const mate = ends.map(() => -1), joints = [];
     const push = (a, b, t, p, bore, kind) => {
       if (!t) return;
       const A = comps[a.ci], B = comps[b.ci];
+      const ej = [ejeDe(a), t === 'DE' ? null : ejeDe(b)].filter(Boolean).sort((u, v) => v.cano - u.cano)[0];
       joints.push({ t, kind, a: A.line, b: B.line, ta: A.t, da: A.d, tb: B.t, db: B.d, bore: +bore || 0,
+        ax: ej ? ej.ax : null, rb: t === 'DE' && ej ? ej.b : 0,
         p: p.slice(0, 3).map(v => Math.round(v * 10) / 10) });
     };
     // cara de cada brida: el extremo que no toca un caño ni un accesorio soldado; si los dos tocan, el primero

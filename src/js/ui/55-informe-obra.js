@@ -41,7 +41,7 @@
     function ioPruebas() {
       const tp = {}; Object.keys(TPST).forEach(k => { tp[k] = 0; }); TP.packs.forEach(p => { tp[p.estado] = (tp[p.estado] || 0) + 1; });
       const tq = {}; TQ_KEYS.forEach(k => { tq[k] = 0; }); JNT.forEach(J => tq[tqOf(J)]++);
-      return { tp, tq, lzOk: LZ.filter(lzDone).length };
+      return { tp, tq, sd: sdResumen(sdList()), lzOk: LZ.filter(lzDone).length };
     }
 
     function informeHtml() {
@@ -110,9 +110,10 @@ ${mat.length ? `<table class="io-t"><thead><tr><th>Descripción</th><th>DN</th><
 <h2>4. Pendientes abiertos (${ab.length})</h2>
 ${ab.length ? `<table class="io-t"><thead><tr><th>ID</th><th>Pendiente</th><th>Responsable</th><th>Desde</th></tr></thead><tbody>${abRows}</tbody></table>` : '<p class="io-n">No hay pendientes abiertos.</p>'}
 
-<h2>5. Pruebas, torqueo y lazos</h2>
+<h2>5. Pruebas, soldaduras, torqueo y lazos</h2>
 <table class="io-t"><thead><tr><th>Circuito</th><th>Nombre</th><th class="n">Elementos</th><th>Estado</th></tr></thead><tbody>${tpRows}</tbody></table>
 <p class="io-n">Asignación de circuitos: ${TP.confirmada ? 'confirmada el ' + esc(TP.confirmada) : 'propuesta por fluido, sin confirmar'}.</p>
+<p class="io-n">Seguimiento de ${pr.sd.n} soldaduras: ${SD_KEYS.map(k => `${esc(SDST[k][0])} ${pr.sd[k]}`).join(' · ')} · ${sdNum(pr.sd.pulgOk)} de ${sdNum(pr.sd.pulg)} pulgadas soldadas.</p>
 <p class="io-n">Torqueo de ${JNT.length} uniones bridadas: ${TQ_KEYS.map(k => `${esc(TQST[k][0])} ${pr.tq[k]}`).join(' · ')}.</p>
 <p class="io-n">Lazos de instrumentos: ${pr.lzOk} de ${LZ.length} completos (montaje, cableado y prueba funcional).</p>
 <div class="io-f">Generado con la maqueta 3D ${esc(META.version || '')} · ${esc(IO_FECHA())}</div>
@@ -153,6 +154,7 @@ ${ab.length ? `<table class="io-t"><thead><tr><th>ID</th><th>Pendiente</th><th>R
         ab.forEach(P => L.push(`• ${P.id} ${P.t}${P.resp && P.resp !== '-' ? ' · ' + P.resp : ''}`));
       } else L.push('*Pendientes abiertos:* ninguno');
       L.push('');
+      if (pr.sd.n > pr.sd.sin) L.push(`*Soldaduras:* ${pr.sd.hechas} de ${pr.sd.n} (${pr.sd.end} con END aprobado)`);
       L.push(`*Torqueo:* ${pr.tq.tq + pr.tq.ver} de ${JNT.length} uniones (${pr.tq.ver} verificadas)`);
       L.push(`*Pruebas:* ${pr.tp.ok || 0} de ${TP.packs.length} circuitos aprobados${pr.tp.run ? `, ${pr.tp.run} en prueba` : ''}`);
       L.push(`*Lazos:* ${pr.lzOk} de ${LZ.length} completos`);
