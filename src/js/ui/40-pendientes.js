@@ -60,7 +60,7 @@
     PUNCH.forEach(makePins);
     function updatePins() {
       const keep = $('pinKeep') && $('pinKeep').checked;
-      const show = curTab === 'pend' || keep;
+      const show = curTab === 'av' || keep;
       pins.forEach(({ P, lab, el }) => {
         const res = isRes(P);
         lab.visible = show && !res;
@@ -168,10 +168,6 @@
       if (nB) parts.push(`${nB} bocas aceptadas`);
       alertBox(parts.length ? `Se cargaron ${parts.join(' y ')}.` : 'El archivo no tiene datos de esta maqueta.');
     }
-    $('pnExport').addEventListener('click', () => exportEstado());
-    $('pnImport').addEventListener('click', () => pickJSON(importEstado));
-    if ($('prbExport')) $('prbExport').addEventListener('click', () => exportEstado());
-    if ($('prbImport')) $('prbImport').addEventListener('click', () => pickJSON(importEstado));
 
     /* ---------- Inspector: estado de avance y «+ Crear pendiente aquí» (revisión técnica 14/12) ---------- */
     function refreshInspector() {
@@ -217,7 +213,7 @@
           pUser.push(u); store.set(PU_KEY, pUser);
           const P = toPunch(u); PUNCH.push(P); makePins(P); renderPunch();
           f.remove();
-          alertBox(`Pendiente ${u.id} creado. Lo ves en la pestaña Pend.`);
+          alertBox(`Pendiente ${u.id} creado. Lo ves en Avance.`);
         };
         f.querySelector('[data-act="ok"]').addEventListener('click', save);
         tIn.addEventListener('keydown', e => { if (e.key === 'Enter') save(); });

@@ -16,19 +16,21 @@
     <h1>Skids de dilución · Ácido y Soda <span class="pill-offline">100% OFFLINE</span></h1>
     <div class="sub"><!--__SUBTITULO__--></div>
   </div>
-  <div class="panel-picker">
-    <button type="button" id="btnPanel" class="on" aria-expanded="true" aria-controls="side" title="Mostrar u ocultar el panel de Capas, MTO, Pendientes y Pruebas">Capas ▾</button>
-    <button type="button" id="saveChip" title="Descargar el estado de obra completo en JSON (avance, pendientes, circuitos, torqueo y lazos)">Bajar JSON</button>
+  <div class="search-wrap">
+    <input id="tagSearch" type="text" inputmode="search" placeholder="Buscar tag o elemento" aria-label="Buscar tag o elemento" autocomplete="off">
+    <button id="searchClear" title="Limpiar búsqueda" aria-label="Limpiar búsqueda">✕</button>
+    <div id="searchResults"></div>
   </div>
-  <div class="sep"></div>
-  <div class="toolbar-group">
-    <button id="btnMeasure" title="Medidor 3D punto a punto (M)">Medir</button>
-    <button id="btnHtml" title="Descargar maqueta en un solo archivo HTML 100% offline">HTML</button>
-    <button id="btnPcf" aria-controls="pcfDlg" title="Exportar líneas de skid y spools de obra a archivos PCF (para Plant 3D)">PCF</button>
-    <button type="button" id="btnShare" title="Copiar enlace directo a esta vista, cámara y selección">Link</button>
-    <button id="btnTheme" class="icon-btn" title="Tema claro / oscuro">☾</button>
-  </div>
+  <button id="btnMeasure" title="Medidor 3D punto a punto (M)">Medir</button>
 </header>
+
+<nav id="ctlTabs" role="tablist" aria-label="Paneles de la maqueta">
+  <button type="button" data-tab="capas" role="tab" aria-controls="side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Ver</span></button>
+  <button type="button" data-tab="av" role="tab" aria-controls="side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/></svg><span>Avance</span></button>
+  <button type="button" data-tab="prb" role="tab" aria-controls="side"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 13l4-4M12 2v3M9 2h6"/></svg><span>Pruebas</span></button>
+  <button type="button" data-tab="mto" role="tab" aria-controls="side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></svg><span>Material</span></button>
+  <button type="button" data-tab="mas" id="tabMas" role="tab" aria-controls="side"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>Más</span></button>
+</nav>
 
 <div id="measHud">
   <span class="m-badge">MEDIDOR 3D</span>
@@ -113,44 +115,16 @@
   <div class="pcf-foot"><button type="button" id="prepPrint">Imprimir hoja</button><span id="prepStatus" class="pcf-status" aria-live="polite"></span></div>
 </section>
 
-<details id="side" open>
-  <summary>Control de Obra · Capas, MTO y Pendientes</summary>
+<section id="side" aria-labelledby="sideTit">
+  <div id="sideHead">
+    <button type="button" id="sideGrip" aria-label="Agrandar o achicar el panel"><i></i></button>
+    <b id="sideTit">Ver</b>
+    <button type="button" id="sideX" class="icon-btn" aria-label="Cerrar panel" title="Cerrar panel">✕</button>
+  </div>
   <div class="in">
-    <div id="ctlTabs" role="tablist">
-      <button type="button" data-tab="capas" class="on" role="tab">Capas</button>
-      <button type="button" data-tab="mto" role="tab">MTO</button>
-      <button type="button" data-tab="pend" role="tab">Pend.</button>
-      <button type="button" data-tab="prb" role="tab">Pruebas</button>
-    </div>
     <div id="ctlMsg" role="status"></div>
     <div class="tabp" id="tab-capas">
-    <div class="sec-h">Buscador Tags P&amp;ID / BOM</div>
-    <div class="search-wrap">
-      <input id="tagSearch" type="text" placeholder="Ej: P-1007A, FV-1040, TD, TK-01, EMB..." autocomplete="off">
-      <button id="searchClear" title="Limpiar búsqueda">✕</button>
-    </div>
-    <div id="searchResults"></div>
-
-    <div class="sec-h">Capas 3D</div>
-    <div id="layers"></div>
-    <div id="ergBox" class="erg-box">
-      <div class="ok">✓ 0 colisiones geométricas internas en skids/bases</div>
-      <div class="warn">⚠ Volantes línea superior en +2067 mm (&gt;1,80 m)</div>
-    </div>
-    <details class="av-det" id="bocBox">
-      <summary>Bocas abiertas para revisar (<span id="bocCount">…</span>)</summary>
-      <div class="mto-n">Puntas de las líneas PCF que no se unen con nada. Tapones, instrumentos, descargas al embudo, puntas que tocan un equipo y válvulas terminales se dan por buenas y van al final. Si una boca abierta es a propósito (la espera de una línea futura), tocá «Aceptar».</div>
-      <label class="chk"><input type="checkbox" id="bocPins"> Marcarlas en 3D</label>
-      <div id="bocList"></div>
-    </details>
-
-    <div class="sec-h">Visualización</div>
-    <label class="chk" hidden><input type="checkbox" id="obraCol" checked> Colores como en obra (fotos 10/12)</label>
-    <label class="chk"><input type="checkbox" id="pbrOn" checked> Materiales realistas (reflejos)</label>
-    <label class="chk"><input type="checkbox" id="ghost"> Tanques translúcidos (ver internos)</label>
-    <label class="chk"><input type="checkbox" id="xrayOn"> Modo Rayos X (muros/skids translúcidos)</label>
-
-    <div class="sec-h">Semáforo de avance</div>
+    <div class="sec-h">Colores de la maqueta</div>
     <div class="chips" id="colMode">
       <button type="button" data-m="obra" class="on">En obra</button>
       <button type="button" data-m="pid">P&amp;ID</button>
@@ -158,20 +132,122 @@
       <button type="button" data-m="tp" title="Colores por circuito de prueba hidráulica">Pruebas</button>
       <button type="button" data-m="ab" title="Confirmado / PCF (verde) vs Estimado / a confirmar (ámbar)">As-Built</button>
     </div>
+    <div class="sec-h">Aspecto</div>
+    <label class="chk" hidden><input type="checkbox" id="obraCol" checked> Colores como en obra (fotos 10/12)</label>
+    <label class="chk"><input type="checkbox" id="pbrOn" checked> Materiales realistas (reflejos)</label>
+    <label class="chk"><input type="checkbox" id="ghost"> Tanques translúcidos (ver internos)</label>
+    <label class="chk"><input type="checkbox" id="xrayOn"> Modo Rayos X (muros/skids translúcidos)</label>
+    <details class="grp" open>
+      <summary>Capas</summary>
+    <div id="layers"></div>
+    <div id="ergBox" class="erg-box">
+      <div class="ok">✓ 0 colisiones geométricas internas en skids/bases</div>
+      <div class="warn">⚠ Volantes línea superior en +2067 mm (&gt;1,80 m)</div>
+    </div>
+    </details>
+    <details class="grp">
+      <summary>Flujos animados P&amp;ID</summary>
+    <div class="chips" id="flowChips">
+      <button data-flow="off" class="on">Off</button>
+      <button data-flow="all">Todos</button>
+      <button data-flow="dil">Dilución</button>
+      <button data-flow="ret">Retorno</button>
+      <button data-flow="vac">Vaciado</button>
+      <button data-flow="air">Aire ½"</button>
+    </div>
+    <div id="flowSimBar" class="flow-sim" style="display:none"></div>
+    </details>
+    <details class="grp">
+      <summary>Plano de corte <span id="secVal" class="mono-val">—</span></summary>
+    <select id="secMode">
+      <option value="none">Sin corte</option>
+      <option value="x_acid">Longitudinal · eje Skid Ácido (1,40 m)</option>
+      <option value="x_soda">Longitudinal · eje Skid Soda (5,40 m)</option>
+      <option value="z">Transversal (Corte C-C)</option>
+      <option value="y">Horizontal (Planta)</option>
+    </select>
+    <div class="row">
+      <input type="range" id="secPos" min="0" max="1000" value="500" aria-label="Posición del corte" disabled>
+      <button id="btnSecFlip" class="sm" style="flex:0 0 auto" disabled>Invertir</button>
+    </div>
+    <label class="chk" style="margin-top:4px"><input type="checkbox" id="secGuideOn" checked> Mostrar plano guía 3D</label>
+    </details>
+    <details class="grp">
+      <summary>Vista explosionada <span id="expVal" class="mono-val">0 %</span></summary>
+    <div class="row">
+      <input type="range" id="expSlider" min="0" max="100" value="0" aria-label="Despiece escalonado de la maqueta">
+      <button id="btnExpReset" class="sm" style="flex:0 0 auto" disabled>Armar</button>
+    </div>
+    </details>
+    <details class="grp">
+      <summary>Colores de servicio</summary>
+    <div class="leg" id="legend"></div>
+    </details>
+    </div>
+    <div class="tabp" id="tab-av" hidden>
+      <div class="ctl-store"></div>
     <div id="avBox">
       <div class="av-top"><div id="avBar"></div><b id="avPct">0 %</b></div>
       <div id="avLeg"></div>
       <div id="avNote"></div>
+      <label class="chk"><input type="checkbox" id="avPinta"> Pintar la maqueta por estado de avance</label>
       <div class="row-btn io-btns"><button type="button" id="btnObraPdf" class="sm" title="Avance, lo que falta montar con su material, pendientes abiertos y pruebas, en una hoja para imprimir o guardar en PDF">Informe de obra (PDF)</button><button type="button" id="btnObraWa" class="sm" title="Copia un resumen corto para pegar en WhatsApp">Resumen WhatsApp</button></div>
-      <div id="ctlSaved" class="mto-n"></div>
       <details class="av-det">
         <summary>Estado por elemento (<span id="avCount">0</span>)</summary>
         <div id="avList"></div>
-        <div class="row-btn"><button type="button" id="avExport" class="sm" title="Un solo archivo con el avance y los pendientes">Exportar estado de obra</button><button type="button" id="avImport" class="sm" title="Lee el archivo nuevo y también los JSON viejos de avance o de pendientes">Importar JSON</button><button type="button" id="avReset" class="sm">Volver a lo cargado</button></div>
+        <div class="row-btn"><button type="button" id="avReset" class="sm">Volver a lo cargado</button></div>
       </details>
     </div>
-
-    <details class="av-det" id="pcfPrevBox">
+      <div class="sec-h" id="pendTit">Pendientes de obra <span id="pnCount"></span></div>
+      <label class="chk"><input type="checkbox" id="pinKeep"> Mostrar pines siempre en la maqueta</label>
+      <div id="pnList"></div>
+      <div class="mto-n">Para agregar un pendiente, tocá el elemento en 3D y usá «+ Crear pendiente aquí» en el recuadro de información.</div>
+      <div class="mto-n">Lo marcado como resuelto se guarda en este navegador. Para pasarlo a otro equipo, bajá el estado de obra en «Más» y abrilo allá con «Importar».</div>
+    </div>
+    <div class="tabp" id="tab-mto" hidden>
+      <div class="chips" id="matSub">
+        <button type="button" data-s="mq" class="on">Consulta</button>
+        <button type="button" data-s="mt">MTO</button>
+        <button type="button" data-s="boc">Bocas</button>
+        <button type="button" data-s="pcf">PCF</button>
+      </div>
+      <div id="mat-mq">
+      <div class="sec-h">Consulta rápida de materiales</div>
+      <div class="mq-chips" id="mqChips"><button type="button" data-v="gen" class="on">General</button><button type="button" data-v="A">Skid ácido</button><button type="button" data-v="S">Skid soda</button><button type="button" data-v="obra">Interconexión</button><button type="button" data-v="lin">Por línea</button></div>
+      <div class="mq-f"><input type="search" id="mqQ" placeholder="Buscar línea o material (ej.: L07, brida 2, caño 1 1/2)" autocomplete="off"><label class="chk"><input type="checkbox" id="mqPen"> Solo lo que falta montar</label></div>
+      <div id="mqCards"></div>
+      <div id="mqList"></div>
+      </div>
+      <div id="mat-mt" hidden>
+      <div class="sec-h">MTO automático (en vivo desde el modelo)</div>
+      <div class="mto-f">
+        <label>Área <select id="mtoArea"><option value="all">Todas</option><option value="Ácido">Ácido</option><option value="Soda">Soda</option><option value="Común">Común</option></select></label>
+        <label>Origen <select id="mtoOrigen"><option value="all">Todos (a montar)</option><option value="Skid PCF">Skid PCF</option><option value="Interconexión obra">Interconexión obra</option><option value="Existente">Existente (no suma)</option></select></label>
+        <label>Estado <select id="mtoEstado"><option value="all">Todos</option><option value="pen" title="Pendiente, presentado o sin relevar">Solo pendientes</option><option value="mon">Solo montados</option></select></label>
+      </div>
+      <div class="mto-mg" title="Solo se agrega al CSV; la tabla muestra la cantidad del modelo">Desperdicio para el CSV:
+        <label>Caño <input type="number" id="mgCan" min="0" max="50" step="1" value="0">%</label>
+        <label>Accesorios <input type="number" id="mgAcc" min="0" max="50" step="1" value="0">%</label>
+        <label>Bulonería <input type="number" id="mgBul" min="0" max="50" step="1" value="0">%</label>
+      </div>
+      <div class="row-btn"><button type="button" id="mtoCsv" class="sm">Descargar CSV</button><button type="button" id="mtoCopy" class="sm">Copiar CSV</button><button type="button" id="mtoCutCsv" class="sm" title="Planilla de cortes de caño en mm por spool y línea (CSV para taller)">Hoja de cortes (CSV)</button><button type="button" id="mtoWeldCsv" class="sm" title="Juntas soldadas, pegadas, roscadas y bridadas por spool y línea, con el resumen por tipo y diámetro (respeta Área, Origen y Estado)">Mapa uniones (CSV)</button></div>
+      <div id="mtoSum"></div>
+      <div id="mtoTable"></div>
+      <div class="mto-n">Skids: componentes de tus PCF tal como quedaron en obra (sin las válvulas eliminadas). Interconexión: tus spools PCF; lo relevado sin PCF figura como «estimado del modelo». Bulonería: espárragos A193 B7 y tuercas 2H por unión bridada, según ASME B16.5 Cl.150. Sin margen de pérdida ni corte.</div>
+      </div>
+      <div id="mat-boc" hidden>
+    <details class="av-det" id="bocBox">
+      <summary>Bocas abiertas para revisar (<span id="bocCount">…</span>)</summary>
+      <div class="mto-n">Puntas de las líneas PCF que no se unen con nada. Tapones, instrumentos, descargas al embudo, puntas que tocan un equipo y válvulas terminales se dan por buenas y van al final. Si una boca abierta es a propósito (la espera de una línea futura), tocá «Aceptar».</div>
+      <label class="chk"><input type="checkbox" id="bocPins"> Marcarlas en 3D</label>
+      <div id="bocList"></div>
+    </details>
+      </div>
+      <div id="mat-pcf" hidden>
+        <div class="sec-h">Exportar a Plant 3D</div>
+        <div class="mto-n">Elegís líneas de skid o spools de obra tocándolos en la maqueta y bajás sus archivos .pcf.</div>
+        <div class="mas-l"><button type="button" id="btnPcf" aria-controls="pcfDlg">Exportar PCF</button></div>
+    <details class="av-det" id="pcfPrevBox" open>
       <summary>Previsualizar spool .pcf en 3D</summary>
       <div id="pcfDrop" style="border:1.5px dashed var(--line);border-radius:6px;padding:8px;text-align:center;font-size:11.5px;color:var(--mute);cursor:pointer;margin:6px 0">
         Arrastrá un archivo <b>.pcf</b> acá o hacé clic para cargar
@@ -199,41 +275,24 @@
         </div>
       </div>
     </details>
-
-    <div class="sec-h">Flujos animados P&amp;ID</div>
-    <div class="chips" id="flowChips">
-      <button data-flow="off" class="on">Off</button>
-      <button data-flow="all">Todos</button>
-      <button data-flow="dil">Dilución</button>
-      <button data-flow="ret">Retorno</button>
-      <button data-flow="vac">Vaciado</button>
-      <button data-flow="air">Aire ½"</button>
+      </div>
     </div>
-    <div id="flowSimBar" class="flow-sim" style="display:none"></div>
-
-    <div class="sec-h">Plano de corte <span id="secVal" class="mono-val">—</span></div>
-    <select id="secMode">
-      <option value="none">Sin corte</option>
-      <option value="x_acid">Longitudinal · eje Skid Ácido (1,40 m)</option>
-      <option value="x_soda">Longitudinal · eje Skid Soda (5,40 m)</option>
-      <option value="z">Transversal (Corte C-C)</option>
-      <option value="y">Horizontal (Planta)</option>
-    </select>
-    <div class="row">
-      <input type="range" id="secPos" min="0" max="1000" value="500" aria-label="Posición del corte" disabled>
-      <button id="btnSecFlip" class="sm" style="flex:0 0 auto" disabled>Invertir</button>
-    </div>
-    <label class="chk" style="margin-top:4px"><input type="checkbox" id="secGuideOn" checked> Mostrar plano guía 3D</label>
-
-    <div class="sec-h">Vista explosionada <span id="expVal" class="mono-val">0 %</span></div>
-    <div class="row">
-      <input type="range" id="expSlider" min="0" max="100" value="0" aria-label="Despiece escalonado de la maqueta">
-      <button id="btnExpReset" class="sm" style="flex:0 0 auto" disabled>Armar</button>
-    </div>
-
-    <div class="sec-h">Servicios</div>
-    <div class="leg" id="legend"></div>
-
+    <div class="tabp" id="tab-mas" hidden>
+      <div class="sec-h">Estado de obra</div>
+      <div class="ctl-store"></div>
+      <div class="mas-l">
+        <button type="button" id="saveChip" title="Descargar el estado de obra completo en JSON (avance, pendientes, circuitos, torqueo y lazos)">Bajar JSON</button>
+        <button type="button" id="avImport" title="Lee el archivo nuevo y también los JSON viejos de avance o de pendientes">Importar JSON</button>
+      </div>
+      <div class="sec-h">Compartir</div>
+      <div class="mas-l">
+        <button type="button" id="btnShare" title="Copiar enlace directo a esta vista, cámara y selección">Copiar link de esta vista</button>
+        <button type="button" id="btnHtml" title="Descargar maqueta en un solo archivo HTML 100% offline">Bajar maqueta (HTML)</button>
+      </div>
+      <div class="sec-h">Pantalla</div>
+      <div class="mas-l"><button type="button" id="btnTheme">Tema oscuro</button></div>
+      <div class="sec-h">Cómo moverse</div>
+      <div class="mto-n">Un dedo gira, dos dedos desplazan y el pellizco acerca. Doble toque enfoca una pieza y un toque muestra sus datos. Con teclado: <b>M</b> mide y <b>Esc</b> sale.</div>
     <div class="sec-h">Criterios y correcciones aplicadas</div>
     <details class="notes">
       <summary>Ver memoria técnica del modelo</summary>
@@ -292,36 +351,7 @@
         <li><b>Origen:</b> unifica la maqueta de revisión (que cargaba Three.js de internet) con la versión offline; esta última manda en todo lo que se corrigió.</li>
       </ul>
     </details>
-    </div>
-    <div class="tabp" id="tab-mto" hidden>
-      <div class="sec-h">Consulta rápida de materiales</div>
-      <div class="mq-chips" id="mqChips"><button type="button" data-v="gen" class="on">General</button><button type="button" data-v="A">Skid ácido</button><button type="button" data-v="S">Skid soda</button><button type="button" data-v="obra">Interconexión</button><button type="button" data-v="lin">Por línea</button></div>
-      <div class="mq-f"><input type="search" id="mqQ" placeholder="Buscar línea o material (ej.: L07, brida 2, caño 1 1/2)" autocomplete="off"><label class="chk"><input type="checkbox" id="mqPen"> Solo lo que falta montar</label></div>
-      <div id="mqCards"></div>
-      <div id="mqList"></div>
-      <div class="sec-h">MTO automático (en vivo desde el modelo)</div>
-      <div class="mto-f">
-        <label>Área <select id="mtoArea"><option value="all">Todas</option><option value="Ácido">Ácido</option><option value="Soda">Soda</option><option value="Común">Común</option></select></label>
-        <label>Origen <select id="mtoOrigen"><option value="all">Todos (a montar)</option><option value="Skid PCF">Skid PCF</option><option value="Interconexión obra">Interconexión obra</option><option value="Existente">Existente (no suma)</option></select></label>
-        <label>Estado <select id="mtoEstado"><option value="all">Todos</option><option value="pen" title="Pendiente, presentado o sin relevar">Solo pendientes</option><option value="mon">Solo montados</option></select></label>
-      </div>
-      <div class="mto-mg" title="Solo se agrega al CSV; la tabla muestra la cantidad del modelo">Desperdicio para el CSV:
-        <label>Caño <input type="number" id="mgCan" min="0" max="50" step="1" value="0">%</label>
-        <label>Accesorios <input type="number" id="mgAcc" min="0" max="50" step="1" value="0">%</label>
-        <label>Bulonería <input type="number" id="mgBul" min="0" max="50" step="1" value="0">%</label>
-      </div>
-      <div class="row-btn"><button type="button" id="mtoCsv" class="sm">Descargar CSV</button><button type="button" id="mtoCopy" class="sm">Copiar CSV</button><button type="button" id="mtoCutCsv" class="sm" title="Planilla de cortes de caño en mm por spool y línea (CSV para taller)">Hoja de cortes (CSV)</button><button type="button" id="mtoWeldCsv" class="sm" title="Juntas soldadas, pegadas, roscadas y bridadas por spool y línea, con el resumen por tipo y diámetro (respeta Área, Origen y Estado)">Mapa uniones (CSV)</button></div>
-      <div id="mtoSum"></div>
-      <div id="mtoTable"></div>
-      <div class="mto-n">Skids: componentes de tus PCF tal como quedaron en obra (sin las válvulas eliminadas). Interconexión: tus spools PCF; lo relevado sin PCF figura como «estimado del modelo». Bulonería: espárragos A193 B7 y tuercas 2H por unión bridada, según ASME B16.5 Cl.150. Sin margen de pérdida ni corte.</div>
-    </div>
-    <div class="tabp" id="tab-pend" hidden>
-      <div class="sec-h">Pendientes de obra <span id="pnCount"></span></div>
-      <label class="chk"><input type="checkbox" id="pinKeep"> Mostrar pines en todas las pestañas</label>
-      <div id="pnList"></div>
-      <div class="row-btn"><button type="button" id="pnExport" class="sm" title="Un solo archivo con el avance y los pendientes">Exportar estado de obra</button><button type="button" id="pnImport" class="sm" title="Lee el archivo nuevo y también los JSON viejos de avance o de pendientes">Importar JSON</button></div>
-      <div class="mto-n">Para agregar un pendiente, tocá el elemento en 3D y usá «+ Crear pendiente aquí» en el recuadro de información.</div>
-      <div class="mto-n">Lo marcado como resuelto se guarda en este navegador. Para pasarlo a otro equipo, exportá el JSON y abrilo allá con Importar.</div>
+      <div class="mto-n mas-ver"></div>
     </div>
     <div class="tabp" id="tab-prb" hidden>
       <div class="chips" id="prbSub">
@@ -330,7 +360,7 @@
         <button type="button" data-s="lz">Lazos</button>
         <button type="button" data-s="val">Válvulas</button>
       </div>
-      <div class="ctl-store mto-n"></div>
+      <div class="ctl-store"></div>
       <div id="prb-tp">
         <div class="sec-h">Circuitos de prueba hidráulica</div>
         <div id="tpNote" class="mto-n"></div>
@@ -345,7 +375,7 @@
           <label>Área <select id="tqArea"><option value="all">Todas</option><option value="Ácido">Ácido</option><option value="Soda">Soda</option><option value="Común">Común</option></select></label>
           <label>Estado <select id="tqEstado"><option value="all">Todos</option><option value="no">Sin verificar</option><option value="sin">Sin presentar</option><option value="pre">Presentada</option><option value="tq">Torqueada</option><option value="ver">Verificada</option></select></label>
         </div>
-        <label class="chk"><input type="checkbox" id="tqKeep"> Mostrar anillos de uniones en todas las pestañas</label>
+        <label class="chk"><input type="checkbox" id="tqKeep"> Mostrar anillos de uniones siempre en la maqueta</label>
         <div id="tqSum"></div>
         <div class="row-btn"><button type="button" id="tqCsv" class="sm">Descargar CSV Torqueo</button></div>
         <div id="tqList"></div>
@@ -367,15 +397,11 @@
         <div class="mto-n">Pinta hasta dónde llega el ácido, la soda, el agua demi y el aire según qué válvulas están abiertas, y dice cuáles cerrar para aislar una pieza.</div>
         <div class="row-btn"><button type="button" id="btnVal" class="sm" aria-controls="valDlg">Abrir simulador</button></div>
       </div>
-      <div class="row-btn"><button type="button" id="prbExport" class="sm" title="Avance, pendientes, circuitos, torqueo y lazos en un solo archivo">Exportar estado de obra</button><button type="button" id="prbImport" class="sm">Importar JSON</button></div>
     </div>
   </div>
-</details>
+</section>
 
-<div id="info">
-  <b>Tocá un elemento o buscá un Tag P&amp;ID</b>
-  <p>Arrastrá para rotar · rueda/pellizco para zoom · 2 dedos o clic derecho para desplazar. Atajos: <b>M</b> medir · <b>Esc</b> salir.</p>
-</div>
+<div id="info"></div>
 
 
 <script>

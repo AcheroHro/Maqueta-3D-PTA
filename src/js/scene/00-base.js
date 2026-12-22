@@ -14,8 +14,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
   const MODEL_META = Object.assign({}, (window.__MAQUETA_DATA__ && window.__MAQUETA_DATA__.MODEL_META) || {});
   window.__MODEL_META = MODEL_META;
   document.title = `Maqueta 3D · ${MODEL_META.proyecto} · versión ${MODEL_META.version} (Offline)`;
-  { const sub = document.querySelector('header .sub');
-    if (sub) sub.textContent = `${MODEL_META.planta} · Maqueta 3D versión ${MODEL_META.version} · ${MODEL_META.estadoObra} · ${MODEL_META.responsable}`; }
+  document.querySelectorAll('header .sub, .mas-ver').forEach(sub => { sub.textContent = `${MODEL_META.planta} · Maqueta 3D versión ${MODEL_META.version} · ${MODEL_META.estadoObra} · ${MODEL_META.responsable}`; });
 
   /* ---------- AJUSTES DE OBRA (medidas y decisiones tomadas en obra, en metros) ----------
      Revisión técnica 14/12: los valores medidos en obra que son una medida suelta se juntan acá.

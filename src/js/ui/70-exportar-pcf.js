@@ -192,7 +192,7 @@
       // La línea se encuadra en el área libre de la vista: entre el encabezado, el panel de capas y este panel
       // (abajo en el celular, a la derecha en la PC). Se aleja la cámara lo que haga falta para que entre completa.
       const vw = window.innerWidth, vh = window.innerHeight, rect = dlg.getBoundingClientRect();
-      const hdr = document.querySelector('header'), sideR = sideEl && sideEl.open ? sideEl.getBoundingClientRect() : null;
+      const hdr = document.querySelector('header'), sideR = sideEl && !sideEl.hidden ? sideEl.getBoundingClientRect() : null;
       const sheet = rect.height > 0 && rect.top > vh * 0.3;
       const A = {
         top: hdr ? hdr.getBoundingClientRect().bottom : 0,

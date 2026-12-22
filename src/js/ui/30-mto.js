@@ -448,7 +448,7 @@
     function mqOpenItem(id) {
       MQ.v = 'lin'; MQ.q = ''; MQ.pen = false; MQ.open = new Set([id]);
       if ($('mqQ')) $('mqQ').value = ''; if ($('mqPen')) $('mqPen').checked = false;
-      setTab('mto');
+      setSideOpen(true); matSub = 'mq'; setTab('mto');
       const el = document.querySelector(`.mq-ln[data-id="${CSS.escape(id)}"]`);
       if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }

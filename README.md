@@ -26,6 +26,17 @@ Maqueta 3D CAD interactiva **100% offline** para seguimiento de montaje, control
 - `dist/maqueta-skids-dilucion-offline.html` — **Entregable único 100% offline** listo para abrir en PC/celular o compartir.
 - `docs/index.html` — Copia lista para publicar con **GitHub Pages** (HTTPS con `localStorage` persistente en celular).
 
+## Pestañas
+
+Pensadas para el teléfono: barra abajo y un panel que sube a media altura o completo (se desliza desde la manija). En la PC, la
+misma barra va al costado. Tocar la pestaña abierta la cierra. Con el panel a media altura, la vista se centra en la parte libre.
+
+- **Ver:** colores, aspecto, capas, flujos, corte, vista explosionada y colores de servicio.
+- **Avance:** porcentaje, estado por elemento, informe, WhatsApp y pendientes.
+- **Pruebas:** circuitos, torqueo, lazos y válvulas.
+- **Material:** consulta rápida, MTO, bocas abiertas y PCF.
+- **Más:** bajar e importar el JSON, link, HTML, tema, ayuda y memoria técnica. Lleva un punto ámbar si hay cambios sin bajar.
+
 ## Flujo de actualización a medida que avanza la obra
 
 ### 1. Generar el HTML único 100% offline
@@ -64,7 +75,7 @@ python3 scripts/build.py
 ```
 Los dos lectores (este script y la previsualización de la maqueta) respetan las líneas `UNITS-CO-ORDS` (MM, INCH o M) y `UNITS-BORE` (INCH o MM) del archivo: todo queda en mm y pulgadas (un diámetro DN 50 pasa a 2"). Una unidad desconocida se avisa y se lee como mm / pulgadas.
 
-También podés arrastrar cualquier `.pcf` directamente dentro del panel **Capas → Previsualizar spool .pcf en 3D** en la maqueta abierta para chequear interferencias antes de integrarlo.
+También podés arrastrar cualquier `.pcf` directamente dentro del panel **Material → PCF → Previsualizar spool .pcf en 3D** en la maqueta abierta para chequear interferencias antes de integrarlo.
 
 El importador y el previsualizador leen lo mismo: caños, codos, tes, bridas, válvulas, reducciones, cuplas, casquetes, OLET (que no tienen extremos, solo centro y derivación), uniones dobles (`UNION`), tapones (`PLUG`) e instrumentos. Si el archivo trae una pieza de otro tipo (por ejemplo `FLANGE-BLIND`), no se pierde en silencio: el importador lo avisa y el previsualizador lo muestra al cargar.
 
@@ -134,7 +145,7 @@ del encabezado). Si falla, el PR lo muestra en rojo con el detalle en la pestañ
 `.github/workflows/prueba.yml`.
 
 ### 6. Informe de obra y resumen para WhatsApp
-En **Capas → Semáforo de avance** hay dos botones:
+En **Avance** hay dos botones:
 - **Informe de obra (PDF)** arma una hoja A4 y abre la ventana de imprimir; para el PDF elegí «Guardar como PDF». Trae:
   - el avance por grupo, con el mismo % de la barra (sin terceros);
   - lo que falta montar (presentado o pendiente) con su material;
@@ -147,7 +158,7 @@ En **Capas → Semáforo de avance** hay dos botones:
   abiertos, torqueo, pruebas y lazos). Si el navegador no deja copiar, muestra el texto para copiarlo a mano.
 
 ### 7. Bocas abiertas
-En **Capas**, debajo de las capas 3D, el recuadro **Bocas abiertas para revisar** busca en las líneas PCF (skids y spools de
+En **Material → Bocas**, la lista **Bocas abiertas para revisar** busca en las líneas PCF (skids y spools de
 obra) las puntas que no se unen con nada. Cuenta como unión punta con punta o sobre el eje de un caño, con hasta 6 mm de
 luz por la junta. Cada punta queda en una clase:
 - **Para revisar:**
@@ -166,7 +177,7 @@ una línea futura) se marca **Aceptar**: queda guardada en el navegador y en el 
 
 
 ### 8. Mapa de uniones
-La pestaña **MTO** cuenta las juntas de las líneas PCF (skids y spools de obra) tal como están dibujadas. Cada encuentro de
+La pestaña **Material → MTO** cuenta las juntas de las líneas PCF (skids y spools de obra) tal como están dibujadas. Cada encuentro de
 dos piezas es **una junta**, dentro de una línea o entre dos líneas (el empalme de campo va al spool de obra). El tipo sale
 de cómo termina cada pieza en ese punto (SKEY, spec y descripción):
 
@@ -187,7 +198,7 @@ Interconexión o lo que falta montar) y cada línea de **Por línea** trae la su
 empalme y la posición en mm de planta) y el resumen por tipo y diámetro; respeta los filtros Área, Origen y Estado.
 
 ### 9. Previsualizar y anclar un spool `.pcf`
-En **Capas → Previsualizar spool .pcf en 3D** se arrastra un `.pcf` (o se toca el recuadro para elegirlo) y el spool aparece
+En **Material → PCF → Previsualizar spool .pcf en 3D** se arrastra un `.pcf` (o se toca el recuadro para elegirlo) y el spool aparece
 en magenta. Sus extremos libres (los puntos donde no llega otra pieza, bridas y válvulas primero) se marcan **P1, P2…**; el
 elegido en **Extremo a apoyar** va en amarillo.
 - **X / Y / Z** son coordenadas de planta en mm, como en el PCF (X este, Y norte, Z elevación), del extremo elegido.
@@ -200,7 +211,7 @@ elegido en **Extremo a apoyar** va en amarillo.
 - Cambiar de extremo no mueve el spool: el nuevo extremo toma su posición actual.
 
 ### 10. Link de vista exacta
-El botón **Link** del encabezado copia un enlace que abre la maqueta con el mismo ángulo de cámara y, si hay una pieza
+En **Más**, el botón **Copiar link de esta vista** copia un enlace que abre la maqueta con el mismo ángulo de cámara y, si hay una pieza
 elegida, con esa pieza seleccionada (por su tag P&ID o, si no tiene, por el elemento de avance, por ejemplo `OBRA-RET-A`).
 El inspector trae también **Copiar link de esta vista**. Además guarda lo que difiere de la vista inicial: colores
 (`mode`), flujo animado (`flow`), rayos X, despiece, plano de corte y tema oscuro.

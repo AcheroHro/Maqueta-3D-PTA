@@ -53,6 +53,7 @@
   searchResults.addEventListener('click', e => {
     const item = e.target.closest('.sr-item[data-idx]');
     if (!item || !searchResults._hits) return;
+    searchInput.blur();
     focusTagEntry(searchResults._hits[Number(item.dataset.idx)]);
     searchResults.classList.remove('show');
   });
@@ -90,6 +91,7 @@
     snapRing.visible = false;
     container.classList.toggle('measuring', on);
     btnMeasure.classList.toggle('on', on);
+    if (on && movilUI()) setSideOpen(false);
     measHud.classList.toggle('show', on);
     if (on) measText.textContent = 'Click en Punto 1 (snap automático a bridas/boquillas)';
   }
@@ -320,7 +322,6 @@
 
     clearSelection();
     if (!hits.length) {
-      infoBox.innerHTML = '<b>Tocá un elemento</b><p>Arrastrá para rotar · rueda/pellizco para zoom · doble toque para enfocar · 2 dedos o clic derecho para desplazar.</p>';
       lastTap = { t: 0, x: 0, y: 0, obj: null };
       return;
     }
@@ -379,13 +380,12 @@
     labelRenderer.setSize(w, h);
     perspCam.aspect = w / h;
     perspCam.updateProjectionMatrix();
+    encuadreLibre();
   }
   new ResizeObserver(resize).observe(container);
   resize();
 
-  if (window.matchMedia('(max-width:760px)').matches) {
-    setSideOpen(false);
-  }
+  setSideOpen(!movilUI());
 
   const wp = new V();
   let lastT = performance.now();
