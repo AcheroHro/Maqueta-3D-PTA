@@ -245,6 +245,41 @@ async function sacarFoto() {
       return mal;
     });
     if (capas.length) throw new Error('Capas y leyenda (src/js/ui/00-visor.js):\n  ' + capas.join('\n  '));
+    // Planillas CSV de Material → Consulta: por línea y por vista; las líneas suman lo mismo que el general
+    const plan = await page.evaluate(() => {
+      const U = window.__ctlUI, mal = [], q = s => document.querySelector(s), B = window.Blob, dl = HTMLAnchorElement.prototype.click;
+      let txt = null, nom = '';
+      // el texto se toma al armar el Blob: así corre de un tirón, sin esperar un cuadro de dibujo por planilla
+      window.Blob = function (p, o) { txt = p.join(''); return new B(p, o); }; HTMLAnchorElement.prototype.click = function () { nom = this.download; };
+      const bajar = b => { txt = null; b.click(); if (txt === null) throw new Error('no bajó nada: ' + b.textContent); return { nom, f: txt.split('\r\n') }; };
+      const n = (t, k) => +(t.f[0].match(new RegExp('(\\d+) ' + k)) || [])[1], vista = v => q(`#mqChips [data-v="${v}"]`).click(), top = k => q(`#mqCards [data-csv="${k}"]`);
+      const cano = f => f.slice(2).map(r => r.split(';')).filter(r => r[3] === '"Cañería"').reduce((s, r) => s + +r[6].replace(/"/g, '').replace(',', '.'), 0);
+      U.setTab('mto'); q('#matSub [data-s=mq]').click();
+      try {
+        const g = {}, sk = {};
+        vista('gen'); for (const k of ['mto', 'cortes', 'uniones']) g[k] = bajar(top(k));
+        if (g.mto.f.length - 2 !== U.mtoRows().length || g.mto.f.length < 50) mal.push('el CSV general no trae todos los renglones');
+        for (const v of ['A', 'S', 'obra']) { vista(v); for (const k of ['cortes', 'uniones']) sk[k] = (sk[k] || 0) + n(bajar(top(k)), k === 'cortes' ? 'cortes' : 'juntas'); }
+        if (sk.cortes !== n(g.cortes, 'cortes') || sk.uniones !== n(g.uniones, 'juntas')) mal.push(`las vistas no suman el general: ${JSON.stringify(sk)}`);
+        vista('lin'); let c = 0, u = 0, m = 0;
+        for (const ln of document.querySelectorAll('.mq-ln:not(.mq-ex)')) {
+          const id = ln.dataset.id, b = k => ln.querySelector(`[data-csv="${k}"]`); if (!ln.querySelector('[data-act=ver]')) continue;
+          const t = bajar(b('mto')); m += cano(t.f);
+          if (!t.nom.startsWith('MTO-' + id.replace(/[^\w-]+/g, '_'))) mal.push(`${id}: nombre ${t.nom}`);
+          for (const k of ['cortes', 'uniones']) if (b(k)) {
+            const x = bajar(b(k)); if (!x.f[2].startsWith(`"${id}";`)) mal.push(`${id}: ${k} trae otra línea`);
+            if (k === 'cortes') c += n(x, 'cortes'); else u += n(x, 'juntas');
+          }
+        }
+        if (c !== n(g.cortes, 'cortes') || u !== n(g.uniones, 'juntas')) mal.push(`las líneas no suman el general: ${c} cortes, ${u} juntas`);
+        if (Math.abs(m - cano(g.mto.f)) > 0.5) mal.push(`caño por línea ${m.toFixed(2)} m, general ${cano(g.mto.f).toFixed(2)} m`);
+        vista('gen'); q('#mqQ').value = 'brida 2'; q('#mqQ').dispatchEvent(new Event('input'));
+        const b = bajar(top('mto')); if (b.f.length >= g.mto.f.length || top('cortes')) mal.push('la búsqueda no filtra el CSV');
+      } catch (e) { mal.push(e.message); }
+      window.Blob = B; HTMLAnchorElement.prototype.click = dl; q('#mqQ').value = ''; q('#mqQ').dispatchEvent(new Event('input')); vista('gen'); U.setTab('capas');
+      return mal;
+    });
+    if (plan.length) throw new Error('Planillas CSV (src/js/ui/30-mto.js):\n  ' + plan.join('\n  '));
     // Pendientes: resueltos al final, modificar, eliminar y el JSON de ida y vuelta
     const pend = await page.evaluate(() => {
       const U = window.__ctlUI, mal = [], $ = (q, r = document) => r.querySelector(q), conf = window.confirm, dl = HTMLAnchorElement.prototype.click, cou = URL.createObjectURL;

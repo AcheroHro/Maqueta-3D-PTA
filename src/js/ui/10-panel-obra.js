@@ -163,8 +163,7 @@
     function setMatSub(k) {
       matSub = k;
       document.querySelectorAll('#matSub button').forEach(b => b.classList.toggle('on', b.dataset.s === k));
-      ['mq', 'mt', 'boc', 'pcf'].forEach(x => { $('mat-' + x).hidden = x !== k; });
-      if (k === 'mt') renderMTO();
+      ['mq', 'boc', 'pcf'].forEach(x => { $('mat-' + x).hidden = x !== k; });
       if (k === 'mq') renderMQ();
       if (k === 'boc') $('bocBox').open = true;
     }
