@@ -147,9 +147,9 @@
       if (jointMeshes.has(m) || inDyn(m)) return;
       const mat = m.material;
       if (!mat || Array.isArray(mat) || mat.map) return;
-      const key = `${m.parent.uuid}|${u.layer || ''}|${u.ln || ''}|${mat.uuid}|${m.castShadow ? 1 : 0}|${m.receiveShadow ? 1 : 0}`;
+      const key = `${m.parent.uuid}|${u.layer || ''}|${u.ln || ''}|${u.dil ? 1 : 0}|${mat.uuid}|${m.castShadow ? 1 : 0}|${m.receiveShadow ? 1 : 0}`;
       let b = buckets.get(key);
-      if (!b) { b = { parent: m.parent, layer: u.layer || null, ln: u.ln || null, mat, cs: m.castShadow, rs: m.receiveShadow, list: [] }; buckets.set(key, b); }
+      if (!b) { b = { parent: m.parent, layer: u.layer || null, ln: u.ln || null, dil: !!u.dil, mat, cs: m.castShadow, rs: m.receiveShadow, list: [] }; buckets.set(key, b); }
       b.list.push(m);
     });
 
@@ -188,6 +188,7 @@
       mesh.receiveShadow = b.rs;
       if (b.layer) mesh.userData.layer = b.layer;
       if (b.ln) mesh.userData.ln = b.ln;
+      if (b.dil) mesh.userData.dil = true;
       b.list.forEach(m => b.parent.remove(m));
       b.parent.add(mesh);
       mergedCount += b.list.length;

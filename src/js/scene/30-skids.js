@@ -517,7 +517,7 @@
       tkTag: 'TK-02', tkName: 'Tanque Soda Cáustica 48 %', area: 'Batea 2 · Soda',
       v: {
         title: 'Skid Dilución Soda Cáustica', k98: 's48', kdil: 'sdil', soda: 1,
-        H: 129, R: 1593, BY: 1807, out: 'Soda 3,2–4,5 %', outTag: 'AD+SC', adTag: 'AD2', aiTag: 'AI2',
+        H: 129, R: 1593, BY: 1807, out: 'Soda 3,2–4 %', outTag: 'AD+SC', adTag: 'AD2', aiTag: 'AI2',
         qad: '2,72–8,4 m³/h', qout: '3–9 m³/h', qp: '0,20–0,84 m³/h',
         pa: 'P-1057A', pb: 'P-1057B', frl: 'FR_1088', td: 'TD_1087',
         cvAd: 'CV-1097', fv: 'FV-1086', ft: 'FT-1086', cvBf: 'CV-1096',
@@ -575,7 +575,7 @@
      ======================================================================== */
   scene.updateMatrixWorld(true);
   const PCF_SK = (window.__MAQUETA_DATA__ && window.__MAQUETA_DATA__.PCF_SK) || { A: [], S: [] };
-  const PCF_ATTR = {"A": {"L01-HRL": ["ACIDO DILUIDO 2,5-4% - TRAMO EBONITADO", "AES-CS150-HRL"], "L03": ["DRENAJE CABEZAL (TEE 3\"x1-1/2\")", "AES-CS150-A53"], "L12": ["DRENAJE LINEA INYECCION", "AES-CPVC80"], "L11": ["INYECCION ACIDO A TD-1041 + DRENAJE", "AES-CPVC80"], "L14": ["RAMALES INSTRUMENTOS / VENTEOS 1/2\"", "AES-CS150-HRL"], "L05": ["SUCCION ACIDO SULFURICO 98%", "AES-CPVC80"], "L08": ["COLUMNA BOMBA P-1007B", "AES-CPVC80"], "L06": ["COLECTOR DE VACIADO", "AES-CPVC80"], "L07": ["COLUMNA BOMBA P-1007A", "AES-CPVC80"], "L01": ["AGUA DEMI - CABEZAL HASTA TD-1041", "AES-CS150-A53"], "L10": ["DESCARGAS DE BOMBAS AL EMBUDO DE DRENAJE + EMBUDO", "AES-CPVC80"], "L04": ["DESCARGA BOMBAS / RETORNO ACIDO 98% / ALIMENTACION INYECCION", "AES-CPVC80"], "L13": ["AIRE DE INSTRUMENTOS S/AE-63-PP-000884 R0A", "AES-THD3000"], "L02": ["BYPASS FV-1040 Y DRENAJE", "AES-CS150-A53"], "L09": ["DRENAJES SUCCION BOMBAS", "AES-CPVC80"]}, "S": {"L03": ["DRENAJE CABEZAL (SODA)", "AES-CS150-A53"], "L12": ["DRENAJE LINEA INYECCION (SODA)", "AES-CS150-A53"], "L11": ["INYECCION SODA A TD-1041 + DRENAJE", "AES-CS150-A53"], "L14": ["RAMALES INSTRUMENTOS / VENTEOS 1/2\" (SODA)", "AES-CS150-A53"], "L05": ["SUCCION SODA CAUSTICA 48%", "AES-CS150-A53"], "L01-B": ["SODA DILUIDA 3,2-4,5% - TRAMO DE SALIDA", "AES-CS150-A53"], "L08": ["COLUMNA BOMBA B (SODA)", "AES-CS150-A53"], "L06": ["COLECTOR DE VACIADO (SODA)", "AES-CS150-A53"], "L07": ["COLUMNA BOMBA A (SODA)", "AES-CS150-A53"], "L01": ["AGUA DEMI - CABEZAL HASTA TD-1041 (SODA)", "AES-CS150-A53"], "L10": ["DESCARGAS DE BOMBAS AL EMBUDO DE DRENAJE + EMBUDO (SODA)", "AES-CS150-A53"], "L04": ["DESCARGA BOMBAS / RETORNO SODA 48% / ALIMENTACION INYECCION", "AES-CS150-A53"], "L13": ["AIRE DE INSTRUMENTOS S/AE-63-PP-000884 R0A (SODA)", "AES-THD3000"], "L02": ["BYPASS FV Y DRENAJE (SODA)", "AES-CS150-A53"], "L09": ["DRENAJES SUCCION BOMBAS (SODA)", "AES-CS150-A53"]}};
+  const PCF_ATTR = {"A": {"L01-HRL": ["ACIDO DILUIDO 2,5-4% - TRAMO EBONITADO", "AES-CS150-HRL"], "L03": ["DRENAJE CABEZAL (TEE 3\"x1-1/2\")", "AES-CS150-A53"], "L12": ["DRENAJE LINEA INYECCION", "AES-CPVC80"], "L11": ["INYECCION ACIDO A TD-1041 + DRENAJE", "AES-CPVC80"], "L14": ["RAMALES INSTRUMENTOS / VENTEOS 1/2\"", "AES-CS150-HRL"], "L05": ["SUCCION ACIDO SULFURICO 98%", "AES-CPVC80"], "L08": ["COLUMNA BOMBA P-1007B", "AES-CPVC80"], "L06": ["COLECTOR DE VACIADO", "AES-CPVC80"], "L07": ["COLUMNA BOMBA P-1007A", "AES-CPVC80"], "L01": ["AGUA DEMI - CABEZAL HASTA TD-1041", "AES-CS150-A53"], "L10": ["DESCARGAS DE BOMBAS AL EMBUDO DE DRENAJE + EMBUDO", "AES-CPVC80"], "L04": ["DESCARGA BOMBAS / RETORNO ACIDO 98% / ALIMENTACION INYECCION", "AES-CPVC80"], "L13": ["AIRE DE INSTRUMENTOS S/AE-63-PP-000884 R0A", "AES-THD3000"], "L02": ["BYPASS FV-1040 Y DRENAJE", "AES-CS150-A53"], "L09": ["DRENAJES SUCCION BOMBAS", "AES-CPVC80"]}, "S": {"L03": ["DRENAJE CABEZAL (SODA)", "AES-CS150-A53"], "L12": ["DRENAJE LINEA INYECCION (SODA)", "AES-CS150-A53"], "L11": ["INYECCION SODA A TD-1041 + DRENAJE", "AES-CS150-A53"], "L14": ["RAMALES INSTRUMENTOS / VENTEOS 1/2\" (SODA)", "AES-CS150-A53"], "L05": ["SUCCION SODA CAUSTICA 48%", "AES-CS150-A53"], "L01-B": ["SODA DILUIDA 3,2-4% - TRAMO DE SALIDA", "AES-CS150-A53"], "L08": ["COLUMNA BOMBA B (SODA)", "AES-CS150-A53"], "L06": ["COLECTOR DE VACIADO (SODA)", "AES-CS150-A53"], "L07": ["COLUMNA BOMBA A (SODA)", "AES-CS150-A53"], "L01": ["AGUA DEMI - CABEZAL HASTA TD-1041 (SODA)", "AES-CS150-A53"], "L10": ["DESCARGAS DE BOMBAS AL EMBUDO DE DRENAJE + EMBUDO (SODA)", "AES-CS150-A53"], "L04": ["DESCARGA BOMBAS / RETORNO SODA 48% / ALIMENTACION INYECCION", "AES-CS150-A53"], "L13": ["AIRE DE INSTRUMENTOS S/AE-63-PP-000884 R0A (SODA)", "AES-THD3000"], "L02": ["BYPASS FV Y DRENAJE (SODA)", "AES-CS150-A53"], "L09": ["DRENAJES SUCCION BOMBAS (SODA)", "AES-CS150-A53"]}};
 
   /* ========================================================================
      5a. SKIDS RECONSTRUIDOS DESDE LOS PCF DE PLANT 3D (SKA-L01..L14 / SKS-L01..L14)
@@ -832,8 +832,19 @@
     pcfRegSkid(S, key, pre, list);
     // Toda pieza sin datos propios (ramal de te, casquillos, cuerpo de válvula) queda anotada con su línea: sin eso el avance
     // y los circuitos de prueba la tomaban como estructura del skid (22/12: la te de dilución se veía cortada en Pruebas)
+    // Servicio de cada pieza. En la te de dilución (22/12, pedido del usuario) el agua demi se junta con el químico: el ramal trae
+    // el concentrado y de su centro en adelante sale diluido, aunque el PCF tenga todo eso dentro de la L01.
+    const td = list.find(c => c.l === 'L01' && /^TD-/.test(c.d) && c.t === 'TEE');
+    const svcDe = c => {
+      if (td && c.l === 'L01' && c !== td && c.e.length) {
+        const xs = c.e.map(e => e[0]), x0 = td.c[0];
+        if (Math.min(...xs) > x0 + 1) return 'dil';
+        if (Math.max(...xs) < x0 + 1 && Math.min(...xs) > x0 - 1) return '98';
+      }
+      return PCF_SVC[c.l] || 'dem';
+    };
     const armar = c => {
-      const sk = PCF_SVC[c.l] || 'dem';
+      const sk = svcDe(c);
       const mat = mats[sk];
       const dn = pdn(c.b || c.pb || 0.5);
       const spec = (PCF_ATTR[key][c.l] || ['', ''])[1];
@@ -888,8 +899,18 @@
         });
       } else if (t === 'TEE') {
         const C = pcfP(c.c), P = pcfP(c.p);
-        pipe(sg, E[0], E[1], dn, mat, info(`Te ${PCF_IN[dn]} ${pre}-${c.l}`));
-        pipe(sg, C, P, pdn(c.pb || c.b), mat, info(`Te ${PCF_IN[dn]} ${pre}-${c.l}`));
+        const tt = `Te ${PCF_IN[dn]} ${pre}-${c.l}`;
+        if (c === td) {   // agua demi hasta el centro, concentrado por el ramal, diluido a la salida
+          const [e, s] = c.e[0][0] < c.e[1][0] ? [E[0], E[1]] : [E[1], E[0]];
+          const tdi = k => info(`Te de dilución ${PCF_IN[dn]} ${v.td}`, { svc: svcN[k] });
+          // para los flujos el paso recto sigue siendo un solo tramo: lo lleva la primera mitad y la segunda no cuenta
+          pipe(sg, e, C, dn, mat, tdi('dem')).userData.flujoTramo = [e.clone(), s.clone()];
+          Object.assign(pipe(sg, C, s, dn, mats.dil, tdi('dil')).userData, { dil: true, flujoTramo: [] });
+          pipe(sg, C, P, pdn(c.pb || c.b), mats['98'], tdi('98')).userData.metal = true;
+        } else {
+          pipe(sg, E[0], E[1], dn, mat, info(tt));
+          pipe(sg, C, P, pdn(c.pb || c.b), mat, info(tt));
+        }
       } else if (t === 'OLET') {
         const C = pcfP(c.c), P = pcfP(c.p);
         const bd = pdn(c.pb || 0.5);
@@ -1094,7 +1115,11 @@
     list.forEach(c => {
       const n = sg.children.length;
       armar(c);
-      sg.children.slice(n).forEach(o => { if (!o.userData.info) o.userData.ln = `${pre}-${c.l}`; });
+      sg.children.slice(n).forEach(o => {
+        if (!o.userData.info) o.userData.ln = `${pre}-${c.l}`;
+        if (c.l === 'L01' && svcDe(c) === '98') o.userData.metal = true;   // ramal de la te: en obra es del mismo caño que la L01
+        if (svcDe(c) === 'dil') o.userData.dil = true;   // ya diluido: en Pruebas va con su color
+      });
     });
 
     // Aislación + tracing (sólo soda), sobre los caños de 48 %
@@ -1214,7 +1239,7 @@
         // En obra: tramos bajos (admisión, bombas) en plástico; tramos altos (retorno/impulsión) metálicos
         o.getWorldPosition(tmp);
         const yLoc = S.sg.worldToLocal(tmp.clone()).y;
-        o.material = yLoc > 1.30
+        o.material = yLoc > 1.30 || o.userData.metal
           ? get('98hi', mat, SVC[v.k98].c, GALV_HEX, 0.78, 0.32, METAL_PIPE_OPTS)
           : get('98lo', mat, SVC[v.k98].c, plasticHex, 0.0, 0.34, PLASTIC_PIPE_OPTS);
       }

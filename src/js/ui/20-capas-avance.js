@@ -83,7 +83,8 @@
         itemList.forEach(it => {
           const mat = matFor(it.id);
           if (!mat) return;
-          it.meshes.forEach(m => { if (!saved.has(m)) saved.set(m, m.material); m.material = mat; });
+          const dil = colMode === 'tp' && tpDilMat(it);
+          it.meshes.forEach(m => { if (!saved.has(m)) saved.set(m, m.material); m.material = dil && esDiluido(it.id, m) ? dil : mat; });
         });
       } else {
         saved.forEach((mat, m) => { m.material = mat; });
@@ -102,7 +103,8 @@
       ids.forEach(id => {
         const it = items.get(id); if (!it) return;
         const mat = matFor(id); if (!mat) return;
-        it.meshes.forEach(m => { if (!saved.has(m)) saved.set(m, m.material); m.material = mat; });
+        const dil = colMode === 'tp' && tpDilMat(it);
+        it.meshes.forEach(m => { if (!saved.has(m)) saved.set(m, m.material); m.material = dil && esDiluido(id, m) ? dil : mat; });
       });
       if (keep) selectObject(keep.obj, keep.inf, keep.pt);
     }
@@ -130,7 +132,7 @@
       const de = o => Object.values(o).map(x => [x.c, x.n]);
       if (colMode === 'av') return { t: 'Avance', f: de(ST) };
       if (colMode === 'ab') return { t: 'As-Built', f: de(AB_ST) };
-      if (colMode === 'tp') return { t: 'Circuitos de prueba', f: TP.packs.map(p => [tpColor(p.id), `${p.id} ${p.nombre.split(' (')[0]}`]) };
+      if (colMode === 'tp') return { t: 'Circuitos de prueba', f: TP.packs.map(p => [tpColor(p.id), `${p.id} ${p.nombre.split(' (')[0]}`]).concat(tpDilLeyenda()) };
       if (colMode === 'pid' || (simApi && simApi.isActive())) return { t: colMode === 'pid' ? 'P&ID' : 'Flujos', f: SERVICIO.map(([k, n]) => [SVC[k].c, n]) };
       return null;
     };

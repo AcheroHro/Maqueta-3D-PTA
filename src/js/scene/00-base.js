@@ -96,7 +96,7 @@ window.initMaquetaScene = function initMaquetaScene(container) {
     a98:  { c: 0xe07018, n: 'Ácido sulfúrico 98 % (AS)' },
     adil: { c: 0xf2b063, n: 'Ácido diluido 2,5–4 % (AD+AS)' },
     s48:  { c: 0x8750b8, n: 'Soda cáustica 48 % (SC)' },
-    sdil: { c: 0xc29ee3, n: 'Soda diluida 3,2–4,5 % (AD+SC)' },
+    sdil: { c: 0xc29ee3, n: 'Soda diluida 3,2–4 % (AD+SC)' },
     air:  { c: 0x5abfb8, n: 'Aire de instrumentos (AI ½")' },
     vac:  { c: 0x8f877f, n: 'Colector vaciado / drenajes' }
   };
