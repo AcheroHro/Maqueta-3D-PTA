@@ -344,6 +344,40 @@
     return joints;
   }
 
+  /* ---------- Red de cañerías ----------
+     Para saber hasta dónde llega un producto según qué válvulas están abiertas. Cada pieza es un nudo; una válvula son
+     dos (uno por lado) unidos por una compuerta que decide quien llama. Se unen: extremos que coinciden, caras con la
+     luz de la junta (opt.gap), olets apoyados sobre un caño y extremos que llegan al medio de otro caño.
+     Devuelve { comps: [{ id, i, t, d, bore, p, gate, e, c, br }], n, node(ci, lado), of: nudo → pieza, links: [[nudo, nudo]], gates: [ci] }. */
+  function network(lines, mode, opt) {
+    const gap = (opt && opt.gap) || TOL;
+    const comps = [], ends = [], pipes = [], first = [], of = [], links = [], gates = [];
+    lines.forEach(line => prepare(line, mode, []).forEach((c, i) => {
+      const ci = comps.length, gate = c.t === 'VALVE' && c.e.length >= 2;
+      first.push(of.length); of.push(ci); if (gate) { of.push(ci); gates.push(ci); }
+      const pts = c.e.filter(finite), q = c.c && finite(c.c) ? c.c : pts.length ? [0, 1, 2].map(k => pts.reduce((s, p) => s + p[k], 0) / pts.length) : null;
+      comps.push({ id: line.id, i, t: c.t, d: c.d, bore: (pts[0] && +pts[0][3]) || (c.br && +c.br[3]) || 0, p: q ? q.slice(0, 3) : null, gate, e: c.e.slice(), c: c.c, br: c.br });
+      c.e.forEach((p, k) => { if (finite(p)) ends.push({ p, ci, k }); });
+      if (c.br && finite(c.br)) ends.push({ p: c.br, ci, k: 'br' });
+      if (c.t === 'PIPE' && pts.length >= 2) pipes.push(ci);
+    }));
+    const node = (ci, k) => first[ci] + (comps[ci].gate && k === 1 ? 1 : 0);
+    const used = ends.map(() => false), seen = new Set();
+    const link = (a, b) => { const k = a < b ? a + ',' + b : b + ',' + a; if (a !== b && !seen.has(k)) { seen.add(k); links.push([a, b]); } };
+    const near = new Set();                       // piezas ya unidas: la luz de junta no se cuenta entre ellas
+    ends.forEach((x, i) => { for (let j = i + 1; j < ends.length; j++) {
+      const y = ends[j];
+      if (y.ci !== x.ci && dist(x.p, y.p) < TOL) { link(node(x.ci, x.k), node(y.ci, y.k)); used[i] = used[j] = true; near.add(x.ci + ',' + y.ci); near.add(y.ci + ',' + x.ci); }
+    } });
+    ends.forEach((x, i) => { if (!used[i]) ends.forEach((y, j) => {
+      if (!used[j] && y.ci !== x.ci && !near.has(x.ci + ',' + y.ci) && dist(x.p, y.p) < gap) link(node(x.ci, x.k), node(y.ci, y.k));
+    }); });
+    const onPipe = (p, self, inner) => pipes.filter(pi => pi !== self && (r => r.d < TOL && (!inner || (r.t > 1e-3 && r.t < 1 - 1e-3)))(segPoint(p, comps[pi].e[0], comps[pi].e[1])));
+    comps.forEach((c, ci) => { if (c.t === 'OLET' && c.c && finite(c.c)) onPipe(c.c, ci, false).slice(0, 1).forEach(pi => link(node(ci), node(pi))); });
+    ends.forEach((x, i) => { if (!used[i] && comps[x.ci].t !== 'OLET') onPipe(x.p, x.ci, true).slice(0, 1).forEach(pi => link(node(x.ci, x.k), node(pi))); });
+    return { comps, n: of.length, node, of, links, gates };
+  }
+
   function validate(comps) {
     const errors = [], warnings = [];
     const byType = {}, pipeMm = {}, skeyCount = { pcf: 0, regla: 0, falta: 0 }, missingSkey = {};
@@ -625,7 +659,7 @@
     return out;
   }
 
-  const api = { TOL, PIPE_MIN, toAscii, fromSkid, fromSpool, compileRules, skeyFor, prepare, compilePlant, fitPlant, validate, connections, openEnds, jointMap, JT, writePcf, exportLine, exportSet, zip, crc32, parse };
+  const api = { TOL, PIPE_MIN, toAscii, fromSkid, fromSpool, compileRules, skeyFor, prepare, compilePlant, fitPlant, validate, connections, openEnds, jointMap, network, JT, writePcf, exportLine, exportSet, zip, crc32, parse };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') window.MaquetaPCF = api;
 })();

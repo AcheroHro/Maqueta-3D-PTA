@@ -73,6 +73,32 @@
   </div>
 </section>
 
+<section id="valDlg" class="pcf-dlg val-dlg" hidden role="dialog" aria-labelledby="valTitle">
+  <div class="pcf-h">
+    <b id="valTitle">Válvulas <span id="valCount" class="pcf-count"></span></b>
+    <span class="pcf-hbtn">
+      <button type="button" id="valMin" class="sm pcf-min" aria-expanded="true" aria-controls="valDlg">Minimizar</button>
+      <button type="button" id="valClose" class="sm icon-btn" aria-label="Cerrar simulador de válvulas" title="Cerrar (Esc)">✕</button>
+    </span>
+  </div>
+  <p class="pcf-hint">Tocá una válvula en la maqueta para abrirla o cerrarla. Tocá un caño para ver qué cerrar antes de abrirlo.</p>
+  <div id="valProd" class="pcf-view" aria-label="Productos"></div>
+  <div class="pcf-tools">
+    <button type="button" class="sm" data-pre="marcha" title="Cierra bypass, drenajes, vaciado, cruces y venteos. Posición confirmada el 22/12/2026">Marcha</button>
+    <button type="button" class="sm" data-pre="cerradas">Todas cerradas</button>
+    <button type="button" class="sm" data-pre="abiertas">Todas abiertas</button>
+  </div>
+  <div id="valRep" class="pcf-rep"></div>
+  <input type="search" id="valFilter" placeholder="Buscar: L06, cruce, CV-1037…" aria-label="Buscar válvula" autocomplete="off">
+  <div id="valList" class="pcf-list"></div>
+  <div class="pcf-view">
+    <label class="chk sm"><input type="checkbox" id="valConf" checked> Las retenciones y las bombas frenan el retroceso</label>
+    <label class="chk sm"><input type="checkbox" id="valXray" checked> Rayos X</label>
+  </div>
+  <p class="val-note">«Llega» quiere decir que hay un camino abierto: no calcula presión, altura ni caudal, y supone todo montado. Sirve para planificar; no reemplaza la verificación en campo ni el bloqueo y etiquetado.</p>
+  <div class="pcf-foot"><span id="valStatus" class="pcf-status" aria-live="polite"></span></div>
+</section>
+
 <details id="side" open>
   <summary>Control de Obra · Capas, MTO y Pendientes</summary>
   <div class="in">
@@ -288,6 +314,7 @@
         <button type="button" data-s="tp" class="on">Circuitos</button>
         <button type="button" data-s="tq">Torqueo</button>
         <button type="button" data-s="lz">Lazos</button>
+        <button type="button" data-s="val">Válvulas</button>
       </div>
       <div class="ctl-store mto-n"></div>
       <div id="prb-tp">
@@ -320,6 +347,11 @@
         <div class="row-btn"><button type="button" id="lzCsv" class="sm">Descargar CSV Lazos</button></div>
         <div id="lzList"></div>
         <div class="mto-n">El cableado lo hace la empresa eléctrica: acá solo se registra si está hecho.</div>
+      </div>
+      <div id="prb-val" hidden>
+        <div class="sec-h">Simulador de válvulas</div>
+        <div class="mto-n">Pinta hasta dónde llega el ácido, la soda, el agua demi y el aire según qué válvulas están abiertas, y dice cuáles cerrar para aislar una pieza.</div>
+        <div class="row-btn"><button type="button" id="btnVal" class="sm" aria-controls="valDlg">Abrir simulador</button></div>
       </div>
       <div class="row-btn"><button type="button" id="prbExport" class="sm" title="Avance, pendientes, circuitos, torqueo y lazos en un solo archivo">Exportar estado de obra</button><button type="button" id="prbImport" class="sm">Importar JSON</button></div>
     </div>
