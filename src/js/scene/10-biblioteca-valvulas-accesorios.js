@@ -1055,7 +1055,7 @@
     hw.position.copy(mid).addScaledVector(st, hL); hw.quaternion.setFromUnitVectors(new V(0, 0, 1), st); vg.add(hw);
   };
 
-  // Separador de caños verticales: ángulo 2"×2"×1/4" con un U-bolt de 1/4" por caño, tuerca y contratuerca por fuera.
+  // Separador de caños verticales: ángulo 2"×2"×1/4" con un U-bolt de 1/4" por caño, una tuerca por pata (sin contratuerca).
   // Origen en el eje del caño de referencia, a la altura de los U-bolts. X = fila de caños, Y = arriba, Z = hacia el ángulo.
   // xs: posición de cada caño en X (m); od: diámetro exterior del caño (m).
   B.separadorCanos = function ({ largo, xs, od }) {
@@ -1075,8 +1075,8 @@
       [-rU, rU].forEach(dx => {
         g.add(at(cylZ(rV, zPunta - zArco, mZn), x + dx, 0, (zPunta + zArco) / 2));
         g.add(at(cylZ(0.0093, 0.00165, mZn), x + dx, 0, cara + esp + 0.000825));
-        [0, 1].forEach(k => g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.0064, 0.0064, 0.0054, 6), mZn).rotateX(Math.PI / 2),
-          x + dx, 0, cara + esp + 0.00165 + 0.0028 + k * 0.0056)));
+        g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.0064, 0.0064, 0.0056, 6), mZn).rotateX(Math.PI / 2),
+          x + dx, 0, cara + esp + 0.00165 + 0.0028));
       });
     });
     return g;

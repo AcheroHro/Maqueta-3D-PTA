@@ -451,11 +451,11 @@
             sep.position.copy(O).addScaledVector(pX, med.x / 1000).addScaledVector(uySep, med.y / 1000).addScaledVector(zUp, (med.zTop - 400) / 1000);
             sep.userData.mto = [
               ['Ángulo 2"×2"×1/4" × 1000 mm (A36)', '2"', 1], ['U-bolt 1/4" para caño 2"', '2"', 3],
-              ['Tuerca hexagonal 1/4" UNC', '1/4"', 12], ['Arandela plana 1/4"', '1/4"', 6]
+              ['Tuerca hexagonal 1/4" UNC', '1/4"', 6], ['Arandela plana 1/4"', '1/4"', 6]
             ];
             const mm1 = v => (v * 1000).toFixed(1).replace('.', ',');
             put(obraG, sep, OBRA_INFO('Separador de subidas 2" (salida de soda diluida)',
-              `Ángulo 2"×2"×1/4" de 1000 mm con 3 U-bolts de 1/4", tuerca y contratuerca. Suelto: solo mantiene los caños en línea y separados, no va soldado ni carga su peso. Eje de los U-bolts a 400 mm por debajo del codo. Separación entre caños según el PCF: ${mm1(paso)} mm; medir en obra y medir el U-bolt antes de agujerear.`,
+              `Ángulo 2"×2"×1/4" de 1000 mm con 3 U-bolts de 1/4", una tuerca y una arandela por pata, sin contratuerca. Suelto: solo mantiene los caños en línea y separados, no va soldado ni carga su peso. Eje de los U-bolts a 400 mm por debajo del codo. Separación entre caños según el PCF: ${mm1(paso)} mm; medir en obra y medir el U-bolt antes de agujerear.`,
               area, { tag: 'OBRA-SEP-S', dn: '2"', mat: 'Acero al carbono A36 · U-bolts zincados' }), 'obra');
           }
         }
