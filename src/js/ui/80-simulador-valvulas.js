@@ -73,12 +73,12 @@
       };
       /* válvulas */
       const area = id => /-[A]$|^SKA/.test(id) ? 'Skid ácido e interconexión' : /-[S]$|^SKS/.test(id) ? 'Skid soda e interconexión' : 'Comunes';
-      const valves = [], valOf = new Map();
+      const checks = [], valves = [], valOf = new Map();
       N.gates.forEach(ci => {
         const c = N.comps[ci], A = N.node(ci, 0), B = N.node(ci, 1);
         if (/RETENCION/i.test(c.d)) {                       // los skids van de los tanques (+Y) hacia la salida (−Y)
           const [de, a] = c.e[0][1] > c.e[1][1] ? [A, B] : [B, A];
-          adj[de].push([a, 1]); adj[a].push([de, 2]); return;
+          adj[de].push([a, 1]); adj[a].push([de, 2]); checks.push({ ci, de, a }); return;
         }
         const w = toW(c.p);
         const s = sims.map(v => ({ v, d: Math.hypot(v.pos.x - w.x, v.pos.z - w.z) + Math.abs(v.pos.y - w.y) * 0.3 })).sort((x, y) => x.d - y.d)[0];
@@ -145,7 +145,7 @@
         const e = bocas.find(x => x.id === b.id && /EMBUDO:/i.test(x.d));
         if (e) { const de = nodoEn(b.id, b.i, b.p), a = nodoEn(e.id, e.i, e.p); adj[de].push([a, 3]); caen.push(de); }
       });
-      R = { N, adj, valves, valOf, src, tank, salidas, falta, extra };
+      R = { N, adj, checks, nodoEn, valves, valOf, src, tank, salidas, falta, extra };
       valves.forEach(v => { v.open = v.marcha; });
       return R;
     }
@@ -252,29 +252,34 @@
     function SP_ODR(b) { return ODT[b] || (b ? b * 0.0254 * 1.15 : 0); }
     function borrar3D() { if (!G) return; scene.remove(G); G.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); G = null; }
     const cil = new THREE.CylinderGeometry(1, 1, 1, 12), esf = new THREE.SphereGeometry(1, 14, 10);
+    // Tubos sobre el eje de la cañería y bolas en un punto, en un solo dibujo por color
+    function tubos(G, lista, mat, k) {
+      if (!lista.length) return;
+      const im = new THREE.InstancedMesh(cil, mat, lista.length), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion();
+      let i = 0;
+      lista.forEach(([a, b, r]) => {
+        const A = toW(a), B = toW(b), d = B.clone().sub(A), L = d.length();
+        if (L > 1e-5) Q.setFromUnitVectors(UPV, d.normalize());
+        im.setMatrixAt(i++, M4.compose(A.add(B).multiplyScalar(0.5), Q, new V(r * k, Math.max(L, 1e-4), r * k)));
+      });
+      im.raycast = () => {}; im.frustumCulled = false; im.userData.bolts = 1; G.add(im);
+    }
+    function bolas(G, lista, mat) {                      // lista: [punto del mundo, radio]
+      if (!lista.length) return;
+      const im = new THREE.InstancedMesh(esf, mat, lista.length), M4 = new THREE.Matrix4();
+      lista.forEach(([w, r], i) => im.setMatrixAt(i, M4.makeScale(r, r, r).setPosition(w)));
+      im.renderOrder = 20; im.raycast = () => {}; im.frustumCulled = false; im.userData.bolts = 1; G.add(im);
+    }
     function dibujar() {
       borrar3D();
       G = new THREE.Group(); G.name = 'simuladorValvulas'; G.userData.noRay = true;
-      const pinta = (lista, mat, k) => {
-        if (!lista.length) return;
-        const im = new THREE.InstancedMesh(cil, mat, lista.length), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion();
-        let i = 0;
-        lista.forEach(([a, b, r]) => {
-          const A = toW(a), B = toW(b), d = B.clone().sub(A), L = d.length();
-          if (L > 1e-5) Q.setFromUnitVectors(UPV, d.normalize());
-          im.setMatrixAt(i++, M4.compose(A.add(B).multiplyScalar(0.5), Q, new V(r * k, Math.max(L, 1e-4), r * k)));
-        });
-        im.raycast = () => {}; im.frustumCulled = false; im.userData.bolts = 1; G.add(im);
-      };
+      const pinta = (lista, mat, k) => tubos(G, lista, mat, k);
       const porColor = new Map();
       ALC.en.forEach((s, n) => { const c = colorDe(s); if (!porColor.has(c)) porColor.set(c, []); porColor.get(c).push(...segs(n)); });
       porColor.forEach((l, c) => pinta(l, matDe(c), 1.14));
       if (elegida !== null) { const l = []; aislar(elegida).tramo.forEach((_, n) => l.push(...segs(n))); pinta(l, matDe(0xfacc15, 't'), 1.9); }
       [true, false].forEach(op => {
-        const vs = R.valves.filter(v => v.open === op); if (!vs.length) return;
-        const im = new THREE.InstancedMesh(esf, matDe(op ? 0x22c55e : 0xef4444, 'm'), vs.length), M4 = new THREE.Matrix4();
-        vs.forEach((v, i) => { const s = Math.max(0.018, Math.min(0.036, v.c.bore * 0.016 + 0.006)); im.setMatrixAt(i, M4.makeScale(s, s, s).setPosition(v.w)); });
-        im.renderOrder = 20; im.raycast = () => {}; im.frustumCulled = false; im.userData.bolts = 1; G.add(im);
+        bolas(G, R.valves.filter(v => v.open === op).map(v => [v.w, Math.max(0.018, Math.min(0.036, v.c.bore * 0.016 + 0.006))]), matDe(op ? 0x22c55e : 0xef4444, 'm'));
       });
       scene.add(G); requestRender(3);
     }
@@ -361,6 +366,7 @@
     function open() {
       if (!dlg.hidden) { setMin(false); return; }
       if (window.__pcfUI && window.__pcfUI.isOpen()) window.__pcfUI.close();
+      if (window.__prepUI) window.__prepUI.close();
       if (simApi && simApi.isActive()) document.querySelector('#flowChips [data-flow="off"]').click();
       setExplodeUI(0); clearSelection();
       if (!R) buildRed();
@@ -401,6 +407,6 @@
       else if (b.dataset.act === 'soltar') { elegida = null; actualizar(); }
       else if (b.dataset.act === 'cerrar') { const l = aislar(elegida).borde.filter(x => x.ks.length && x.v.open); l.forEach(x => { x.v.open = false; }); $('valStatus').textContent = `Cerradas: ${l.map(x => x.v.tag).join(', ')}.`; actualizar(); }
     });
-    window.__valvUI = { open, close, isOpen: () => !dlg.hidden, red: () => R || buildRed(), calcular, aislar, preset, toggle, confiar: on => { confiar = !!on; if (!dlg.hidden) actualizar(); }, elegir: ci => { elegida = ci; actualizar(); } };
+    window.__valvUI = { segs, toW, tubos, bolas, matDe, rayos, ver3D: w => flyTo([w.x + 0.9, w.y + 0.8, w.z - 0.9], [w.x, w.y, w.z]), pickHook: f => { pickHook = f; }, open, close, isOpen: () => !dlg.hidden, red: () => R || buildRed(), calcular, aislar, preset, toggle, confiar: on => { confiar = !!on; if (!dlg.hidden) actualizar(); }, elegir: ci => { elegida = ci; actualizar(); } };
   })();
 

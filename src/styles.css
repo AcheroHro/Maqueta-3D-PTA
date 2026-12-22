@@ -435,6 +435,15 @@ body.pcf-open #info{display:none}
 .val-sw.on{background:#15803d;border-color:#15803d}
 .val-n{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;border:0;background:none;padding:0;color:inherit;text-align:left;line-height:1.25}
 .val-n small{color:var(--mute);font-size:11px;font-weight:400}
+/* Preparación de pruebas (22/12) */
+#prepRep{flex:1 1 auto;min-height:120px;overflow-y:auto}
+.prep-s{display:flex;flex-direction:column;gap:5px;margin-top:8px}
+.prep-t{border:1px solid var(--line);border-radius:8px;padding:7px 9px}
+.prep-t summary{cursor:pointer;font-weight:600}
+.prep-t summary small{display:block;font-weight:400;color:var(--mute);font-size:11px}
+.prep-dlg .val-c{text-align:left;height:auto;white-space:normal;max-width:100%;padding:3px 8px;line-height:1.3}
+.val-dlg .val-c.neg{background:none;border-color:var(--line)}
+.val-dlg .val-c.azul{background:rgba(6,182,212,.12);border-color:#06b6d4}
 /* fase 2: varias líneas, lista por skid, rótulos y ZIP */
 .pcf-count{font-weight:600;font-size:11.5px;color:#c026d3;margin-left:4px}
 /* Panel minimizado (pedido del usuario 20/12): queda una barra con el contador, Descargar y el último aviso;

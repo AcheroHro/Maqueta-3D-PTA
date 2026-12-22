@@ -251,10 +251,11 @@
         }
       } catch (e) { /* fallback offline */ }
       const clone = document.documentElement.cloneNode(true);
-      ['view', 'layers', 'legend', 'searchResults', 'flowSimBar', 'avBar', 'avLeg', 'avList', 'mtoTable', 'pnList', 'tpList', 'tqList', 'lzList', 'pcfList', 'pcfRep', 'pcfStatus', 'pcfCount', 'valProd', 'valRep', 'valList', 'valStatus', 'valCount']
+      ['view', 'layers', 'legend', 'searchResults', 'flowSimBar', 'avBar', 'avLeg', 'avList', 'mtoTable', 'pnList', 'tpList', 'tqList', 'lzList', 'pcfList', 'pcfRep', 'pcfStatus', 'pcfCount', 'valProd', 'valRep', 'valList', 'valStatus', 'valCount', 'prepSel', 'prepRep', 'prepStatus']
         .forEach(id => { const el = clone.querySelector('#' + id); if (el) el.innerHTML = ''; });
       const pcfC = clone.querySelector('#pcfDlg'); if (pcfC) pcfC.setAttribute('hidden', '');
       const valC = clone.querySelector('#valDlg'); if (valC) valC.setAttribute('hidden', '');
+      const prepC = clone.querySelector('#prepDlg'); if (prepC) prepC.setAttribute('hidden', '');
       const bodyC = clone.querySelector('body'); if (bodyC) bodyC.classList.remove('pcf-open');
       saveText('<!DOCTYPE html>\n' + clone.outerHTML);
     });

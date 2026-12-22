@@ -206,6 +206,33 @@ async function sacarFoto() {
       return mal;
     });
     if (val.length) throw new Error('Simulador de válvulas (src/js/ui/80-simulador-valvulas.js):\n  ' + val.join('\n  '));
+    // Preparación de pruebas: con lo que pide cada tramo (cerrar, cegar, abrir), la presión no se escapa por ningún lado
+    const prep = await page.evaluate(() => {
+      const R = window.__valvUI.red(), N = R.N, P = window.__prepUI, mal = [], ady = Array.from({ length: N.n }, () => []);
+      N.links.forEach(([a, b]) => { ady[a].push(b); ady[b].push(a); });
+      const cerca = (n, q) => N.comps[N.of[n]].e.some(e => Math.hypot(e[0] - q[0], e[1] - q[1], e[2] - q[2]) < 12);
+      const bocas = window.__ctlUI.bocas.calc().filter(b => b.tipo !== 'cerrada' && b.t !== 'VALVE').map(b => [R.nodoEn(b.id, b.i, b.p), b.id]);
+      N.comps.forEach((c, ci) => { if (c.t === 'COUPLING' && ady[N.node(ci, 0)].length === 1) bocas.push([N.node(ci, 0), c.id + ' (cupla)']); });
+      window.__ctlUI.TP().packs.forEach(k => {
+        const a = P.preparar(k.id);
+        if (!a.tramos.length) mal.push(`${k.id}: sin tramos`);
+        a.tramos.forEach((t, i) => {
+          const q = `${k.id} tramo ${i + 1}: `, W = t.ns, cie = n => t.ciegas.some(c => cerca(n, c.p));
+          if (!(t.litros > 0)) mal.push(q + 'sin litros');
+          t.abrir.forEach(v => { if (t.cerrar.includes(v)) mal.push(q + v.tag + ' figura abierta y cerrada'); });
+          W.forEach(n => ady[n].forEach(m => {
+            if (!W.has(m) && !cie(n) && ![n, m].some(x => t.cerrar.includes(R.valOf.get(N.of[x])))) mal.push(`${q}se escapa de ${N.comps[N.of[n]].id} a ${N.comps[N.of[m]].id}`);
+          }));
+          R.valves.forEach(v => { if (W.has(v.A) !== W.has(v.B) && !t.cerrar.includes(v)) mal.push(q + 'no pide cerrar ' + v.tag); });
+          bocas.forEach(([n, id]) => { if (W.has(n) && !cie(n)) mal.push(`${q}boca abierta sin tapar en ${id}`); });
+        });
+      });
+      // límites contra el vaciado: tienen que quedar cerrados
+      const c1 = P.preparar('TP-01').tramos.flatMap(t => t.cerrar.map(v => v.tag));
+      ['SKA-L02-V2', 'SKA-L03-V1', 'SKS-L02-V2', 'SKS-L03-V1'].forEach(t => { if (!c1.includes(t)) mal.push(`TP-01: no pide cerrar ${t}`); });
+      return mal;
+    });
+    if (prep.length) throw new Error('Preparación de pruebas (src/js/ui/85-preparacion-pruebas.js):\n  ' + prep.slice(0, 20).join('\n  '));
     return foto;
   } finally {
     await browser.close();
