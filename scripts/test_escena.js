@@ -245,6 +245,12 @@ async function sacarFoto() {
       return mal;
     });
     if (capas.length) throw new Error('Capas y leyenda (src/js/ui/00-visor.js):\n  ' + capas.join('\n  '));
+    // Toda la cañería del skid va con su línea: lo que cae en «estructura del skid» queda transparente en Pruebas
+    const sueltas = await page.evaluate(() => ['SKID-A', 'SKID-S'].flatMap(id => window.__ctlUI.items.find(i => i.id === id).meshes.filter(m => {
+      let capa = null, info = null; for (let p = m; p; p = p.parent) { capa = capa || p.userData.layer; info = info || p.userData.info; }
+      return !info && (capa === 'pip' || capa === 'val');
+    }).map(m => `${id}: pieza de ${m.userData.layer} en ${m.getWorldPosition(m.position.clone()).toArray().map(v => v.toFixed(2))}`)));
+    if (sueltas.length) throw new Error(`Cañería sin línea (src/js/scene/30-skids.js): ${sueltas.length}\n  ` + sueltas.slice(0, 8).join('\n  '));
     // Planillas CSV de Material → Consulta: por línea y por vista; las líneas suman lo mismo que el general
     const plan = await page.evaluate(() => {
       const U = window.__ctlUI, mal = [], q = s => document.querySelector(s), B = window.Blob, dl = HTMLAnchorElement.prototype.click;

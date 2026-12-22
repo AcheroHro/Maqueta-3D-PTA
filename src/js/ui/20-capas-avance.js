@@ -44,12 +44,13 @@
           if (!ln && i.ln) ln = i.ln;
           if (!obraT && i.t && (i.tag || titleTag[i.t])) { obraT = i.t; obraTag = i.tag || titleTag[i.t]; }
         }
+        if (!ln && u.ln) ln = u.ln;
         if (!av && u.av) av = u.av;
         p = p.parent;
       }
       if (layer === 'erg' || layer === 'tie' || layer === 'flow') return;
       if (ais) { addItem('AIS-S', 'Aislación y tracing del skid de soda', 'Soda', 'Skid soda', m); return; }   // solo la soda lleva aislación + tracing
-      if (ln) { const k = areaKey(area); addItem(ln, `${ln}${lineDesc(ln) ? ' · ' + lineDesc(ln) : ''}`, k, 'Skid ' + k.toLowerCase(), m); return; }
+      if (ln) { const k = areaKey(area || (av && av.area)); addItem(ln, `${ln}${lineDesc(ln) ? ' · ' + lineDesc(ln) : ''}`, k, 'Skid ' + k.toLowerCase(), m); return; }
       const tag = spTag || obraTag, title = spTag ? spT : obraT;
       if ((layer === 'obra' || layer === 'bpc') && tag) {
         const k = areaKey(spArea || area);

@@ -830,7 +830,9 @@
     });
     PCF_USED[key] = { list, area: S.area, pre };
     pcfRegSkid(S, key, pre, list);
-    list.forEach(c => {
+    // Toda pieza sin datos propios (ramal de te, casquillos, cuerpo de válvula) queda anotada con su línea: sin eso el avance
+    // y los circuitos de prueba la tomaban como estructura del skid (22/12: la te de dilución se veía cortada en Pruebas)
+    const armar = c => {
       const sk = PCF_SVC[c.l] || 'dem';
       const mat = mats[sk];
       const dn = pdn(c.b || c.pb || 0.5);
@@ -887,7 +889,7 @@
       } else if (t === 'TEE') {
         const C = pcfP(c.c), P = pcfP(c.p);
         pipe(sg, E[0], E[1], dn, mat, info(`Te ${PCF_IN[dn]} ${pre}-${c.l}`));
-        pipe(sg, C, P, pdn(c.pb || c.b), mat, null);
+        pipe(sg, C, P, pdn(c.pb || c.b), mat, info(`Te ${PCF_IN[dn]} ${pre}-${c.l}`));
       } else if (t === 'OLET') {
         const C = pcfP(c.c), P = pcfP(c.p);
         const bd = pdn(c.pb || 0.5);
@@ -1088,6 +1090,11 @@
         }
       } else return;
       nBuilt++;
+    };
+    list.forEach(c => {
+      const n = sg.children.length;
+      armar(c);
+      sg.children.slice(n).forEach(o => { if (!o.userData.info) o.userData.ln = `${pre}-${c.l}`; });
     });
 
     // Aislación + tracing (sólo soda), sobre los caños de 48 %
