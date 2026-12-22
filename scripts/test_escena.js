@@ -245,6 +245,37 @@ async function sacarFoto() {
       return mal;
     });
     if (capas.length) throw new Error('Capas y leyenda (src/js/ui/00-visor.js):\n  ' + capas.join('\n  '));
+    // Pendientes: resueltos al final, modificar, eliminar y el JSON de ida y vuelta
+    const pend = await page.evaluate(() => {
+      const U = window.__ctlUI, mal = [], $ = (q, r = document) => r.querySelector(q), conf = window.confirm, dl = HTMLAnchorElement.prototype.click, cou = URL.createObjectURL;
+      const ids = () => [...document.querySelectorAll('#pnList .pn')].map(c => c.dataset.id), card = id => $(`#pnList .pn[data-id="${id}"]`), act = (id, a) => $(`[data-act="${a}"]`, card(id));
+      const esp = (n, a, b) => { if (String(a) !== String(b)) mal.push(`${n}: ${a} en vez de ${b}`); };
+      const orden = 'P-01,P-02,P-07,P-03,P-04,P-05,P-06';
+      let bl = null; URL.createObjectURL = b => { bl = b; return 'blob:x'; }; HTMLAnchorElement.prototype.click = () => {};
+      const bajar = () => { U.exportEstado(); return bl.text().then(t => JSON.parse(t)); };
+      window.confirm = () => true;
+      U.setTab('av'); esp('orden', ids(), orden);
+      return bajar().then(inicial => {
+        act('P-01', 'res').click(); esp('resuelto al final', ids(), 'P-02,P-07,P-01,P-03,P-04,P-05,P-06');
+        if (act('P-01', 'ed') || !act('P-01', 'del')) mal.push('un resuelto tiene que poder eliminarse, no modificarse');
+        act('P-01', 'res').click(); esp('vuelta a abierto', ids(), orden);
+        act('P-02', 'ed').click();
+        const t = $('[data-k="t"]', card('P-02')); t.value = 'Título <b>nuevo</b>'; t.dispatchEvent(new Event('input', { bubbles: true }));
+        act('P-01', 'res').click(); esp('lo escrito sigue al tocar otro', $('[data-k="t"]', card('P-02')).value, 'Título <b>nuevo</b>'); act('P-01', 'res').click();
+        act('P-02', 'ok').click(); esp('título', $('.pn-t', card('P-02')).textContent, 'Título <b>nuevo</b>');
+        act('P-03', 'del').click(); act('P-07', 'del').click(); esp('eliminados', ids(), 'P-01,P-02,P-04,P-05,P-06');
+        if (U.pins.some(p => p.P.id === 'P-07')) mal.push('quedó el pin de un eliminado');
+        return bajar().then(j => {
+          U.importEstado(inicial); esp('un JSON con todos los pendientes los repone', ids(), orden);
+          U.importEstado(j); esp('el JSON lleva los eliminados', ids(), 'P-01,P-02,P-04,P-05,P-06');
+          esp('el JSON lleva lo modificado', U.PUNCH.find(P => P.id === 'P-02').t, 'Título <b>nuevo</b>');
+          U.importEstado(inicial); act('P-02', 'ed').click();
+          const o = inicial.pendientes.find(p => p.id === 'P-02'), f = $('[data-k="t"]', card('P-02')); f.value = o.titulo; f.dispatchEvent(new Event('input', { bubbles: true })); act('P-02', 'ok').click();
+          return bajar().then(fin => { esp('vuelta al inicio', JSON.stringify([fin.pendientes, fin.pendientes_eliminados]), JSON.stringify([inicial.pendientes, inicial.pendientes_eliminados])); });
+        });
+      }).then(() => { window.confirm = conf; HTMLAnchorElement.prototype.click = dl; URL.createObjectURL = cou; U.setTab('capas'); return mal; });
+    });
+    if (pend.length) throw new Error('Pendientes (src/js/ui/40-pendientes.js):\n  ' + pend.join('\n  '));
     // Seguimiento de soldaduras: las mismas juntas del mapa de uniones, sin claves repetidas, y el JSON va y vuelve igual
     const sold = await page.evaluate(() => {
       const U = window.__ctlUI, W = U.soldaduras, L = W.list(), mal = [], $ = id => document.getElementById(id);

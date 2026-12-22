@@ -34,6 +34,8 @@ misma barra va al costado. Tocar la pestaña abierta la cierra. Con el panel a m
 - **Ver:** colores, aspecto, capas en cuatro grupos (tocar el grupo lo apaga entero y tocarlo de nuevo vuelve a lo que tenía; el
   contador abre el detalle), flujos, corte y vista explosionada.
 - **Avance:** porcentaje, estado por elemento, informe, WhatsApp y pendientes.
+  Los pendientes resueltos van al final de la lista. Los abiertos se pueden modificar y todos se pueden eliminar; lo cambiado y lo
+  eliminado también viaja en el JSON.
 - **Pruebas:** circuitos, soldaduras, torqueo, lazos y válvulas.
 - **Material:** consulta rápida, MTO, bocas abiertas y PCF.
 - **Más:** bajar e importar el JSON, link, HTML, tema, ayuda y memoria técnica. Lleva un punto ámbar si hay cambios sin bajar.
