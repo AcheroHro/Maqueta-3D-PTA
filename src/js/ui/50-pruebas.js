@@ -109,7 +109,7 @@
           </div>
           <label class="tp-n">Límites, bridas ciegas, venteos y drenajes<input type="text" data-k="notas" value="${esc(p.notas)}" placeholder="a completar"></label>
           <details><summary>${n} líneas · ver y mover</summary>${rowsOf(p.id) || '<div class="mto-empty">Sin líneas.</div>'}</details>
-          <div class="row-btn"><button type="button" class="sm" data-act="show">Ver en 3D</button>${n ? '' : '<button type="button" class="sm" data-act="delTp">Borrar circuito</button>'}</div>
+          <div class="row-btn"><button type="button" class="sm" data-act="show">Ver en 3D</button>${n ? '<button type="button" class="sm" data-act="prep">Preparar prueba</button>' : ''}${n ? '' : '<button type="button" class="sm" data-act="delTp">Borrar circuito</button>'}</div>
         </div>`;
       }).join('') + `<div class="tp" data-tp=""><div class="tp-h"><i style="background:#c9ced6"></i><b>Sin asignar</b></div>
           <details><summary>${TP_ITEMS.length - nAs} líneas</summary>${rowsOf('') || '<div class="mto-empty">Todas las líneas tienen circuito.</div>'}</details></div>`;

@@ -18,7 +18,7 @@ Maqueta 3D CAD interactiva **100% offline** para seguimiento de montaje, control
 - `src/js/pcf-export.js` — Exportador PCF (funciones puras, sin DOM): arma el archivo, completa SKEY, verifica la línea y cuenta bocas abiertas y juntas.
 - `src/js/ui/` — Interacción y panel de obra, en partes que `build.py` junta en orden en un solo `ui.js`:
   `00-visor`, `05-buscador-medicion-render`, `10-panel-obra`, `20-capas-avance`, `30-mto`, `40-pendientes`,
-  `50-pruebas`, `55-informe-obra`, `57-bocas-abiertas`, `60-asbuilt-pcf`, `70-exportar-pcf`, `80-simulador-valvulas` y `90-api-url`.
+  `50-pruebas`, `55-informe-obra`, `57-bocas-abiertas`, `60-asbuilt-pcf`, `70-exportar-pcf`, `80-simulador-valvulas`, `85-preparacion-pruebas` y `90-api-url`.
   Las partes no corren sueltas: comparten las variables del archivo completo. La primera línea de cada una
   (`// @parte …`) se saca al juntar. Para agregar una parte, usá un número intermedio (por ejemplo `35-…`).
 - `src/styles.css` y `src/template.html` — Estilos y plantilla HTML.
@@ -228,3 +228,19 @@ salida de soda no están en los PCF: se agregan en `80-simulador-valvulas.js` (`
 lo avisa. Las retenciones de L01 y L04 se toman con sentido del tanque hacia la salida.
 
 Es aparte de los flujos animados, que siguen recorridos escritos a mano y tienen sus propias válvulas abiertas o cerradas.
+
+### 12. Preparar pruebas de presión
+
+En **Pruebas → Circuitos**, el botón **Preparar prueba** de cada circuito. Recorre la misma red del simulador de válvulas y arma,
+por cada tramo que se presuriza por separado:
+
+- qué válvulas **cerrar** (límites) y cuáles **abrir**, y dónde van **bridas ciegas y tapones**;
+- qué **instrumentos** retirar, aislar o confirmar, y qué retenciones hay en el camino;
+- dónde **ventear** y por dónde **llenar y drenar**, con la altura;
+- metros y litros aproximados (acero SCH 40, CPVC SCH 80, sin descontar revestimientos).
+
+**Queda afuera** lo que no se puede probar en ese circuito y por qué. Donde cambia el circuito sin válvula ni brida, el pedazo más
+corto se prueba con el vecino. **Imprimir hoja** arma una lista con casillas y firmas. Lo que no está en los PCF se nombra para
+revisarlo a mano.
+
+Son límites propuestos: la presión, el fluido y el procedimiento los pone el usuario, y hay que verificarlos en campo.

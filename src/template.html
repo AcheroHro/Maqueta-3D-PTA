@@ -99,6 +99,20 @@
   <div class="pcf-foot"><span id="valStatus" class="pcf-status" aria-live="polite"></span></div>
 </section>
 
+<section id="prepDlg" class="pcf-dlg val-dlg prep-dlg" hidden role="dialog" aria-labelledby="prepTitle">
+  <div class="pcf-h">
+    <b id="prepTitle">Preparar prueba</b>
+    <span class="pcf-hbtn">
+      <button type="button" id="prepMin" class="sm pcf-min">Minimizar</button>
+      <button type="button" id="prepClose" class="sm icon-btn" aria-label="Cerrar preparación" title="Cerrar (Esc)">✕</button>
+    </span>
+  </div>
+  <select id="prepSel" aria-label="Circuito"></select>
+  <div id="prepRep" class="pcf-rep"></div>
+  <p class="val-note">Propuesta de límites sacada de la maqueta: hay que verificarla en campo y contra tu procedimiento de prueba. La presión y el fluido los cargás vos.</p>
+  <div class="pcf-foot"><button type="button" id="prepPrint">Imprimir hoja</button><span id="prepStatus" class="pcf-status" aria-live="polite"></span></div>
+</section>
+
 <details id="side" open>
   <summary>Control de Obra · Capas, MTO y Pendientes</summary>
   <div class="in">
