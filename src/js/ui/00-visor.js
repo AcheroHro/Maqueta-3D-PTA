@@ -97,7 +97,7 @@
 
   document.getElementById('legend').innerHTML = Object.values(SVC).map(s =>
     `<span class="sw" style="background:#${s.c.toString(16).padStart(6, '0')}"></span><span>${s.n}</span>`
-  ).join('') + '<span></span><span style="font-size:11.5px">Colores de servicio P&amp;ID: se ven en los flujos animados y al destildar «Colores como en obra».</span>';
+  ).join('') + '<span></span><span style="font-size:13px">Colores de servicio P&amp;ID: se ven en los flujos animados y al destildar «Colores como en obra».</span>';
   applyVis();
 
   /* ---------- Cortes X / Y / Z calibrados a ejes reales + plano guía visual 3D ---------- */

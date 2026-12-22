@@ -226,6 +226,31 @@ async function sacarFoto() {
       return mal;
     });
     if (tabs.length) throw new Error('Pestañas (src/js/ui/10-panel-obra.js):\n  ' + tabs.join('\n  '));
+    // Legibilidad en el teléfono: letra de 13 px o más, controles de 44 px de alto y nada cortado
+    const tamPC = page.viewportSize();
+    await page.setViewportSize({ width: 412, height: 839 });
+    const leg = await page.evaluate(() => {
+      const mal = new Set(), side = document.getElementById('side');
+      const mirar = donde => side.querySelectorAll('.in *').forEach(e => {
+        const b = e.getBoundingClientRect(); if (!b.width || !e.checkVisibility()) return;
+        const cs = getComputedStyle(e), q = `${donde}: ${e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + e.className}`;
+        const txt = [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+        if (txt && parseFloat(cs.fontSize) < 13) mal.add(`${q} letra de ${cs.fontSize}`);
+        if (e.matches('button,select,summary,label.chk,input:not([type=checkbox])') && b.height < 43.5) mal.add(`${q} mide ${Math.round(b.height)} px de alto`);
+        if (txt && cs.textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1) mal.add(`${q} cortado`);
+        if (b.right > side.clientWidth + 1) mal.add(`${q} se sale del panel`);
+      });
+      document.querySelectorAll('#ctlTabs button').forEach(b => {
+        document.getElementById('sideX').click(); b.click();
+        const subs = [...document.querySelectorAll(`#tab-${b.dataset.tab} > .chips button:not([data-s=val])`)];
+        (subs.length ? subs : [null]).forEach(s => { if (s) s.click(); mirar(b.dataset.tab + (s ? ' ' + s.dataset.s : '')); });
+        if (subs.length) subs[0].click();
+      });
+      window.__ctlUI.setTab('capas');
+      return [...mal];
+    });
+    await page.setViewportSize(tamPC);
+    if (leg.length) throw new Error('Legibilidad en el teléfono (src/styles.css):\n  ' + leg.slice(0, 20).join('\n  '));
     // Preparación de pruebas: con lo que pide cada tramo (cerrar, cegar, abrir), la presión no se escapa por ningún lado
     const prep = await page.evaluate(() => {
       const R = window.__valvUI.red(), N = R.N, P = window.__prepUI, mal = [], ady = Array.from({ length: N.n }, () => []);
