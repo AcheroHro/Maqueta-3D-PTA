@@ -100,7 +100,7 @@
         if (/VAC-SUM/.test(v.id)) v.f = 'L06 a resumidero';
         if (/CV-SAL/.test(v.id)) v.f = 'actuada, salida diluida';
         v.dn = inch(v.c.bore);
-        // Posición de marcha PROPUESTA (no la dio el usuario): cerrados bypass, drenajes, vaciado, cruces y venteos
+        // Posición de marcha (confirmada por el usuario el 22/12/2026): cerrados bypass, drenajes, vaciado, cruces y venteos
         v.marcha = !(/^SK[AS]-L(02|03|06|09|10|11|12)$/.test(v.id) || /VAC-SUM/.test(v.id) || /^(SK[AS]-L14)$/.test(v.id) && v.c.i === 5);
       });
 
@@ -327,7 +327,7 @@
     function toggle(v, on) { v.open = on == null ? !v.open : !!on; $('valStatus').textContent = `${v.tag}: ${v.open ? 'abierta' : 'cerrada'}.`; actualizar(); }
     function preset(k) {
       R.valves.forEach(v => { v.open = k === 'marcha' ? v.marcha : k === 'abiertas'; });
-      $('valStatus').textContent = k === 'marcha' ? 'Posición de marcha propuesta: revisala con operación.' : k === 'abiertas' ? 'Todas abiertas.' : 'Todas cerradas.';
+      $('valStatus').textContent = k === 'marcha' ? 'Posición de marcha.' : k === 'abiertas' ? 'Todas abiertas.' : 'Todas cerradas.';
       actualizar();
     }
     const movil = () => window.matchMedia('(max-width:760px)').matches;
@@ -364,7 +364,7 @@
       if (simApi && simApi.isActive()) document.querySelector('#flowChips [data-flow="off"]').click();
       setExplodeUI(0); clearSelection();
       if (!R) buildRed();
-      dlg.hidden = false; document.body.classList.add('pcf-open'); btn.classList.add('on');
+      dlg.hidden = false; document.body.classList.add('pcf-open'); btn.classList.add('on'); btn.textContent = 'Cerrar simulador';
       if (movil()) setSideOpen(false);
       pickHook = onPick;
       xrayPrev = xrayChk ? xrayChk.checked : null; rayos($('valXray').checked);
@@ -373,12 +373,13 @@
     function close() {
       if (dlg.hidden) return;
       dlg.hidden = true; setMin(false); elegida = null; pickHook = null;
-      btn.classList.remove('on'); document.body.classList.remove('pcf-open');
+      btn.classList.remove('on'); btn.textContent = 'Abrir simulador'; document.body.classList.remove('pcf-open');
       borrar3D(); if (xrayPrev !== null) rayos(xrayPrev);
       requestRender(3);
     }
     btn.addEventListener('click', () => { if (dlg.hidden) open(); else if (isMin()) setMin(false); else close(); });
-    $('valFlow').addEventListener('click', open);
+    // Pruebas → Válvulas abre el simulador; las otras pruebas usan sus propios colores en la maqueta y lo cierran
+    document.querySelectorAll('#prbSub button').forEach(b => b.addEventListener('click', b.dataset.s === 'val' ? open : close));
     // Los otros modos usan los mismos toques y colores: al abrirlos, este se cierra
     document.getElementById('btnPcf').addEventListener('click', close, true);
     document.getElementById('flowChips').addEventListener('click', e => { if (e.target.closest('[data-flow]:not([data-flow="off"])')) close(); }, true);

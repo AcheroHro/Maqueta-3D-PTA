@@ -210,7 +210,7 @@ Desde el HTML offline el link apunta a la página publicada (`pagesUrl` en `src/
 deja copiar solo, el aviso muestra el link para copiarlo a mano.
 
 ### 11. Simulador de válvulas
-Botón **Válvulas** del encabezado (o el que está debajo de los flujos P&ID). Recorre la cañería real de los PCF y pinta
+En **Pruebas → Válvulas**. Recorre la cañería real de los PCF y pinta
 hasta dónde llega el ácido, la soda, el agua demi y el aire con las válvulas como están.
 - **Tocar una válvula** en la maqueta o en la lista la abre (verde) o la cierra (roja).
 - **Avisos:** agua en un tanque o en la succión de un producto concentrado, ácido y soda comunicados, o producto que puede
@@ -219,7 +219,8 @@ hasta dónde llega el ácido, la soda, el agua demi y el aire con las válvulas 
 - **Tocar un caño** (o «Aislar» en una válvula, para desmontarla) muestra en amarillo el tramo que queda entre válvulas y
   cuáles hay que cerrar. Para esto no cuentan como bloqueo las retenciones, las bombas ni las válvulas automáticas. Si el
   tramo da directo a un tanque o a la alimentación, lo dice.
-- **Marcha (propuesta)** cierra bypass, drenajes, vaciado, cruces L06-L05 y venteos. No la dio operación: hay que revisarla.
+- **Marcha** cierra bypass, drenajes, vaciado, cruces L06-L05 y venteos, y deja abierto el resto (confirmada el 22/12/2026).
+- La boquilla E (retorno) cuenta como posible entrada de producto desde el tanque.
 
 No calcula presión, altura ni caudal, y supone todo montado. Sirve para planificar; **no reemplaza la verificación en campo
 ni el bloqueo y etiquetado**. Los tanques, las bombas, los embudos, las bajadas al resumidero y la válvula actuada de la

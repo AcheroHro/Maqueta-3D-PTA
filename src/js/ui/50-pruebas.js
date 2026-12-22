@@ -334,7 +334,7 @@
     function setPrbSub(k) {
       prbSub = k;
       document.querySelectorAll('#prbSub button').forEach(b => b.classList.toggle('on', b.dataset.s === k));
-      ['tp', 'tq', 'lz'].forEach(x => { const p = $('prb-' + x); if (p) p.hidden = x !== k; });
+      ['tp', 'tq', 'lz', 'val'].forEach(x => { const p = $('prb-' + x); if (p) p.hidden = x !== k; });
       if (curTab !== 'prb') return;
       if (k === 'tp') { if (colMode !== 'tp') { colBefore = colBefore || colMode; setColMode('tp'); } renderTP(); }
       else if (colMode === 'tp' && colBefore) { setColMode(colBefore); colBefore = null; }
