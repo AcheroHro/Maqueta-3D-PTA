@@ -25,7 +25,35 @@
     const userObjs = u => () => u.tag ? byTag(u.tag) : (u.elem ? findBy(i => i.t === u.elem) : []);
     const toPunch = u => ({ id: u.id, t: u.t, d: u.d || '', resp: u.resp || '-', f: u.f || '', user: true, pos: u.pos, tag: u.tag || '', elem: u.elem || '', item: u.item || '', objs: userObjs(u) });
     pUser.forEach(u => PUNCH.push(toPunch(u)));
-    const nextPunchId = () => 'P-' + String(PUNCH.reduce((m, P) => Math.max(m, parseInt(P.id.slice(2), 10) || 0), 0) + 1).padStart(2, '0');
+    // Modificados y eliminados (22/12): { id: { t, d, resp, f } } para los de la maqueta y { id: { del: true, pos } } para los eliminados
+    const PE_KEY = 'maqueta-skids-punch-cambios-v1';
+    let pCamb = store.get(PE_KEY, {});
+    if (!pCamb || typeof pCamb !== 'object' || Array.isArray(pCamb)) pCamb = {};
+    const PUNCH_BASE = PUNCH.filter(P => !P.user).map(P => Object.assign({}, P));
+    const textos = x => ({ t: safeStr(x.t, 120).trim() || 'Pendiente', d: safeStr(x.d, 600).trim(), resp: safeStr(x.resp, 60).trim(), f: safeStr(x.f, 16).trim() });
+    for (let i = PUNCH.length - 1; i >= 0; i--) {
+      const P = PUNCH[i], c = pCamb[P.id]; if (P.user || !c) continue;
+      if (c.del) PUNCH.splice(i, 1); else Object.assign(P, textos(c));
+    }
+    // el número de un pendiente eliminado no se vuelve a usar
+    const nextPunchId = () => 'P-' + String([...PUNCH.map(P => P.id), ...PUNCH_BASE.map(P => P.id), ...Object.keys(pCamb)].reduce((m, id) => Math.max(m, parseInt(id.slice(2), 10) || 0), 0) + 1).padStart(2, '0');
+    function punchTextos(P, x) {
+      Object.assign(P, textos(x));
+      if (P.user) { const u = pUser.find(v => v.id === P.id); if (u) Object.assign(u, textos(x)); }
+      else {
+        const b = PUNCH_BASE.find(v => v.id === P.id);
+        if (['t', 'd', 'resp', 'f'].every(k => P[k] === b[k])) delete pCamb[P.id]; else pCamb[P.id] = textos(P);
+      }
+      pins.forEach(p => { if (p.P === P) p.el.title = `${P.id} · ${P.t}`; });
+    }
+    function punchQuitar(id) {
+      const k = PUNCH.findIndex(P => P.id === id); if (k < 0) return;
+      const P = PUNCH[k];
+      PUNCH.splice(k, 1); pUser = pUser.filter(u => u.id !== id); delete pState[id];
+      pCamb[id] = P.user ? { del: true, pos: P.pos } : { del: true };
+      dropPins(id);
+    }
+    const punchGuardar = () => { store.set(PU_KEY, pUser); store.set(PK, pState); store.set(PE_KEY, pCamb); };
     const isRes = P => pState[P.id] ? !!pState[P.id].res : !!P.res0;
     const resDate = P => (pState[P.id] && pState[P.id].fecha) || (!pState[P.id] && P.res0) || '';
     const pinG = new THREE.Group(); pinG.name = 'punchPins'; scene.add(pinG);
@@ -67,17 +95,26 @@
         el.style.display = lab.visible ? '' : 'none';
       });
     }
+    let pnForm = null;   // el que se está modificando, con lo escrito hasta ahora
     function renderPunch() {
-      const open = PUNCH.filter(P => !isRes(P)).length;
+      const ab = PUNCH.filter(P => !isRes(P)), re = PUNCH.filter(isRes), open = ab.length;
       $('pnCount').textContent = `${open} abiertos de ${PUNCH.length}`;
-      $('pnList').innerHTML = PUNCH.map(P => {
+      if (pnForm && !ab.some(P => P.id === pnForm.id)) pnForm = null;
+      const campo = (k, n, max) => `<label>${n}<input type="text" data-k="${k}" maxlength="${max}" value="${esc(pnForm[k])}"></label>`;
+      const ficha = P => {
+        if (pnForm && pnForm.id === P.id) return `<div class="pn pn-ed" data-id="${esc(P.id)}"><b class="pn-id">${esc(P.id)}</b>
+          ${campo('t', 'Título', 120)}<label>Detalle<textarea data-k="d" rows="4" maxlength="600">${esc(pnForm.d)}</textarea></label>
+          <div class="pn-2">${campo('resp', 'Responsable', 60)}${campo('f', 'Desde', 16)}</div>
+          <div class="pn-b"><button type="button" class="sm on" data-act="ok">Guardar</button><button type="button" class="sm" data-act="no">Cancelar</button></div></div>`;
         const s = { res: isRes(P), fecha: resDate(P) };
         return `<div class="pn${s.res ? ' res' : ''}${P.user ? ' user' : ''}" data-id="${esc(P.id)}">
           <button class="pn-h" data-act="fly"><span class="pn-id">${esc(P.id)}</span><span class="pn-t">${esc(P.t)}</span></button>
           <div class="pn-d">${esc(P.d)}</div>
-          <div class="pn-f"><span>${esc(P.resp)} · desde ${esc(P.f)}${s.res ? ' · resuelto ' + esc(s.fecha || '') : ''}</span>
-          <span>${P.user ? '<button type="button" class="sm" data-act="del" title="Borrar este pendiente creado en la maqueta">Borrar</button> ' : ''}<label class="chk sm"><input type="checkbox" data-act="res"${s.res ? ' checked' : ''}> Resuelto</label></span></div></div>`;
-      }).join('');
+          <div class="pn-f"><span>${esc(P.resp)} · desde ${esc(P.f)}${s.res ? ' · resuelto ' + esc(s.fecha || '') : ''}</span></div>
+          <div class="pn-b">${s.res ? '' : '<button type="button" class="sm" data-act="ed">Modificar</button>'}<button type="button" class="sm" data-act="del">Eliminar</button><label class="chk sm"><input type="checkbox" data-act="res"${s.res ? ' checked' : ''}> Resuelto</label></div></div>`;
+      };
+      $('pnList').innerHTML = (ab.map(ficha).join('') || '<div class="mto-empty">No hay pendientes abiertos.</div>') +
+        (re.length ? `<div class="av-g">Resueltos (${re.length})</div>` + re.map(ficha).join('') : '');
       updatePins();
     }
     function openPunch(id, fly) {
@@ -92,13 +129,27 @@
       const card = e.target.closest('.pn'); if (!card) return;
       if (e.target.closest('[data-act="fly"]')) openPunch(card.dataset.id, true);
       if (e.target.closest('[data-act="del"]')) {
-        const id = card.dataset.id;
-        const k = PUNCH.findIndex(P => P.id === id && P.user); if (k < 0) return;
-        PUNCH.splice(k, 1); pUser = pUser.filter(u => u.id !== id); delete pState[id];
-        store.set(PU_KEY, pUser); store.set(PK, pState); dropPins(id); renderPunch();
-        alertBox(`Se borró el pendiente ${id}.`);
+        const id = card.dataset.id, P = PUNCH.find(x => x.id === id);
+        if (!P || !window.confirm(`¿Eliminar ${id} · ${P.t}?${isRes(P) ? '' : ' Todavía no está resuelto.'}`)) return;
+        punchQuitar(id); punchGuardar(); renderPunch();
+        alertBox(`Se eliminó el pendiente ${id}.`);
+      }
+      if (e.target.closest('[data-act="ed"]')) {
+        const P = PUNCH.find(x => x.id === card.dataset.id); if (!P) return;
+        pnForm = { id: P.id, t: P.t, d: P.d, resp: P.resp === '-' ? '' : P.resp, f: P.f };
+        renderPunch();
+        const c = $('pnList').querySelector('.pn-ed'); c.scrollIntoView({ block: 'nearest' }); c.querySelector('input').focus({ preventScroll: true });
+      }
+      if (e.target.closest('[data-act="no"]')) { pnForm = null; renderPunch(); }
+      if (e.target.closest('[data-act="ok"]')) {
+        const P = PUNCH.find(x => x.id === pnForm.id);
+        if (!pnForm.t.trim()) { alertBox('Falta el título del pendiente.'); card.querySelector('input').focus(); return; }
+        punchTextos(P, Object.assign({}, pnForm, { resp: pnForm.resp.trim() || '-' })); pnForm = null;
+        punchGuardar(); renderPunch();
+        alertBox(`Se guardaron los cambios de ${P.id}.`);
       }
     });
+    $('pnList').addEventListener('input', e => { if (pnForm && e.target.dataset.k) pnForm[e.target.dataset.k] = e.target.value; });
     $('pnList').addEventListener('change', e => {
       const cb = e.target.closest('[data-act="res"]'); if (!cb) return;
       const id = cb.closest('.pn').dataset.id;
@@ -106,6 +157,7 @@
       if (cb.checked) pState[id] = P0 && P0.res0 ? undefined : { res: true, fecha: hoy() }; else pState[id] = P0 && P0.res0 ? { res: false } : undefined;
       if (!pState[id]) delete pState[id];
       store.set(PK, pState); renderPunch();
+      alertBox(cb.checked ? `${id} resuelto: pasó al final de la lista.` : `${id} volvió a los abiertos.`);
     });
     $('pinKeep').addEventListener('change', updatePins);
     /* ---------- Estado de obra en un solo archivo (revisión técnica 14/12) ----------
@@ -117,7 +169,8 @@
         modelo: { proyecto: META.proyecto, planta: META.planta, version: META.version, fecha: META.fecha, responsable: META.responsable },
         avance: { porcentaje: $('avPct').textContent, estados: {} },
         pendientes: PUNCH.map(P => Object.assign({ id: P.id, titulo: P.t, detalle: P.d, responsable: P.resp, desde: P.f, estado: isRes(P) ? 'resuelto' : 'abierto', resuelto_el: isRes(P) ? resDate(P) : '' },
-          P.user ? { creado_en_maqueta: true, tag: P.tag, elemento: P.elem, item: P.item, pos: P.pos } : {}))
+          P.user ? { creado_en_maqueta: true, tag: P.tag, elemento: P.elem, item: P.item, pos: P.pos } : pCamb[P.id] ? { modificado: true } : {})),
+        pendientes_eliminados: Object.keys(pCamb).filter(id => pCamb[id].del).map(id => Object.assign({ id }, pCamb[id].pos ? { pos: pCamb[id].pos } : {}))
       };
       itemList.forEach(it => { out.avance.estados[it.id] = { elemento: it.name, estado: ST[stateOf(it.id)].n }; });
       out.comisionado = comisExport();
@@ -131,7 +184,8 @@
       if (!j || typeof j !== 'object') { alertBox('El archivo no tiene datos de esta maqueta.'); return; }
       const est = j.tipo === 'estado-obra-skids-AES' ? (j.avance && j.avance.estados) : (j.tipo === 'avance-skids-AES' || j.estados ? (j.estados || null) : null);
       const pend = j.tipo === 'estado-obra-skids-AES' ? j.pendientes : (j.tipo === 'pendientes-skids-AES' || Array.isArray(j.items) ? j.items : null);
-      let nA = 0, nP = 0, nN = 0;
+      let nA = 0, nP = 0, nN = 0, nD = 0;
+      const mismaPos = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === 3 && a.every((v, i) => Math.abs(v - b[i]) < 0.002);
       if (est) {
         Object.keys(est).forEach(id => {
           if (!items.has(id)) return;
@@ -147,23 +201,36 @@
           const pid = it && safeId(it.id);
           if (!pid) return;   // id vacío o con caracteres raros: se ignora
           let P0 = PUNCH.find(P => P.id === pid);
+          const base = !P0 && !it.creado_en_maqueta && PUNCH_BASE.find(P => P.id === pid);
+          if (base) {   // eliminado acá, pero vigente en el archivo: vuelve
+            P0 = Object.assign({}, base); delete pCamb[pid];
+            const k = PUNCH.findIndex(P => P.id.localeCompare(pid, 'es', { numeric: true }) > 0);
+            PUNCH.splice(k < 0 ? PUNCH.length : k, 0, P0); makePins(P0);
+          }
+          const xs = { t: it.titulo, d: it.detalle, resp: it.responsable, f: it.desde };
+          if (P0 && (P0.user ? it.creado_en_maqueta && mismaPos(P0.pos, it.pos) : it.modificado)) punchTextos(P0, xs);
           if (!P0 && it.creado_en_maqueta) {
             const u = cleanUser({ id: pid, t: it.titulo, d: it.detalle, resp: it.responsable, f: it.desde, tag: it.tag, elem: it.elemento, item: it.item, pos: it.pos });
-            pUser.push(u); P0 = toPunch(u); PUNCH.push(P0); makePins(P0); nN++;
+            pUser.push(u); P0 = toPunch(u); PUNCH.push(P0); makePins(P0); delete pCamb[pid]; nN++;
           }
           if (!P0) return;
           if (it.estado === 'resuelto') pState[pid] = { res: true, fecha: safeStr(it.resuelto_el, 16) || hoy() };
           else if (P0.res0) pState[pid] = { res: false }; else delete pState[pid];
           nP++;
         });
-        store.set(PU_KEY, pUser); store.set(PK, pState); renderPunch();
+        // los eliminados en el otro equipo; si acá ese número es de otro pendiente creado en la maqueta, no se toca
+        (Array.isArray(j.pendientes_eliminados) ? j.pendientes_eliminados : []).forEach(x => {
+          const P = x && PUNCH.find(y => y.id === x.id); if (!P || (P.user && !mismaPos(P.pos, x.pos))) return;
+          punchQuitar(P.id); nD++;
+        });
+        punchGuardar(); renderPunch();
       }
       MTO_DIRTY = true; if (curTab === 'mto') renderMTO();
       const nC = j.comisionado ? comisImport(j.comisionado) : 0;
       const nB = Array.isArray(j.bocas_aceptadas) ? bocasImport(j.bocas_aceptadas) : 0;
       const parts = [];
       if (nA) parts.push(`${nA} estados de avance`);
-      if (nP) parts.push(`${nP} pendientes${nN ? ` (${nN} nuevos)` : ''}`);
+      if (nP) parts.push(`${nP} pendientes${nN ? ` (${nN} nuevos)` : ''}${nD ? ` y ${nD} eliminados` : ''}`);
       if (nC) parts.push(`${nC} datos de pruebas, soldaduras, torqueo y lazos`);
       if (nB) parts.push(`${nB} bocas aceptadas`);
       alertBox(parts.length ? `Se cargaron ${parts.join(' y ')}.` : 'El archivo no tiene datos de esta maqueta.');

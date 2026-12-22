@@ -689,3 +689,13 @@ body.side-open #leyenda{left:438px;max-width:calc(100vw - 850px)}
   /* al tocar una junta, lo primero son sus datos */
   #info:has(.sd-i) :is(.i-grid,.cota){display:none}
 }
+
+/* ---------- Pendientes: modificar y eliminar (22/12) ---------- */
+.pn-b{display:flex;align-items:center;gap:6px;margin-top:5px}
+.pn-b label{margin-left:auto!important}
+.pn-ed{display:flex;flex-direction:column;gap:6px;border-color:var(--acc)}
+.pn-ed label{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--mute);min-width:0}
+.pn-ed :is(input,textarea){width:100%;min-width:0;min-height:34px;box-sizing:border-box;font:inherit;padding:5px 7px;border:1px solid var(--line);border-radius:7px;background:var(--panel-solid);color:var(--ink);resize:vertical}
+.pn-2{display:grid;grid-template-columns:1fr 84px;gap:8px}
+#pnList .av-g{margin-top:14px}
+@media(max-width:760px){.pn-ed textarea{font-size:16px;line-height:1.35}}
