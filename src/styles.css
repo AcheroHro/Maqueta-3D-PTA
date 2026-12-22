@@ -245,10 +245,6 @@ select option{background:var(--panel-solid);color:var(--ink)}
 .lbl.sup{font:600 10.5px var(--font);background:#fffbeb;color:#92400e;border:1px dashed #d97706}
 .lbl.erg{font:600 10.5px var(--font);background:#fef3c7;color:#92400e;border-color:#f59e0b}
 
-details.notes{font-size:13px;color:var(--mute);margin-top:4px}
-details.notes summary{padding:4px 0;font-weight:500;font-size:13px;border:none!important}
-details.notes ul{padding-left:16px;margin:4px 0}
-details.notes li{margin-bottom:3px}
 
 /* Status pill */
 .pill-offline{
