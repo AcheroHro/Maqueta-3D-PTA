@@ -19,7 +19,7 @@
     isDark = dark;
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
     scene.background = new THREE.Color(dark ? 0x181b20 : 0xe4e7eb);
-    btnTheme.textContent = dark ? '☀' : '☾';
+    btnTheme.textContent = dark ? 'Tema claro' : 'Tema oscuro';
     btnTheme.title = dark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro';
   }
   applyTheme(isDark);
@@ -220,16 +220,40 @@
   controls.addEventListener('start', () => { flyAnim = null; });
 
   const sideEl = document.getElementById('side');
-  const btnPanel = document.getElementById('btnPanel');
+  // Panel (22/12): en la PC va al costado; en el teléfono sube desde abajo, a media altura o completo
+  const movilUI = () => window.matchMedia('(max-width:760px)').matches;
   function setSideOpen(open) {
-    if (sideEl) sideEl.open = !!open;
-    if (btnPanel) {
-      btnPanel.classList.toggle('on', !!open);
-      btnPanel.setAttribute('aria-expanded', String(!!open));
-      btnPanel.textContent = open ? 'Capas ▾' : 'Capas ▸';
-    }
+    sideEl.hidden = !open;
+    if (!open) sideEl.classList.remove('full');
+    document.body.classList.toggle('side-open', !!open);
+    encuadreLibre();
   }
-  if (btnPanel) btnPanel.addEventListener('click', () => setSideOpen(!(sideEl && sideEl.open)));
+  function setSideFull(on) { sideEl.classList.toggle('full', !!on); encuadreLibre(); }
+  // Con el panel a media altura, el centro de la vista pasa al medio de la parte que queda libre
+  function encuadreLibre() {
+    const w = window.innerWidth, h = window.innerHeight;
+    const tapa = movilUI() && !sideEl.hidden && !sideEl.classList.contains('full') ? h - sideEl.getBoundingClientRect().top : 0;
+    if (tapa > 0) perspCam.setViewOffset(w, h, 0, tapa / 2, w, h); else perspCam.clearViewOffset();
+    if (window.__requestRender) window.__requestRender(2);
+  }
+  document.getElementById('sideX').addEventListener('click', () => setSideOpen(false));
+  {
+    // Manija: tocar alterna media/completa; deslizar abajo achica o cierra, arriba agranda
+    const cab = document.getElementById('sideHead'), full = () => sideEl.classList.contains('full');
+    let y0 = null, dy = 0;
+    cab.addEventListener('pointerdown', e => { if (!movilUI() || e.target.closest('#sideX')) return; y0 = e.clientY; dy = 0; cab.setPointerCapture(e.pointerId); });
+    cab.addEventListener('pointermove', e => { if (y0 === null) return; dy = e.clientY - y0; sideEl.style.transform = dy > 0 ? `translateY(${dy}px)` : ''; });
+    const fin = e => {
+      if (y0 === null) return;
+      y0 = null; sideEl.style.transform = '';
+      if (e.type === 'pointercancel') return;
+      if (Math.abs(dy) < 8) setSideFull(!full());
+      else if (dy < -30) setSideFull(true);
+      else if (dy > 50) { if (full() && dy < window.innerHeight * 0.4) setSideFull(false); else setSideOpen(false); }
+    };
+    cab.addEventListener('pointerup', fin); cab.addEventListener('pointercancel', fin);
+    document.getElementById('sideGrip').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSideFull(!full()); } });
+  }
 
   const btnHtml = document.getElementById('btnHtml');
   if (btnHtml) {
@@ -256,7 +280,8 @@
       const pcfC = clone.querySelector('#pcfDlg'); if (pcfC) pcfC.setAttribute('hidden', '');
       const valC = clone.querySelector('#valDlg'); if (valC) valC.setAttribute('hidden', '');
       const prepC = clone.querySelector('#prepDlg'); if (prepC) prepC.setAttribute('hidden', '');
-      const bodyC = clone.querySelector('body'); if (bodyC) bodyC.classList.remove('pcf-open');
+      const infoC = clone.querySelector('#info'); if (infoC) infoC.innerHTML = '';
+      const bodyC = clone.querySelector('body'); if (bodyC) bodyC.classList.remove('pcf-open', 'side-open');
       saveText('<!DOCTYPE html>\n' + clone.outerHTML);
     });
   }
@@ -380,6 +405,7 @@
     });
     selMats = [];
     selTop = null;
+    infoBox.innerHTML = '';   // el cuadro solo se ve con una pieza elegida
   }
 
   function formatInfo(inf, worldPt, topObj) {
@@ -465,6 +491,7 @@
       <div class="i-head">
         <b>${inf.t || 'Elemento'}</b>
         ${inf.tag ? `<span class="i-badge">${inf.tag}</span>` : ''}
+        <button type="button" class="i-x" data-info-x aria-label="Cerrar datos">✕</button>
       </div>
       ${simHtml}
       ${inf.d ? `<p>${inf.d}</p>` : ''}
@@ -473,6 +500,7 @@
   }
 
   infoBox.addEventListener('click', e => {
+    if (e.target.closest('[data-info-x]')) { clearSelection(); return; }
     if (!simApi) return;
     const vBtn = e.target.closest('button[data-sim-toggle-valve]');
     if (vBtn) {
@@ -500,5 +528,6 @@
     formatInfo(inf, worldPt, topObj);
     selTop = { obj: topObj, inf, pt: worldPt ? worldPt.clone() : null };
     runSelectHooks(topObj, inf, worldPt);
+    if (movilUI()) setSideOpen(false);   // en el teléfono, el lugar es para la pieza y sus datos
   }
 

@@ -350,7 +350,11 @@
       if (colMode === 'tp' && colBefore) { setColMode(colBefore); colBefore = null; }
       tqMarkers(!!($('tqKeep') && $('tqKeep').checked));
     }
-    function renderStoreBox() { document.querySelectorAll('.ctl-store').forEach(el => { el.textContent = storageStatusText(); el.classList.toggle('bad', !STORE.ok); }); }
+    function renderStoreBox() {
+      const p = STORE.prev ? new Date(STORE.prev) : null;
+      storeBox(!STORE.ok ? 'Sin guardar: bajá el JSON antes de salir' : STORE.dirty ? 'Guardado en este navegador'
+        : p && !isNaN(p) ? `Recuperado lo guardado el ${ddmm(p)} a las ${hhmm(p)}` : 'Todavía no hay cambios guardados', storageStatusText());
+    }
 
     // estado de comisionado para el archivo de obra JSON
     function comisExport() {

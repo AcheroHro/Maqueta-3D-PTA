@@ -1,7 +1,7 @@
 // @parte ui.js · 10-panel-obra · panel de control de obra: guardado y funciones comunes. No corre suelta: build.py junta las partes en orden y saca esta línea.
   /* =====================================================================================
      PANEL DE CONTROL DE OBRA (pedido del usuario 13/12/2026)
-     · Pestañas Capas / MTO / Pend.
+     · Pestañas Ver / Avance / Pruebas / Material / Más
      · Semáforo de avance: En obra / P&ID / Avance (Montado, Presentado-desvío, Pendiente, Terceros, Sin relevar)
      · MTO en vivo desde los PCF de los skids, los spools PCF de interconexión, lo relevado en obra y la bulonería B16.5
      · Punch list P-01..P-07 con pines numerados, vuelo de cámara y respaldo JSON
@@ -45,17 +45,23 @@
     const hhmm = d => d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
     const ddmm = d => d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' });
     function savedNote(ok) {
-      const txt = ok ? `Guardado en este navegador · ${hhmm(new Date())}`
-        : 'Este navegador no deja guardar: lo que cambiaste se pierde al cerrar. Bajá el estado de obra (JSON) antes de salir.';
-      document.querySelectorAll('#ctlSaved, .ctl-saved').forEach(el => { el.textContent = txt; el.classList.toggle('bad', !ok); });
+      storeBox(ok ? `Guardado a las ${hhmm(new Date())}` : 'Sin guardar: bajá el JSON antes de salir', storageStatusText());
       saveChip();
     }
-    // Botón «Bajar JSON» junto a Capas: se resalta en ámbar cuando no hay guardado persistente o hay cambios sin bajar
+    // Aviso de guardado: una línea, y el detalle al tocarla
+    function storeBox(corto, largo) {
+      document.querySelectorAll('.ctl-store').forEach(el => {
+        el.innerHTML = '<details><summary></summary><p></p></details>';
+        el.querySelector('summary').textContent = corto; el.querySelector('p').textContent = largo;
+        el.classList.toggle('bad', !STORE.ok);
+      });
+    }
+    // Botón «Bajar JSON» en Más (la pestaña lleva un punto): se resalta en ámbar cuando no hay guardado persistente o hay cambios sin bajar
     function saveChip() {
       const b = document.getElementById('saveChip'); if (!b) return;
       const warn = !STORE.ok || (AS_FILE && STORE.dirty);
       b.hidden = false;
-      b.classList.toggle('warn', warn);
+      b.classList.toggle('warn', warn); document.getElementById('tabMas').classList.toggle('warn', warn);
       b.textContent = warn ? 'Bajar JSON ●' : 'Bajar JSON';
       b.title = !STORE.ok
         ? 'Este navegador no deja guardar: tocá para bajar el estado de obra en JSON'
@@ -135,14 +141,32 @@
 
     /* ---------------- Pestañas ---------------- */
     const tabs = [...document.querySelectorAll('#ctlTabs button')];
-    let curTab = 'capas';
+    const TAB_TIT = { capas: 'Ver', av: 'Avance y pendientes', prb: 'Pruebas', mto: 'Material', mas: 'Más' };
+    let curTab = 'capas', matSub = 'mq';
     function setTab(t) {
+      const aPend = t === 'pend'; if (aPend) t = 'av';   // los pendientes van dentro de Avance
       curTab = t;
       tabs.forEach(b => { const on = b.dataset.tab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
       document.querySelectorAll('.tabp').forEach(p => { p.hidden = p.id !== 'tab-' + t; });
-      if (t === 'mto') { renderMTO(); renderMQ(); }
+      $('sideTit').textContent = TAB_TIT[t];
+      if (t === 'mto') setMatSub(matSub);
       updatePins();
       comisTab(t);
+      const cont = document.querySelector('#side .in'); cont.scrollTop = 0;
+      if (aPend) cont.scrollTop = $('pendTit').offsetTop - cont.offsetTop;
     }
-    tabs.forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
+    // La barra: tocar la pestaña abierta la cierra
+    tabs.forEach(b => b.addEventListener('click', () => {
+      if (!sideEl.hidden && curTab === b.dataset.tab) { setSideOpen(false); return; }
+      setSideOpen(true); setTab(b.dataset.tab);
+    }));
+    function setMatSub(k) {
+      matSub = k;
+      document.querySelectorAll('#matSub button').forEach(b => b.classList.toggle('on', b.dataset.s === k));
+      ['mq', 'mt', 'boc', 'pcf'].forEach(x => { $('mat-' + x).hidden = x !== k; });
+      if (k === 'mt') renderMTO();
+      if (k === 'mq') renderMQ();
+      if (k === 'boc') $('bocBox').open = true;
+    }
+    document.querySelectorAll('#matSub button').forEach(b => b.addEventListener('click', () => setMatSub(b.dataset.s)));
 

@@ -135,7 +135,7 @@
         paintAvance(false);
         paintAvance(true);
       }
-      $('avBox').classList.toggle('dim', k !== 'av');
+      $('avPinta').checked = k === 'av';
       if (window.__requestRender) window.__requestRender(2);
     }
     document.querySelectorAll('#colMode button').forEach(b => b.addEventListener('click', () => setColMode(b.dataset.m)));
@@ -177,7 +177,7 @@
       const b = e.target.closest('.av-name'); if (!b) return;
       const it = items.get(b.dataset.id); if (it) flyToObjs(it.meshes);
     });
-    $('avExport').addEventListener('click', () => exportEstado());
+    $('avPinta').addEventListener('change', e => setColMode(e.target.checked ? 'av' : 'obra'));
     $('avImport').addEventListener('click', () => pickJSON(importEstado));
     $('avReset').addEventListener('click', () => {
       avUser = {}; store.set(AV_KEY, avUser); pcfAvChanged();

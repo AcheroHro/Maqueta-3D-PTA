@@ -46,6 +46,7 @@
       const bar = document.querySelector('.bar, #bar, .vbar');
       if (hdr) hdr.style.display = disp;
       if (side) side.style.display = disp;
+      const nav = document.getElementById('ctlTabs'); if (nav) nav.style.display = disp;
       if (infoEl && !visible) infoEl.style.display = 'none';
       if (bar) bar.style.display = disp;
       window.dispatchEvent(new Event('resize'));

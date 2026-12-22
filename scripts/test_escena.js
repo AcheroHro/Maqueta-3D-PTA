@@ -206,6 +206,26 @@ async function sacarFoto() {
       return mal;
     });
     if (val.length) throw new Error('Simulador de válvulas (src/js/ui/80-simulador-valvulas.js):\n  ' + val.join('\n  '));
+    // Pestañas: cada una abre solo su contenido, volver a tocarla cierra el panel y el cuadro de datos aparece solo con una pieza
+    const tabs = await page.evaluate(() => {
+      const mal = [], side = document.getElementById('side'), bs = [...document.querySelectorAll('#ctlTabs button')];
+      document.getElementById('sideX').click();
+      if (bs.length !== 5) mal.push('no hay 5 pestañas');
+      bs.forEach(b => {
+        b.click();
+        const v = [...document.querySelectorAll('.tabp')].filter(p => !p.hidden).map(p => p.id);
+        if (side.hidden || v.join() !== 'tab-' + b.dataset.tab) mal.push(`${b.dataset.tab}: se ve ${v.join() || 'nada'}`);
+        b.click();
+        if (!side.hidden) mal.push(`${b.dataset.tab}: no se cierra`);
+      });
+      document.querySelectorAll('#matSub button').forEach(b => { b.click(); if (document.getElementById('mat-' + b.dataset.s).hidden) mal.push('Material: no abre ' + b.dataset.s); });
+      window.__ctlUI.setTab('pend');
+      if (document.getElementById('tab-av').hidden) mal.push('los pendientes no abren en Avance');
+      window.__ctlUI.setTab('capas');
+      if (document.getElementById('info').innerHTML) mal.push('el cuadro de datos se ve sin pieza elegida');
+      return mal;
+    });
+    if (tabs.length) throw new Error('Pestañas (src/js/ui/10-panel-obra.js):\n  ' + tabs.join('\n  '));
     // Preparación de pruebas: con lo que pide cada tramo (cerrar, cegar, abrir), la presión no se escapa por ningún lado
     const prep = await page.evaluate(() => {
       const R = window.__valvUI.red(), N = R.N, P = window.__prepUI, mal = [], ady = Array.from({ length: N.n }, () => []);

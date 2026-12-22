@@ -59,12 +59,6 @@ header{
 header h1{font-size:15px;font-weight:600;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
 header .sub{color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-.toolbar-group{display:flex;align-items:center;gap:5px;flex:none}
-.panel-picker{
-  display:flex;align-items:center;gap:5px;margin-left:auto;flex:0 0 auto;
-}
-#btnPanel{padding:0 9px;font-size:12.5px}
-.sep{width:1px;height:24px;background:var(--line);margin:0 2px;flex:none}
 
 button{
   font:500 13px/1 var(--font);
@@ -81,20 +75,45 @@ button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 button.sm{min-height:28px;padding:0 8px;font-size:12px}
 button.icon-btn{min-width:34px;padding:0 8px}
 
-/* Left Panel */
+/* Barra de pestañas y panel: al costado en la PC, abajo en el teléfono (22/12) */
+:root{--hd:52px;--nav:56px}
+#ctlTabs{
+  position:fixed;left:0;top:var(--hd);bottom:0;width:72px;z-index:17;
+  display:flex;flex-direction:column;gap:4px;padding:8px 6px;
+  background:var(--panel-solid);border-right:1px solid var(--line);
+}
+#ctlTabs button{flex-direction:column;gap:3px;min-height:54px;padding:4px 0;border-color:transparent;background:none;color:var(--mute);font-size:12px;font-weight:600;position:relative}
+#ctlTabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+body.side-open #ctlTabs button.on{background:var(--acc-soft);color:var(--acc)}
+#tabMas.warn::after{content:"";position:absolute;top:6px;right:calc(50% - 18px);width:9px;height:9px;border-radius:50%;background:#d97706}
 #side{
-  position:fixed;left:12px;top:62px;
-  width:296px;max-height:calc(100% - 76px);
+  position:fixed;left:82px;top:calc(var(--hd) + 10px);
+  width:320px;max-height:calc(100% - var(--hd) - 22px);
   display:flex;flex-direction:column;
-  background:var(--panel);
-  backdrop-filter:blur(8px);
+  background:var(--panel-solid);
   border:1px solid var(--line);border-radius:11px;
   box-shadow:var(--shadow);
   z-index:15;overflow:hidden;
 }
-#side:not([open]){display:none}
-#side > summary{display:none}
-#side .in{padding:10px 13px 14px;overflow-y:auto;max-height:calc(100vh - 96px)}
+#side[hidden]{display:none}
+#sideHead{flex:none;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 13px;border-bottom:1px solid var(--line-soft)}
+#sideHead b{flex:1;font-size:15px}
+#sideHead #sideX{border-color:transparent;background:none}
+#sideGrip{display:none}
+#side .in{flex:1 1 auto;min-height:0;padding:10px 13px 14px;overflow-y:auto;overscroll-behavior:contain}
+.grp{border-top:1px solid var(--line-soft);margin-top:10px}
+.grp:last-child{border-bottom:1px solid var(--line-soft)}
+.grp + .grp{margin-top:0}
+.grp > summary{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;font-weight:600;font-size:13.5px;list-style:none}
+.grp > summary::-webkit-details-marker{display:none}
+.grp > summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);flex:none}
+.grp[open] > summary::after{transform:rotate(-135deg)}
+.grp[open]{padding-bottom:10px}
+#matSub,#prbSub{margin-bottom:10px}
+.mas-l{display:flex;flex-direction:column;gap:6px}
+.mas-l button{min-height:44px}
+.mas-ver{margin-top:14px}
+#mat-boc #bocBox > summary{pointer-events:none;list-style:none;font-weight:600}
 
 .sec-h{
   font-size:11px;text-transform:uppercase;letter-spacing:.06em;
@@ -104,7 +123,7 @@ button.icon-btn{min-width:34px;padding:0 8px}
 .sec-h:first-child{margin-top:2px}
 
 /* Search box */
-.search-wrap{position:relative}
+.search-wrap{position:relative;flex:0 1 340px;margin-left:auto}
 #tagSearch{
   width:100%;min-height:34px;padding:0 28px 0 10px;
   border-radius:7px;border:1px solid var(--line);
@@ -117,8 +136,8 @@ button.icon-btn{min-width:34px;padding:0 8px}
 }
 #searchClear.show{display:inline-flex}
 #searchResults{
-  margin-top:4px;max-height:190px;overflow-y:auto;
-  border:1px solid var(--line);border-radius:7px;
+  position:absolute;top:calc(100% + 4px);left:0;right:0;max-height:min(340px,50vh);overflow-y:auto;
+  border:1px solid var(--line);border-radius:7px;box-shadow:var(--shadow);
   background:var(--panel-solid);display:none;
 }
 #searchResults.show{display:block}
@@ -194,6 +213,9 @@ select option{background:var(--panel-solid);color:var(--ink)}
   font:600 11px var(--mono);padding:2px 6px;border-radius:5px;
   background:var(--acc-soft);color:var(--acc);white-space:nowrap;flex:none;
 }
+#info:empty{display:none}
+#info .i-x{flex:none;min-width:40px;min-height:36px;margin:-5px -7px -4px 0;padding:0;border:0;background:none;color:var(--mute);font-size:15px}
+#info .i-head b{flex:1}
 #info p{margin:4px 0 0;color:var(--mute);font-size:12.5px}
 #info .i-grid{
   display:grid;grid-template-columns:repeat(2,1fr);gap:4px 10px;
@@ -240,11 +262,8 @@ details.notes li{margin-bottom:3px}
 /* Responsive Mobile (no overlap between #info and #side) */
 /* Panel de Control de Obra */
 #side [hidden]{display:none!important}
-#ctlTabs{position:sticky;top:-1px;z-index:3;display:flex;gap:4px;margin:-2px 0 8px;padding:4px 0;background:var(--panel-solid)}
-#ctlTabs button{flex:1;padding:7px 4px;font-weight:600}
 #ctlMsg{display:none;margin:0 0 8px;padding:6px 8px;border-radius:6px;background:var(--acc);color:#fff;font-size:12px}
 #ctlMsg.show{display:block}
-#avBox.dim>:not(.io-btns){opacity:.55}
 .av-top{display:flex;align-items:center;gap:8px;margin:6px 0 4px}
 #avBar{flex:1;display:flex;height:14px;border-radius:7px;overflow:hidden;border:1px solid var(--line);background:var(--line-soft)}
 #avBar span{display:block;height:100%}
@@ -269,11 +288,12 @@ details.notes li{margin-bottom:3px}
 .i-pf{display:flex;flex-direction:column;gap:4px;width:100%}
 .i-pf input{font:inherit;padding:3px 5px;width:100%;box-sizing:border-box}
 .pn.user .pn-id{background:#7c3aed}
-#saveChip{flex:none;padding:0 9px;font-size:12.5px}
 #saveChip.warn{border-color:#b45309;background:#fef3c7;color:#7c2d12;font-weight:600}
 :root[data-theme="dark"] #saveChip.warn{border-color:#d97706;background:#451a03;color:#fde68a}
 .ctl-store{margin:4px 0 8px;padding:6px 8px;border-radius:6px;background:var(--line-soft)}
-.ctl-store.bad,#ctlSaved.bad{background:#fef3c7;color:#7c2d12}
+.ctl-store summary{cursor:pointer;font-size:12.5px}
+.ctl-store p{margin:6px 0 0;font-size:12.5px;color:inherit}
+.ctl-store.bad{background:#fef3c7;color:#7c2d12}
 .tp{border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:6px 0}
 .tp-h{display:flex;align-items:center;gap:6px}
 .tp-h i{flex:none;width:12px;height:12px;border-radius:3px}
@@ -312,16 +332,24 @@ details.notes li{margin-bottom:3px}
 label.chk.sm{font-size:11px;margin:0}
 .pin{pointer-events:auto;width:22px;height:22px;border-radius:50%;border:2px solid #fff;background:#d9342b;color:#fff;font:700 11px/18px system-ui,sans-serif;padding:0;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.45);cursor:pointer}
 @media(max-width:760px){
-  header{flex-wrap:wrap;padding:7px 9px;gap:6px}
-  header .sub,.pill-offline,.sep{display:none}
-  .brand{flex:1 1 100%}
-  .panel-picker{margin-left:0;flex:0 0 auto;gap:4px}
-  #btnPanel,#saveChip{width:auto;padding:0 8px;font-size:12px}
-  .toolbar-group{margin-left:auto;flex:0 0 auto;gap:4px}
-  .toolbar-group button{padding:0 8px;font-size:12px}
-  #side{top:88px;left:8px;width:min(300px,calc(100vw - 16px));max-height:calc(100vh - 210px)}
-  #info{right:8px;left:8px;bottom:8px;width:auto;max-height:34vh;overflow-y:auto;padding:9px 11px}
-  #measHud{top:88px}
+  :root{--nav:calc(58px + env(safe-area-inset-bottom))}
+  header{padding:5px 8px;gap:8px;min-height:var(--hd)}
+  .brand{display:none}
+  .search-wrap{flex:1 1 auto;margin:0}
+  #tagSearch{min-height:42px;font-size:16px}
+  #searchClear{min-height:36px;min-width:36px}
+  #btnMeasure{min-height:42px}
+  #ctlTabs{left:0;right:0;top:auto;bottom:0;width:auto;height:var(--nav);flex-direction:row;gap:0;padding:2px 4px env(safe-area-inset-bottom);border-right:0;border-top:1px solid var(--line)}
+  #ctlTabs button{flex:1 1 0;min-height:52px}
+  #side{left:0;right:0;top:auto;bottom:var(--nav);width:auto;height:calc(50% - var(--nav));max-height:none;border-width:1px 0 0;border-radius:14px 14px 0 0}
+  #side.full{height:calc(100% - var(--hd) - var(--nav))}
+  #sideHead{position:relative;padding:12px 6px 4px 14px;touch-action:none;user-select:none;-webkit-user-select:none}
+  #sideGrip{display:block;position:absolute;left:0;right:56px;top:0;bottom:0;min-height:0;padding:0;border:0;background:none}
+  #sideGrip i{position:absolute;top:6px;left:calc(50vw - 20px);width:40px;height:4px;border-radius:2px;background:var(--line)}
+  #sideHead #sideX{min-width:44px;min-height:40px}
+  #info{right:8px;left:8px;bottom:calc(var(--nav) + 8px);width:auto;max-height:34vh;overflow-y:auto;padding:9px 11px}
+  #measHud{top:calc(var(--hd) + 8px);left:8px;right:8px;transform:none;max-width:none}
+  body.side-open #info,body.pcf-open #ctlTabs{display:none}
 }
 
 /* Simulador interactivo P&ID (Válvulas + Bombas) */
