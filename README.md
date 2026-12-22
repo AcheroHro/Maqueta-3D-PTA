@@ -37,7 +37,7 @@ misma barra va al costado. Tocar la pestaña abierta la cierra. Con el panel a m
   Los pendientes resueltos van al final de la lista. Los abiertos se pueden modificar y todos se pueden eliminar; lo cambiado y lo
   eliminado también viaja en el JSON.
 - **Pruebas:** circuitos, soldaduras, torqueo, lazos y válvulas.
-- **Material:** consulta rápida, MTO, bocas abiertas y PCF.
+- **Material:** consulta rápida (con las planillas CSV de materiales, cortes y uniones), bocas abiertas y PCF.
 - **Más:** bajar e importar el JSON, link, HTML, tema y ayuda. Lleva un punto ámbar si hay cambios sin bajar.
 
 La leyenda aparece sobre la maqueta solo si los colores dicen algo (P&ID, avance, circuitos, As-Built o flujos) y se achica con un toque.
@@ -155,7 +155,7 @@ En **Avance** hay dos botones:
 - **Informe de obra (PDF)** arma una hoja A4 y abre la ventana de imprimir; para el PDF elegí «Guardar como PDF». Trae:
   - el avance por grupo, con el mismo % de la barra (sin terceros);
   - lo que falta montar (presentado o pendiente) con su material;
-  - el material de lo que falta montar (el mismo filtro «Pendiente» del MTO);
+  - el material de lo que falta montar (el mismo filtro «Solo lo que falta montar» de la consulta);
   - los pendientes abiertos;
   - el estado de circuitos de prueba, torqueo y lazos.
 
@@ -183,7 +183,7 @@ una línea futura) se marca **Aceptar**: queda guardada en el navegador y en el 
 
 
 ### 8. Mapa de uniones
-La pestaña **Material → MTO** cuenta las juntas de las líneas PCF (skids y spools de obra) tal como están dibujadas. Cada encuentro de
+**Material → Consulta** cuenta las juntas de las líneas PCF (skids y spools de obra) tal como están dibujadas. Cada encuentro de
 dos piezas es **una junta**, dentro de una línea o entre dos líneas (el empalme de campo va al spool de obra). El tipo sale
 de cómo termina cada pieza en ese punto (SKEY, spec y descripción):
 
@@ -200,8 +200,9 @@ de cómo termina cada pieza en ese punto (SKEY, spec y descripción):
 No se separa taller de campo. Las caras contra boquillas de equipos no cuentan (no hay pieza PCF enfrente): se ven en
 **Bocas abiertas**. En la consulta rápida aparece la franja «Uniones: …» del filtro elegido (General, Skid ácido, Skid soda,
 Interconexión o lo que falta montar) y cada línea de **Por línea** trae la suya. **Mapa uniones (CSV)** baja
-`Uniones-spools-AES-AAAA-MM-DD.csv` con una fila por junta (línea, estado, tipo, DN, cordones, las dos piezas, la línea del
-empalme y la posición en mm de planta) y el resumen por tipo y diámetro; respeta los filtros Área, Origen y Estado.
+`Uniones-<alcance>-AAAA-MM-DD.csv` con una fila por junta (línea, estado, tipo, DN, cordones, las dos piezas, la línea del
+empalme y la posición en mm de planta) y el resumen por tipo y diámetro; trae lo que muestra la consulta
+o, desde los botones de una línea, solo esa línea. **Descargar CSV** y **Hoja de cortes (CSV)** funcionan igual.
 
 ### 9. Previsualizar y anclar un spool `.pcf`
 En **Material → PCF → Previsualizar spool .pcf en 3D** se arrastra un `.pcf` (o se toca el recuadro para elegirlo) y el spool aparece

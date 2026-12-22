@@ -118,11 +118,10 @@
         const dot = s.parentElement.querySelector('.av-dot'); if (dot) dot.style.background = '#' + ST[stateOf(id)].c.toString(16).padStart(6, '0');
       }
       renderBar();
-      MTO_DIRTY = true; if (curTab === 'mto') renderMTO();
+      if (curTab === 'mto' && matSub === 'mq') renderMQ();
       if (colMode === 'av') repaintItems([id]);
       else if (selTop) refreshInspector();
     }
-    let MTO_DIRTY = false;
     const SERVICIO = [['dem', 'Agua demi'], ['a98', 'Ácido 98 %'], ['adil', 'Ácido diluido'], ['s48', 'Soda 48 %'], ['sdil', 'Soda diluida'], ['air', 'Aire'], ['vac', 'Vaciado y drenajes']];
     const leyendaMarcas = { sd: null, tq: null };   // anillos a la vista: mandan sobre el modo de color
     leyendaDe = () => {

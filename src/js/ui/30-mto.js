@@ -1,4 +1,4 @@
-// @parte ui.js · 30-mto · pestaña MTO: MTO automático y consulta rápida de materiales. No corre suelta: build.py junta las partes en orden y saca esta línea.
+// @parte ui.js · 30-mto · pestaña Material: MTO automático, consulta rápida y planillas CSV. No corre suelta: build.py junta las partes en orden y saca esta línea.
     /* =================== 2. MTO AUTOMÁTICO =================== */
     const IN = CTL.IN_BY_BORE;   // tabla dimensional única (scene/00-base.js)
     const inch = b => IN[b] || (b ? b + '"' : '');
@@ -98,91 +98,35 @@
     // Filtro por estado de avance: «Solo pendientes» = pendiente, presentado o sin relevar; «Solo montados» = montado.
     // Lo que no se puede asignar a un elemento de avance queda solo en «Todos».
     const stMatch = (f, id) => { if (!id || isExistId(id)) return false; const s = stateOf(id); return f === 'mon' ? s === 'mon' : (s === 'pen' || s === 'pre' || s === 'sr'); };
-    function mtoRows() {
-      if (!MTO) MTO = buildMTO();
-      const fa = $('mtoArea').value, fo = $('mtoOrigen').value, fe = ($('mtoEstado') && $('mtoEstado').value) || 'all';
-      let rows = MTO.filter(r => (fa === 'all' || r.area === fa) && (fo === 'all' ? r.origen !== 'Existente' : r.origen === fo));
-      if (fe !== 'all') rows = rows.map(r => {
-        const q = Object.entries(r.ids || {}).reduce((s, [id, v]) => s + (stMatch(fe, id) ? v : 0), 0);
-        return Object.assign({}, r, { qty: q });
-      }).filter(r => r.qty > 1e-9);
-      // juntar áreas cuando se ve "Todas"
-      if (fa !== 'all') return rows;
+    // Lo que baja cada CSV: una línea (id) o lo que muestra la consulta (General, un skid o Interconexión, con «Solo lo que falta montar»)
+    const csvEntra = (id, r) => id ? r.id === id : mqScope(r) && (!MQ.pen || stMatch('pen', r.id));
+    const csvTitulo = id => id ? `línea ${id}` : `${{ A: 'skid ácido', S: 'skid soda', obra: 'interconexión' }[MQ.v] || 'general'}${MQ.pen ? ' · solo lo que falta montar' : ''}`;
+    const csvNombre = (pre, id) => `${pre}-${(id || { A: 'skid-acido', S: 'skid-soda', obra: 'interconexion' }[MQ.v] || 'general').replace(/[^\w-]+/g, '_')}${!id && MQ.pen ? '-falta-montar' : ''}-${isoHoy()}.csv`;
+    function mtoRows(id) {
       const acc = new Map();
-      rows.forEach(r => {
-        const k = [r.origen, r.cat, r.desc, r.dn, r.unit].join('|');
+      mqAll().forEach(r => {
+        const qty = id ? (r.ids[id] || 0)
+          : !mqScope(r) || !mqHit(`${r.desc} ${r.dn} ${r.cat}`) ? 0
+          : MQ.pen ? Object.entries(r.ids).reduce((s, [k, v]) => s + (stMatch('pen', k) ? v : 0), 0) : r.qty;
+        if (qty < 1e-9) return;
+        const k = [r.origen, r.cat, r.desc, r.dn, r.unit].join('|');   // junta las dos áreas
         const x = acc.get(k) || Object.assign({}, r, { qty: 0, areas: new Set() });
-        x.qty += r.qty; x.areas.add(r.area); acc.set(k, x);
+        x.qty += qty; x.areas.add(r.area); acc.set(k, x);
       });
       return [...acc.values()].map(x => Object.assign(x, { area: [...x.areas].join(' + ') }));
     }
     const fmtQ = r => r.unit === 'm' ? r.qty.toFixed(2).replace('.', ',') : String(Math.round(r.qty));
-    function renderMTO() {
-      const rows = mtoRows();
-      if (!rows.length) {
-        $('mtoTable').innerHTML = `<div class="mto-empty">${$('mtoArea').value === 'Común' ? 'No hay ítems comunes a las dos bateas en la maqueta actual.' : 'Sin ítems para este filtro.'}</div>`;
-        $('mtoSum').textContent = ''; return;
-      }
-      let html = '', cat = '';
-      rows.forEach(r => {
-        if (r.cat !== cat) {
-          cat = r.cat;
-          const tot = rows.filter(x => x.cat === cat).reduce((s, x) => s + x.qty, 0);
-          html += `<div class="mto-c">${esc(cat)}<span>${cat === 'Cañería' ? tot.toFixed(1).replace('.', ',') + ' m' : Math.round(tot) + ' u'}</span></div>`;
-        }
-        html += `<div class="mto-r"><span class="mto-d">${esc(r.desc)}${r.fuente !== 'PCF' && r.fuente !== 'ASME B16.5' ? ' <em>(' + esc(r.fuente) + ')</em>' : ''}<small>${esc(r.dn)} · ${esc(r.area)} · ${esc(r.origen)}</small></span><b>${fmtQ(r)} ${r.unit}</b></div>`;
-      });
-      $('mtoTable').innerHTML = html;
-      const m = rows.filter(r => r.cat === 'Cañería').reduce((s, r) => s + r.qty, 0);
-      $('mtoSum').textContent = `${rows.length} renglones · ${m.toFixed(1).replace('.', ',')} m de caño`;
-    }
-    // Margen de desperdicio por tipo, solo para el CSV (revisión técnica 14/12). Se guarda en el navegador.
-    const MG_KEY = 'maqueta-skids-mto-margen-v1';
-    const mg = Object.assign({ can: 0, acc: 0, bul: 0 }, store.get(MG_KEY, {}));
-    [['mgCan', 'can'], ['mgAcc', 'acc'], ['mgBul', 'bul']].forEach(([id, k]) => {
-      const el = $(id); if (!el) return;
-      el.value = mg[k];
-      el.addEventListener('change', () => { mg[k] = Math.max(0, Math.min(50, parseFloat(el.value) || 0)); el.value = mg[k]; store.set(MG_KEY, mg); });
-    });
-    const mgOf = r => r.cat === 'Cañería' ? mg.can : r.cat === 'Accesorios y bridas' ? mg.acc : r.cat === 'Bulonería B16.5' ? mg.bul : 0;
-    function mtoCSV() {
-      const rows = mtoRows();
+    function mtoCSV(id) {
       const q = s => `"${String(s).replace(/"/g, '""')}"`;
-      const withMg = mg.can > 0 || mg.acc > 0 || mg.bul > 0;
-      const head = ['Área', 'Origen', 'Fuente', 'Categoría', 'Descripción', 'DN', 'Cantidad', 'Unidad'].concat(withMg ? ['Desperdicio %', 'Cantidad con desperdicio'] : []);
-      const fe = $('mtoEstado') ? $('mtoEstado').options[$('mtoEstado').selectedIndex].text : 'Todos';
-      const meta = [`MTO ${META.proyecto || 'skids'} · ${META.planta || ''} · maqueta ${META.version || ''} · ${hoy()} · estado: ${fe}`];
-      const lines = [meta.map(q).join(';'), head.map(q).join(';')].concat(rows.map(r => {
-        const base = [r.area, r.origen, r.fuente, r.cat, r.desc, r.dn, fmtQ(r), r.unit];
-        if (withMg) {
-          const m = mgOf(r), qq = r.qty * (1 + m / 100);
-          base.push(String(m), r.unit === 'm' ? qq.toFixed(2).replace('.', ',') : String(Math.ceil(qq - 1e-9)));
-        }
-        return base.map(q).join(';');
-      }));
-      return '﻿' + lines.join('\r\n');
+      const head = ['Área', 'Origen', 'Fuente', 'Categoría', 'Descripción', 'DN', 'Cantidad', 'Unidad'];
+      const busca = !id && MQ.q.trim() ? ` · búsqueda: ${MQ.q.trim()}` : '';
+      const meta = [`MTO ${META.proyecto || 'skids'} · ${META.planta || ''} · maqueta ${META.version || ''} · ${hoy()} · ${csvTitulo(id)}${busca}`];
+      return '\ufeff' + [meta, head].concat(mtoRows(id).map(r => [r.area, r.origen, r.fuente, r.cat, r.desc, r.dn, fmtQ(r), r.unit]))
+        .map(f => f.map(q).join(';')).join('\r\n');
     }
-    $('mtoArea').addEventListener('change', renderMTO);
-    $('mtoOrigen').addEventListener('change', renderMTO);
-    if ($('mtoEstado')) $('mtoEstado').addEventListener('change', renderMTO);
-    $('mtoCsv').addEventListener('click', () => download(`MTO-skids-AES-${isoHoy()}.csv`, mtoCSV(), 'text/csv;charset=utf-8'));
-    $('mtoCopy').addEventListener('click', () => {
-      const txt = mtoCSV().replace(/^﻿/, '');
-      const done = () => alertBox('CSV copiado: pegalo en Excel o en la planilla.');
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, () => fallback());
-      else fallback();
-      function fallback() {
-        const ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
-        document.body.appendChild(ta); ta.select();
-        try { document.execCommand('copy'); done(); } catch (e) { alertBox('No se pudo copiar; usá Descargar CSV.'); }
-        ta.remove();
-      }
-    });
-    function cutSheetCSV() {
+    function cutSheetCSV(id) {
       const reg = app.pcfReg;
-      const fa = $('mtoArea').value, fo = $('mtoOrigen').value, fe = ($('mtoEstado') && $('mtoEstado').value) || 'all';
       const q = s => `"${String(s == null ? '' : s).replace(/"/g, '""')}"`;
-      const withMg = mg.can > 0;
       const recs = reg ? [...reg.values()] : [];
       const rows = [];
       const sumByDn = new Map();
@@ -192,9 +136,7 @@
           const area = areaKey(rec.area);
           const isEx = isExistId(rec.id);
           const origen = isEx ? 'Existente' : (rec.src === 'skid' ? 'Skid PCF' : 'Interconexión obra');
-          if (fa !== 'all' && area !== fa) return;
-          if (fo === 'all' ? origen === 'Existente' : origen !== fo) return;
-          if (fe !== 'all' && !stMatch(fe, rec.id)) return;
+          if (!csvEntra(id, { id: rec.id, area, origen })) return;
           const stLbl = ST[stateOf(rec.id)] ? ST[stateOf(rec.id)].n : 'Sin relevar';
           let cutN = 0;
           (rec.comps || []).forEach(c => {
@@ -206,18 +148,14 @@
             totalMm += lMm;
             const dn = inch(c.e[0][3] || 0);
             const spec = c.spec || rec.spec || '';
-            const base = [rec.id, rec.title || rec.ref || '', area, origen, stLbl, String(cutN), dn, String(lMm), spec];
-            if (withMg) base.push(String(mg.can), String(Math.ceil(lMm * (1 + mg.can / 100))));
-            rows.push(base);
+            rows.push([rec.id, rec.title || rec.ref || '', area, origen, stLbl, String(cutN), dn, String(lMm), spec]);
             const sk = `${dn}|${spec}`;
             const cur = sumByDn.get(sk) || { dn, spec, cuts: 0, mm: 0 };
             cur.cuts++; cur.mm += lMm; sumByDn.set(sk, cur);
           });
         });
-      const feTxt = $('mtoEstado') ? $('mtoEstado').options[$('mtoEstado').selectedIndex].text : 'Todos';
-      const meta = [`Hoja de cortes por spool · ${META.proyecto || 'skids'} · ${hoy()} · estado: ${feTxt} · ${rows.length} cortes · ${(totalMm / 1000).toFixed(2).replace('.', ',')} m netos`];
-      const head = ['Spool / Línea', 'Descripción', 'Área', 'Origen', 'Estado', 'Corte N°', 'DN', 'Largo neto (mm)', 'Spec']
-        .concat(withMg ? ['Desperdicio %', 'Largo c/desp. (mm)'] : []);
+      const meta = [`Hoja de cortes por spool · ${META.proyecto || 'skids'} · ${hoy()} · ${csvTitulo(id)} · ${rows.length} cortes · ${(totalMm / 1000).toFixed(2).replace('.', ',')} m netos`];
+      const head = ['Spool / Línea', 'Descripción', 'Área', 'Origen', 'Estado', 'Corte N°', 'DN', 'Largo neto (mm)', 'Spec'];
       const lines = [meta.map(q).join(';'), head.map(q).join(';')].concat(rows.map(r => r.map(q).join(';')));
       if (sumByDn.size) {
         lines.push('');
@@ -226,21 +164,11 @@
           .sort((a, b) => a.dn.localeCompare(b.dn, 'es', { numeric: true }) || a.spec.localeCompare(b.spec, 'es'))
           .forEach(s => {
             const mNet = s.mm / 1000;
-            const mEff = withMg ? mNet * (1 + mg.can / 100) : mNet;
-            lines.push(['', s.dn, s.spec, String(s.cuts), mNet.toFixed(2).replace('.', ','), String(Math.ceil(mEff / 6))].map(q).join(';'));
+            lines.push(['', s.dn, s.spec, String(s.cuts), mNet.toFixed(2).replace('.', ','), String(Math.ceil(mNet / 6))].map(q).join(';'));
           });
       }
       return { csv: '﻿' + lines.join('\r\n'), cuts: rows.length, m: totalMm / 1000 };
     }
-    if ($('mtoCutCsv')) {
-      $('mtoCutCsv').addEventListener('click', () => {
-        const res = cutSheetCSV();
-        if (!res.cuts) { alertBox('No hay cortes de caño para el filtro actual.'); return; }
-        download(`Cortes-spools-AES-${isoHoy()}.csv`, res.csv, 'text/csv;charset=utf-8');
-        alertBox(`Hoja de cortes bajada: ${res.cuts} cortes (${res.m.toFixed(1).replace('.', ',')} m).`);
-      });
-    }
-
     /* =================== 2a. MAPA DE UNIONES =================== */
     // Juntas contadas sobre los PCF dibujados (MaquetaPCF.jointMap): cada encuentro de dos piezas es una junta.
     // Un empalme entre dos líneas va a la interconexión de obra (es la soldadura de campo); si no hay, a la primera.
@@ -269,12 +197,11 @@
     const weldShort = (n, slip) => Object.keys(WD_LBL).filter(t => n[t])
       .map(t => `${n[t]} ${WD_LBL[t]}${t === 'SO' && slip ? ` (${2 * n[t]} cordones)` : ''}`).join(' · ');
     const weldStrip = L => L.length ? `<div class="mq-welds"><b>Uniones:</b> ${esc(weldShort(weldCount(L), true))}</div>` : '';
-    function weldCSV() {
-      const fa = $('mtoArea').value, fo = $('mtoOrigen').value, fe = ($('mtoEstado') && $('mtoEstado').value) || 'all';
+    function weldCSV(id) {
       const q = s => `"${String(s == null ? '' : s).replace(/"/g, '""')}"`;
       const sortId = (a, b) => (a.area + a.id).localeCompare(b.area + b.id, 'es', { numeric: true });
-      const rows = weldList().filter(j => (fa === 'all' || j.area === fa) && (fo === 'all' || j.origen === fo) && (fe === 'all' || stMatch(fe, j.id)))
-        .slice().sort((a, b) => sortId(a, b) || JT_ORDER(a.t) - JT_ORDER(b.t));
+      const rows = weldList().filter(j => csvEntra(id, j))
+        .sort((a, b) => sortId(a, b) || JT_ORDER(a.t) - JT_ORDER(b.t));
       const sum = new Map();
       const out = rows.map(j => {
         const it = items.get(j.id), st = ST[stateOf(j.id)] ? ST[stateOf(j.id)].n : 'Sin relevar';
@@ -282,9 +209,8 @@
         return [j.id, it ? it.name : '', j.area, j.origen, st, j.nro, j.t, WD_NOM[j.t], j.dn, cordones(j.t, 1),
           `${j.ta} ${j.da}`, `${j.tb} ${j.db}`, j.otra, j.p[0], j.p[1], j.p[2]].map(q).join(';');
       });
-      const feTxt = $('mtoEstado') ? $('mtoEstado').options[$('mtoEstado').selectedIndex].text : 'Todos';
       const tot = weldCount(rows);
-      const lines = [[`Mapa de uniones · ${META.proyecto || 'skids'} · ${hoy()} · estado: ${feTxt} · ${rows.length} juntas: ${weldShort(tot, true)}`].map(q).join(';'),
+      const lines = [[`Mapa de uniones · ${META.proyecto || 'skids'} · ${hoy()} · ${csvTitulo(id)} · ${rows.length} juntas: ${weldShort(tot, true)}`].map(q).join(';'),
         ['Spool / Línea', 'Descripción', 'Área', 'Origen', 'Estado', 'Junta N°', 'Tipo', 'Unión', 'DN', 'Cordones', 'Pieza A', 'Pieza B', 'Empalme con', 'X (mm)', 'Y (mm)', 'Z (mm)'].map(q).join(';')].concat(out);
       if (sum.size) {
         lines.push('');
@@ -294,21 +220,31 @@
       }
       return { csv: '﻿' + lines.join('\r\n'), n: rows.length, tot };
     }
-    if ($('mtoWeldCsv')) {
-      $('mtoWeldCsv').addEventListener('click', () => {
-        const res = weldCSV();
-        if (!res.n) { alertBox('No hay uniones para el filtro actual.'); return; }
-        download(`Uniones-spools-AES-${isoHoy()}.csv`, res.csv, 'text/csv;charset=utf-8');
-        alertBox(`Mapa de uniones bajado: ${res.n} juntas (${weldShort(res.tot, true)}).`);
-      });
+    // Los tres botones: van junto a «Ver en 3D» en cada línea y arriba de la lista en las otras vistas
+    const csvBotones = (cortes, uniones) => '<button type="button" class="sm" data-csv="mto">Descargar CSV</button>' +
+      (cortes ? '<button type="button" class="sm" data-csv="cortes" title="Largos de corte de caño en mm">Hoja de cortes (CSV)</button>' : '') +
+      (uniones ? '<button type="button" class="sm" data-csv="uniones" title="Juntas soldadas, pegadas, roscadas y bridadas">Mapa uniones (CSV)</button>' : '');
+    function csvBajar(que, id) {
+      const bajar = (pre, csv) => download(csvNombre(pre, id), csv, 'text/csv;charset=utf-8');
+      if (que === 'mto') {
+        const n = mtoRows(id).length; if (!n) { alertBox('No hay materiales para esta consulta.'); return; }
+        bajar('MTO', mtoCSV(id)); alertBox(`Materiales bajados: ${n} renglones (${csvTitulo(id)}).`);
+      } else if (que === 'cortes') {
+        const c = cutSheetCSV(id); if (!c.cuts) { alertBox('No hay cortes de caño para esta consulta.'); return; }
+        bajar('Cortes', c.csv); alertBox(`Hoja de cortes bajada: ${c.cuts} cortes, ${c.m.toFixed(1).replace('.', ',')} m (${csvTitulo(id)}).`);
+      } else {
+        const u = weldCSV(id); if (!u.n) { alertBox('No hay uniones para esta consulta.'); return; }
+        bajar('Uniones', u.csv); alertBox(`Mapa de uniones bajado: ${u.n} juntas (${csvTitulo(id)}).`);
+      }
     }
 
     /* =================== 2b. CONSULTA RÁPIDA DE MATERIALES =================== */
-    // Totales por skid, por línea o generales, con buscador. Lee el mismo MTO automático (sin margen de desperdicio).
+    // Totales por skid, por línea o generales, con buscador. Lee el mismo MTO automático .
     const MQ = { v: 'gen', q: '', pen: false, open: new Set() };
     const mqAll = () => { if (!MTO) MTO = buildMTO(); return MTO; };
     const mqNum = (x, d) => x.toFixed(d).replace('.', ',');
     const mqNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/½/g, '1/2').replace(/¼/g, '1/4').replace(/¾/g, '3/4').replace(/⅝/g, '5/8');
+    const mqHit = s => { const q = mqNorm(MQ.q.trim()); return !q || q.split(/\s+/).every(w => mqNorm(s).includes(w)); };
     const mqScope = r => r.origen === 'Existente' ? false
       : MQ.v === 'A' ? (r.area === 'Ácido' && r.origen === 'Skid PCF')
       : MQ.v === 'S' ? (r.area === 'Soda' && r.origen === 'Skid PCF')
@@ -371,11 +307,12 @@
       const box = $('mqList'); if (!box) return;
       document.querySelectorAll('#mqChips button').forEach(b => b.classList.toggle('on', b.dataset.v === MQ.v));
       const q = mqNorm(MQ.q.trim());
-      const hit = s => !q || q.split(/\s+/).every(w => mqNorm(s).includes(w));
+      const hit = mqHit;
       if (MQ.v !== 'lin') {
         const rows = mqRowsScoped().filter(r => hit(`${r.desc} ${r.dn} ${r.cat}`)).sort(mqSort);
         // las uniones no se filtran por material: con una búsqueda escrita no se muestran
-        $('mqCards').innerHTML = mqCards(mqTotals(rows)) + (q ? '' : weldStrip(weldList().filter(j => mqScope(j) && (!MQ.pen || stMatch('pen', j.id)))));
+        $('mqCards').innerHTML = mqCards(mqTotals(rows)) + (q ? '' : weldStrip(weldList().filter(j => mqScope(j) && (!MQ.pen || stMatch('pen', j.id))))) +
+          (rows.length ? `<div class="row-btn mq-csv">${csvBotones(!q, !q)}</div>` : '');   // cortes y uniones no se filtran por texto
         let html = '', cat = '';
         rows.forEach(r => { if (r.cat !== cat) { cat = r.cat; html += `<div class="mto-c">${esc(cat)}</div>`; } html += mqRowHtml(Object.assign({}, r, { cat: '' })); });
         // Mostrar cañería existente aparte en General / Interconexión (sin sumar a los totales)
@@ -401,6 +338,7 @@
       const wBy = new Map();
       weldList().forEach(j => { if (!MQ.pen || stMatch('pen', j.id)) (wBy.get(j.id) || wBy.set(j.id, []).get(j.id)).push(j); });
       let html = '', grp = '';
+      const conCanos = new Set([...(app.pcfReg ? app.pcfReg.values() : [])].filter(r => (r.comps || []).some(c => c.t === 'PIPE')).map(r => r.id));
       const renderLine = (id, isEx) => {
         const it = items.get(id), name = it ? it.name : id;
         let L = by.get(id);
@@ -415,7 +353,7 @@
         return `<div class="mq-ln${open ? ' open' : ''}${isEx ? ' mq-ex' : ''}" data-id="${esc(id)}">
           <button type="button" class="mq-lh" data-act="tg"><b>${esc(id)}</b><span>${esc(name !== id ? name : '')}</span><small>${esc((isEx ? 'Existente (no suma) · ' : '') + mqShort(t))}</small></button>
           <div class="mq-lb">${W.length ? `<div class="mq-welds"><b>Uniones:</b> ${esc(weldShort(weldCount(W), true))}</div>` : ''}${[...merged.values()].sort(mqSort).map(mqRowHtml).join('')}
-          ${it ? `<div class="row-btn"><button type="button" class="sm" data-act="ver">Ver en 3D</button></div>` : ''}</div></div>`;
+          ${it ? `<div class="row-btn"><button type="button" class="sm" data-act="ver">Ver en 3D</button>${csvBotones(conCanos.has(id), W.length)}</div>` : ''}</div></div>`;
       };
       normIds.forEach(id => {
         const it = items.get(id);
@@ -437,6 +375,7 @@
       $('mqChips').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; MQ.v = b.dataset.v; renderMQ(); });
       $('mqQ').addEventListener('input', () => { MQ.q = $('mqQ').value; renderMQ(); });
       $('mqPen').addEventListener('change', () => { MQ.pen = $('mqPen').checked; renderMQ(); });
+      $('mat-mq').addEventListener('click', e => { const b = e.target.closest('[data-csv]'); if (b) csvBajar(b.dataset.csv, (b.closest('.mq-ln') || { dataset: {} }).dataset.id); });
       $('mqList').addEventListener('click', e => {
         const ln = e.target.closest('.mq-ln'); if (!ln) return;
         const id = ln.dataset.id, act = e.target.closest('[data-act]');

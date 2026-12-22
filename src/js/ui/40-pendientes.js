@@ -225,7 +225,7 @@
         });
         punchGuardar(); renderPunch();
       }
-      MTO_DIRTY = true; if (curTab === 'mto') renderMTO();
+      if (curTab === 'mto' && matSub === 'mq') renderMQ();
       const nC = j.comisionado ? comisImport(j.comisionado) : 0;
       const nB = Array.isArray(j.bocas_aceptadas) ? bocasImport(j.bocas_aceptadas) : 0;
       const parts = [];

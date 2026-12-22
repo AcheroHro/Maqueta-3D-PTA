@@ -207,7 +207,6 @@
     <div class="tabp" id="tab-mto" hidden>
       <div class="chips" id="matSub">
         <button type="button" data-s="mq" class="on">Consulta</button>
-        <button type="button" data-s="mt">MTO</button>
         <button type="button" data-s="boc">Bocas</button>
         <button type="button" data-s="pcf">PCF</button>
       </div>
@@ -217,23 +216,7 @@
       <div class="mq-f"><input type="search" id="mqQ" placeholder="Buscar línea o material (ej.: L07, brida 2, caño 1 1/2)" autocomplete="off"><label class="chk"><input type="checkbox" id="mqPen"> Solo lo que falta montar</label></div>
       <div id="mqCards"></div>
       <div id="mqList"></div>
-      </div>
-      <div id="mat-mt" hidden>
-      <div class="sec-h">MTO automático (en vivo desde el modelo)</div>
-      <div class="mto-f">
-        <label>Área <select id="mtoArea"><option value="all">Todas</option><option value="Ácido">Ácido</option><option value="Soda">Soda</option><option value="Común">Común</option></select></label>
-        <label>Origen <select id="mtoOrigen"><option value="all">Todos (a montar)</option><option value="Skid PCF">Skid PCF</option><option value="Interconexión obra">Interconexión obra</option><option value="Existente">Existente (no suma)</option></select></label>
-        <label>Estado <select id="mtoEstado"><option value="all">Todos</option><option value="pen" title="Pendiente, presentado o sin relevar">Solo pendientes</option><option value="mon">Solo montados</option></select></label>
-      </div>
-      <div class="mto-mg" title="Solo se agrega al CSV; la tabla muestra la cantidad del modelo">Desperdicio para el CSV:
-        <label>Caño <input type="number" id="mgCan" min="0" max="50" step="1" value="0">%</label>
-        <label>Accesorios <input type="number" id="mgAcc" min="0" max="50" step="1" value="0">%</label>
-        <label>Bulonería <input type="number" id="mgBul" min="0" max="50" step="1" value="0">%</label>
-      </div>
-      <div class="row-btn"><button type="button" id="mtoCsv" class="sm">Descargar CSV</button><button type="button" id="mtoCopy" class="sm">Copiar CSV</button><button type="button" id="mtoCutCsv" class="sm" title="Planilla de cortes de caño en mm por spool y línea (CSV para taller)">Hoja de cortes (CSV)</button><button type="button" id="mtoWeldCsv" class="sm" title="Juntas soldadas, pegadas, roscadas y bridadas por spool y línea, con el resumen por tipo y diámetro (respeta Área, Origen y Estado)">Mapa uniones (CSV)</button></div>
-      <div id="mtoSum"></div>
-      <div id="mtoTable"></div>
-      <div class="mto-n">Skids: componentes de tus PCF tal como quedaron en obra (sin las válvulas eliminadas). Interconexión: tus spools PCF; lo relevado sin PCF figura como «estimado del modelo». Bulonería: espárragos A193 B7 y tuercas 2H por unión bridada, según ASME B16.5 Cl.150. Sin margen de pérdida ni corte.</div>
+      <div class="mto-n">Skids: componentes de tus PCF como quedaron en obra. Interconexión: tus spools PCF; lo relevado sin PCF se mide sobre el modelo. Bulonería: espárragos A193 B7 y tuercas 2H según ASME B16.5 Cl.150. Sin desperdicio.</div>
       </div>
       <div id="mat-boc" hidden>
     <details class="av-det" id="bocBox">
