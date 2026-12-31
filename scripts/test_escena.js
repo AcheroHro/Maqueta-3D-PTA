@@ -218,6 +218,18 @@ async function sacarFoto() {
       pide('cuerpo TK-01 en Z', es('TK-01 ·'), 2, 463.8, 2163.8);
       pide('larguero soda en Y', es('Larguero base UPN 100 L=5135'), 1, -7529, -2394);
       if (d.equipos.map(e => e.tag).sort().join() !== 'P-1007A,P-1007B,P-1057A,P-1057B,TK-01,TK-02') mal.push('equipos: ' + d.equipos.map(e => e.tag));
+      // Bateas: interior 2840 × 8050, corona +400, y piso terminado de 120 a 80 mm sobre el fondo de cada una
+      const bat = (l, x, fondo) => {
+        const b = d.bateas.find(q => q.lado === l);
+        if (!b) { mal.push('falta la batea ' + l); return; }
+        const en = id => b.puntos.find(q => q.id === id).p.join();
+        [['ext1', [x - 150, -8200, 400]], ['ext4', [x + 2990, 150, 400]], ['int1', [x, -8050, 400]], ['int4', [x + 2840, 0, 400]],
+          ['piso1', [x, -8050, fondo + 120]], ['piso4', [x + 2840, 0, fondo + 80]], ['canal1', [x + 2665, -8050, fondo + 80]], ['res', [x + 2595, -5400, fondo + 80]]]
+          .forEach(([id, p]) => { if (en(id) !== p.join()) mal.push(`batea ${l} ${id}: ${en(id)} en vez de ${p}`); });
+        const z = b.partes.filter(p => p.que === 'tapial').flatMap(p => p.v.filter((_, j) => j % 3 === 2));
+        if (Math.min(...z) !== fondo * 10 || Math.max(...z) !== 4000) mal.push(`tapial ${l}: ${Math.min(...z)} a ${Math.max(...z)}`);
+      };
+      bat('A', 0, 0); bat('S', 4000, 280);
       if (d.piezas.some(p => /^(Cañería|Brida|Codo|Te) .*SK[AS]-L/.test(p.nombre))) mal.push('hay cañería PCF entre los equipos');
       return mal;
     });

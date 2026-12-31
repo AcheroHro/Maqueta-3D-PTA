@@ -154,13 +154,14 @@ del encabezado). Si falla, el PR lo muestra en rojo con el detalle en la pestañ
 
 ### 5 bis. Equipos para los planos 2D de Hro-plant-3d
 **Material → PCF → Descargar equipos** baja `equipos-maqueta-AAAA-MM-DD.json` con lo que no sale en ningún PCF: tanques con sus
-bases, bombas, estructura de los skids y lo relevado sin PCF (succión, visores, instrumentos). En Hro-plant-3d se carga en
+bases, bombas, estructura de los skids y lo relevado sin PCF (succión, visores, instrumentos) y las bateas (tapial, piso con su pendiente, canaleta y resumidero). En Hro-plant-3d se carga en
 Planos 2D y aparece en el PDF y el DXF junto con la cañería, siempre que las líneas se hayan exportado con coordenadas **De planta**.
 
 - Son las mismas coordenadas de los PCF de planta (mm, Z arriba). Sale con la maqueta armada aunque la vista esté en despiece.
-- No van bateas, muros, piso, internos de los tanques, bandejas ni espárragos.
+- No van muros, pasillo, el hormigón de abajo de las bateas, internos de los tanques, bandejas ni espárragos.
+- Las bateas van en `bateas`, aparte de `piezas`, con los puntos que se pueden acotar. El tapial sale desde el fondo de la batea.
 - Una pieza nueva entra sola si está en las capas tanques, bases, estructura u obra, o si es una bomba (`Bomba…` en su nombre).
-- Pruebas: `scripts/test_equipos_export.js` (sin navegador) y las medidas de tanques y larguero en `scripts/test_escena.js`.
+- Pruebas: `scripts/test_equipos_export.js` (sin navegador) y las medidas de tanques, larguero y bateas en `scripts/test_escena.js`.
 
 ### 6. Informe de obra y resumen para WhatsApp
 En **Avance** hay dos botones:

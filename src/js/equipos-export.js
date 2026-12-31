@@ -1,7 +1,7 @@
 /*
  * Exportador de equipos y estructura para los planos 2D de Hro-plant-3d (funciones puras, sin DOM).
  * Saca de la escena lo que no viene de un PCF: tanques con sus bases, bombas, estructura de los skids y lo que se
- * relevó en obra sin PCF (succión, visores, instrumentos). La cañería PCF no va: esa se exporta como PCF.
+ * relevó en obra sin PCF (succión, visores, instrumentos) y las bateas. La cañería PCF no va: esa se exporta como PCF.
  * Cada pieza sale como cuerpos convexos en coordenadas de planta (mm, Z arriba, las mismas del PCF «De planta»),
  * así el plano se dibuja con su contorno real y calza con la cañería.
  */
@@ -13,6 +13,11 @@
   const FORMATO = 'maqueta-equipos', VERSION = 1;
   /** Capa de la maqueta → qué es en el plano */
   const CLASE = { tk: 'tanque', bas: 'tanque', est: 'estructura', val: 'bomba', obra: 'obra' };
+  /** Partes de la batea que van al plano. El hormigón de abajo y el resto de la obra civil no: su profundidad no está medida */
+  const BATEA = {
+    'Muro perimetral de batea': 'tapial', 'Platea nueva con pendiente única': 'piso', 'Franja de piso junto al tapial (150 mm)': 'piso',
+    'Canaleta de descarga 50 mm': 'canaleta', 'Resumidero de batea': 'resumidero'
+  };
   /** Una parte suelta más chica que esto (mm) no se ve en un plano */
   const MIN_MM = 1;
   /** Hasta cuánto se puede hundir una cara para tratarla como convexa (m) */
@@ -28,6 +33,7 @@
       let capa = null, info = null;
       for (let p = o; p; p = p.parent) { const u = p.userData || {}; capa = capa || u.layer; info = info || u.info; }
       const nombre = (info && info.t) || '';
+      if (capa === 'civ' && BATEA[nombre]) { out.push({ capa, nombre, geo: o.geometry, m: o.matrixWorld.clone() }); return; }
       if (!CLASE[capa]) return;
       if (capa === 'val' && !/^Bomba/.test(nombre)) return;   // las válvulas salen en el PCF
       if (capa === 'obra' && deLinea.has(o)) return;
@@ -104,12 +110,42 @@
   /** De la maqueta (m, Y arriba) a planta (décimas de mm, Z arriba): la misma cuenta que los PCF */
   const planta = p => [Math.round(p.x * 1e4), Math.round(-p.z * 1e4), Math.round(p.y * 1e4)];
 
+  /** Mínimo y máximo de cada eje de una lista de puntos seguidos */
+  const rango = vs => [0, 1, 2].map(i => {
+    let a = Infinity, b = -Infinity;
+    vs.forEach(v => { for (let k = i; k < v.length; k += 3) { a = Math.min(a, v[k]); b = Math.max(b, v[k]); } });
+    return [a, b];
+  });
+
+  /** Una batea: sus partes y los puntos que se pueden acotar. El tapial se corta en el fondo (décimas de mm) */
+  function batea(lado, partes, fondo) {
+    const de = que => partes.filter(p => p.que === que).map(p => p.v);
+    ['tapial', 'piso', 'canaleta', 'resumidero'].forEach(q => { if (!de(q).length) throw new Error(`A la batea ${lado} le falta: ${q}`); });
+    partes.filter(p => p.que === 'tapial').forEach(p => p.v.forEach((x, i) => { if (i % 3 === 2 && x < fondo) p.v[i] = fondo; }));
+    const T = rango(de('tapial')), P = rango(de('piso')), C = rango(de('canaleta')), R = rango(de('resumidero'));
+    const corona = T[2][1], medio = r => (r[0] + r[1]) / 2;
+    // Nivel del piso terminado en una X: el punto más alto que tiene ahí
+    const piso = x => Math.max(...de('piso').flatMap(v => v.filter((_, i) => i % 3 === 2 && v[i - 2] === x)));
+    const puntos = [], punto = (id, ...p) => puntos.push({ id, p: p.map(x => Math.round(x) / 10) });
+    ['1', '2', '3', '4'].forEach((n, i) => {
+      const [a, b] = [i & 1, i >> 1];
+      punto('ext' + n, T[0][a], T[1][b], corona);
+      punto('int' + n, P[0][a], P[1][b], corona);
+      punto('piso' + n, P[0][a], P[1][b], piso(P[0][a]));
+    });
+    const borde = piso(C[0][0]);
+    punto('canal1', medio(C[0]), C[1][0], borde); punto('canal2', medio(C[0]), C[1][1], borde);
+    punto('res', medio(R[0]), medio(R[1]), borde);
+    return { lado, rotulo: lado === 'A' ? 'BATEA ÁCIDO' : 'BATEA SODA', partes, puntos };
+  }
+
   /**
-   * Archivo para Hro-plant-3d. `medio`: X de planta (mm) que separa el lado ácido del lado soda.
+   * Archivo para Hro-plant-3d. `medio`: X de planta (mm) que separa el lado ácido del lado soda; `fondo`: nivel (mm) del
+   * fondo de cada batea. Las bateas van aparte de las piezas: una app que no las conoce lee el resto igual.
    * Cada pieza: nombre, clase, lado, v = puntos seguidos (x, y, z en décimas de mm) y s = cuerpos convexos por índice.
    */
-  function armar(THREE, lista, { medio, proyecto = '', creado = '' }) {
-    const piezas = [];
+  function armar(THREE, lista, { medio, fondo = { A: 0, S: 0 }, proyecto = '', creado = '' }) {
+    const piezas = [], civil = { A: [], S: [] };
     lista.forEach(it => {
       const c = cuerpos(THREE, it.geo);
       if (!c.s.length) return;
@@ -117,6 +153,7 @@
       const pts = usados.map(k => planta(c.v[k].clone().applyMatrix4(it.m)));
       if (pts.some(p => p.some(x => !Number.isFinite(x)))) throw new Error(`Medida inválida en «${it.nombre || it.capa}»`);
       const xs = pts.map(p => p[0]), lado = (Math.min(...xs) + Math.max(...xs)) / 20 < medio ? 'A' : 'S';
+      if (it.capa === 'civ') { civil[lado].push({ que: BATEA[it.nombre], v: pts.flat(), s: c.s.map(l => l.map(k => nuevo.get(k))) }); return; }
       const bomba = /P-\d+[A-Z]/.exec(it.nombre);
       const rotulo = it.capa === 'tk' ? (lado === 'A' ? 'TK-01' : 'TK-02')
         : it.capa === 'val' ? (bomba ? bomba[0] : 'BOMBA')
@@ -133,7 +170,8 @@
       const suyas = piezas.filter(p => p.rotulo === tag), cuerpo = suyas.filter(p => p.nombre.startsWith(`${tag} ·`));
       return { tag, centro: caja(cuerpo.length ? cuerpo : suyas) };
     });
-    return { formato: FORMATO, version: VERSION, proyecto, creado, equipos, piezas };
+    const bateas = ['A', 'S'].filter(l => civil[l].length).map(l => batea(l, civil[l], Math.round(fondo[l] * 10)));
+    return { formato: FORMATO, version: VERSION, proyecto, creado, equipos, piezas, bateas };
   }
 
   return { FORMATO, VERSION, juntar, cuerpos, armar };

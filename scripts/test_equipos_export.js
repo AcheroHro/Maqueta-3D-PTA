@@ -68,5 +68,27 @@ ok('centro del tanque: el del cuerpo, sin boquillas', JSON.stringify(d.equipos.f
 ok('lados', d.piezas.map(p => p.lado).join('') === 'SSA');
 ok('índices dentro de los puntos', d.piezas.every(p => p.s.every(l => l.every(k => k >= 0 && k * 3 + 2 < p.v.length))));
 
+/* Batea: se corta en el fondo, con sus puntos; el hormigón de abajo y los muros de la planta no van; sin sus partes avisa */
+const civ = new THREE.Scene();
+const caja = (t, x0, x1, y0, y1, z0, z1) => poner(civ, new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), 'civ', t, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+caja('Muro perimetral de batea', 3.85, 4, -0.55, 0.4, -0.15, 8.2);
+caja('Muro perimetral de batea', 6.84, 6.99, -0.55, 0.4, -0.15, 8.2);
+caja('Platea nueva con pendiente única', 4, 6.64, 0.28, 0.38, 0, 8.05);
+caja('Franja de piso junto al tapial (150 mm)', 6.69, 6.84, 0.23, 0.36, 0, 8.05);
+caja('Resumidero de batea', 6.5, 6.69, 0, 0.285, 5.25, 5.55);
+caja('Base de hormigón existente', 4, 6.5, -0.55, 0.28, 0, 8.05);
+caja('Pasillo central de circulación', 3, 3.85, -0.55, 0.2, 0, 8);
+const conCivil = () => { civ.updateMatrixWorld(true); return E.armar(THREE, E.juntar(civ, new Map()), { medio: 3400, fondo: { A: 0, S: 280 } }); };
+let aviso = ''; try { conCivil(); } catch (e) { aviso = e.message; }
+ok('batea incompleta: avisa', /canaleta/.test(aviso), aviso);
+caja('Canaleta de descarga 50 mm', 6.64, 6.69, 0.23, 0.33, 0, 8.05);
+const B = conCivil();
+ok('batea aparte de las piezas', B.piezas.length === 0 && B.bateas.length === 1 && B.bateas[0].lado === 'S' && B.bateas[0].partes.length === 6);
+const zT = B.bateas[0].partes.filter(p => p.que === 'tapial').flatMap(p => p.v.filter((_, j) => j % 3 === 2));
+ok('tapial desde el fondo hasta la corona', Math.min(...zT) === 2800 && Math.max(...zT) === 4000);
+const pt = id => B.bateas[0].puntos.find(p => p.id === id).p.join();
+ok('puntos de la batea', pt('ext1') === '3850,-8200,400' && pt('int4') === '6840,0,400' && pt('piso1') === '4000,-8050,380' && pt('piso2') === '6840,-8050,360' && pt('res') === '6595,-5400,380', JSON.stringify(B.bateas[0].puntos));
+ok('sin obra civil no hay bateas', d.bateas.length === 0);
+
 if (mal.length) { console.error('Exportador de equipos:\n  ' + mal.join('\n  ')); process.exit(1); }
 console.log('Exportador de equipos · perfiles, mallas, coordenadas de planta y despiece: OK');
