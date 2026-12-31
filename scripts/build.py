@@ -141,12 +141,12 @@ def run_pcf_test() -> None:
     print("OK · Prueba PCF: " + (last[-1] if last else "sin salida"))
 
 
-def run_equipos_test() -> None:
-    r = subprocess.run(["node", str(ROOT / "scripts" / "test_equipos_export.js")], capture_output=True, text=True)
+def run_planos_test() -> None:
+    r = subprocess.run(["node", str(ROOT / "scripts" / "test_planos_escena.js")], capture_output=True, text=True)
     if r.stdout.strip():
         print(r.stdout.strip())
     if r.returncode != 0:
-        raise SystemExit("ERROR · la prueba del exportador de equipos no pasa:\n" + r.stderr.strip())
+        raise SystemExit("ERROR · la prueba de los planos no pasa:\n" + r.stderr.strip())
 
 
 def run_scene_test(estricto: bool = False) -> None:
@@ -171,14 +171,15 @@ def build(con_prueba: bool = True, estricto: bool = False) -> None:
     scene_js, scene_spans = join_parts("scene")
     ui_js, ui_spans = join_parts("ui")
     pcf_js = read_text(SRC / "js" / "pcf-export.js")
-    equipos_js = read_text(SRC / "js" / "equipos-export.js")
+    planos_js = read_text(SRC / "js" / "planos-escena.js")
+    motor_js = read_text(VENDOR / "planos-motor.js")
 
     if con_prueba:
         if node_ok():
             check_syntax("scene", scene_js, scene_spans)
             check_syntax("ui", ui_js, ui_spans)
             run_pcf_test()
-            run_equipos_test()
+            run_planos_test()
         elif estricto:
             raise SystemExit("ERROR · --estricto: no está Node.js, no se pudo revisar la sintaxis ni correr las pruebas")
         else:
@@ -208,7 +209,8 @@ def build(con_prueba: bool = True, estricto: bool = False) -> None:
         "/*__THREE_BUNDLE__*/": three_bundle,
         "/*__MAQUETA_DATA__*/": data_js,
         "/*__PCF_EXPORT_JS__*/": pcf_js,
-        "/*__EQUIPOS_EXPORT_JS__*/": equipos_js,
+        "/*__PLANOS_ESCENA_JS__*/": planos_js,
+        "/*__PLANOS_MOTOR_JS__*/": motor_js,
         "/*__SCENE_JS__*/": scene_js,
         "/*__UI_JS__*/": ui_js,
     }

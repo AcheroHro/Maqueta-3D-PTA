@@ -206,34 +206,61 @@ async function sacarFoto() {
       return mal;
     });
     if (val.length) throw new Error('Simulador de válvulas (src/js/ui/80-simulador-valvulas.js):\n  ' + val.join('\n  '));
-    // Equipos para los planos 2D: medidas de tanque, bombas y perfiles, y que el despiece (acá al 100%) no los corra
-    const eq = await page.evaluate(() => {
-      const d = window.__equiposPlano(), mal = [];
-      const caja = ps => [0, 1, 2].map(i => { const x = ps.flatMap(p => p.v.filter((_, j) => j % 3 === i)); return [Math.min(...x) / 10, Math.max(...x) / 10]; });
-      const pide = (n, ps, eje, a, b) => { if (!ps.length) { mal.push('falta ' + n); return; } const c = caja(ps)[eje]; if (Math.abs(c[0] - a) > 0.15 || Math.abs(c[1] - b) > 0.15) mal.push(`${n}: ${c} en vez de ${a},${b}`); };
-      const es = t => d.piezas.filter(p => p.nombre.startsWith(t));
-      pide('cuerpo TK-02 en X', es('TK-02 ·'), 0, 4750, 6050);
-      pide('cuerpo TK-02 en Y', es('TK-02 ·'), 1, -1500, -200);
-      pide('cuerpo TK-02 en Z', es('TK-02 ·'), 2, 743.8, 2443.8);
-      pide('cuerpo TK-01 en Z', es('TK-01 ·'), 2, 463.8, 2163.8);
-      pide('larguero soda en Y', es('Larguero base UPN 100 L=5135'), 1, -7529, -2394);
-      if (d.equipos.map(e => e.tag).sort().join() !== 'P-1007A,P-1007B,P-1057A,P-1057B,TK-01,TK-02') mal.push('equipos: ' + d.equipos.map(e => e.tag));
+    // Planos ortogonales: medidas de tanques, bombas, perfiles y bateas, que el despiece (acá al 100%) no los corra, la
+    // cañería completa y una lámina con una cota elegida tocando
+    const pla = await page.evaluate(async () => {
+      const mal = [], U = window.__planosUI, $ = id => document.getElementById(id);
+      const listo = async () => { for (let i = 0; i < 400; i++) { await new Promise(r => setTimeout(r, 50)); const e = U.estado(); if (e.M0 && !e.ocupado && e.sel) return; } mal.push('no terminó de armarse'); };
+      if (!U) return ['no está la pantalla de planos'];
+      document.querySelector('#matSub [data-s="pla"]').click();
+      $('btnPlanos').click(); await listo();
+      const { M0 } = U.estado(), un = id => M0.unidades.find(u => u.id === id);
+      const caja = its => ['x', 'y', 'z'].map(k => { const v = its.flatMap(i => i.solids.flat()).map(q => q[k]); return [Math.min(...v), Math.max(...v)]; });
+      const pide = (n, its, eje, a, b) => { if (!its || !its.length) { mal.push('falta ' + n); return; } const c = caja(its)[eje]; if (Math.abs(c[0] - a) > 0.15 || Math.abs(c[1] - b) > 0.15) mal.push(`${n}: ${c} en vez de ${a},${b}`); };
+      const cuerpo = t => { const u = un('Tanques|' + t); return u && u.items.filter(i => i.center); };
+      pide('cuerpo TK-02 en X', cuerpo('TK-02'), 0, 4750, 6050);
+      pide('cuerpo TK-02 en Y', cuerpo('TK-02'), 1, -1500, -200);
+      pide('cuerpo TK-02 en Z', cuerpo('TK-02'), 2, 743.8, 2443.8);
+      pide('cuerpo TK-01 en Z', cuerpo('TK-01'), 2, 463.8, 2163.8);
+      const est = M0.unidades.find(u => u.grupo === 'Estructura' && u.zona === 'Soda');
+      pide('estructura soda en X', est && est.items, 0, 5299, 5901);
+      const bombas = M0.unidades.filter(u => u.grupo === 'Bombas').map(u => u.nombre).join();
+      if (bombas !== 'P-1007A,P-1007B,P-1057A,P-1057B') mal.push('bombas: ' + bombas);
+      if (M0.unidades.some(u => !u.zona)) mal.push('piezas sin zona: ' + M0.unidades.filter(u => !u.zona).map(u => u.id));
       // Bateas: interior 2840 × 8050, corona +400, y piso terminado de 120 a 80 mm sobre el fondo de cada una
-      const bat = (l, x, fondo) => {
-        const b = d.bateas.find(q => q.lado === l);
-        if (!b) { mal.push('falta la batea ' + l); return; }
-        const en = id => b.puntos.find(q => q.id === id).p.join();
+      const bat = (z, x, fondo) => {
+        const b = un('Bateas|Batea ' + z);
+        if (!b) { mal.push('falta la batea ' + z); return; }
+        const en = id => b.items[0].points.find(q => q.key.endsWith(':' + id)).p.join();
         [['ext1', [x - 150, -8200, 400]], ['ext4', [x + 2990, 150, 400]], ['int1', [x, -8050, 400]], ['int4', [x + 2840, 0, 400]],
           ['piso1', [x, -8050, fondo + 120]], ['piso4', [x + 2840, 0, fondo + 80]], ['canal1', [x + 2665, -8050, fondo + 80]], ['res', [x + 2595, -5400, fondo + 80]]]
-          .forEach(([id, p]) => { if (en(id) !== p.join()) mal.push(`batea ${l} ${id}: ${en(id)} en vez de ${p}`); });
-        const z = b.partes.filter(p => p.que === 'tapial').flatMap(p => p.v.filter((_, j) => j % 3 === 2));
-        if (Math.min(...z) !== fondo * 10 || Math.max(...z) !== 4000) mal.push(`tapial ${l}: ${Math.min(...z)} a ${Math.max(...z)}`);
+          .forEach(([id, p]) => { if (en(id) !== p.join()) mal.push(`batea ${z} ${id}: ${en(id)} en vez de ${p}`); });
+        pide('tapial ' + z, b.items.slice(0, 1), 2, fondo, 400);
       };
-      bat('A', 0, 0); bat('S', 4000, 280);
-      if (d.piezas.some(p => /^(Cañería|Brida|Codo|Te) .*SK[AS]-L/.test(p.nombre))) mal.push('hay cañería PCF entre los equipos');
+      bat('Ácido', 0, 0); bat('Soda', 4000, 280);
+      if (M0.malas.length || M0.avisos.length) mal.push('cañería: ' + M0.malas.concat(M0.avisos));
+      const L = new Set([...M0.graph.components.values()].map(c => c.parameters.lineNumber));
+      if (L.size !== U.estado().lineas) mal.push(`líneas en los planos: ${L.size} de ${U.estado().lineas}`);
+      // Zona, hoja del perfil, y una cota entre las dos bombas con dos toques
+      [...$('plaZonas').children].find(b => b.dataset.z === 'Soda').click(); await listo();
+      const i = U.estado().hojas.findIndex(h => /^Perfil/.test(h.name));
+      if (i < 0) return mal.concat('no está la hoja del perfil');
+      $('plaHojas').children[i].click();
+      document.querySelector('#plaCotas [data-c="dim"]').click();
+      const toca = k => {
+        const h = U.estado().hojas[i], r = $('plaPapelV').getBoundingClientRect(), p = h.dimTargets[0].points.find(q => q.key === k).at;
+        $('plaPapelV').dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + p[0] * r.width / h.width, clientY: r.top + (h.height - p[1]) * r.width / h.width }));
+      };
+      toca('r:P-1057A'); toca('r:P-1057B');
+      await new Promise(r => setTimeout(r, 750)); await listo();
+      if (!U.estado().hojas[i].prims.some(p => p.k === 'text' && p.s === '1296')) mal.push('no salió la cota de 1296 entre las bombas de soda');
+      if ($('plaDxf').disabled || $('plaPdf').disabled) mal.push('no deja bajar el plano');
+      $('plaX').click();
+      if (!$('planosDlg').hidden) mal.push('no cierra');
+      localStorage.removeItem('maqueta-planos-v1');
       return mal;
     });
-    if (eq.length) throw new Error('Equipos para planos 2D (src/js/equipos-export.js):\n  ' + eq.join('\n  '));
+    if (pla.length) throw new Error('Planos ortogonales (src/js/planos-escena.js y ui/75-planos.js):\n  ' + pla.join('\n  '));
     // Pestañas: cada una abre solo su contenido, volver a tocarla cierra el panel y el cuadro de datos aparece solo con una pieza
     const tabs = await page.evaluate(() => {
       const mal = [], side = document.getElementById('side'), bs = [...document.querySelectorAll('#ctlTabs button')];

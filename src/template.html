@@ -209,6 +209,12 @@
         <button type="button" data-s="mq" class="on">Consulta</button>
         <button type="button" data-s="boc">Bocas</button>
         <button type="button" data-s="pcf">PCF</button>
+        <button type="button" data-s="pla">Planos</button>
+      </div>
+      <div id="mat-pla" hidden>
+        <div class="sec-h">Planos ortogonales</div>
+        <div class="mto-n">Planta y elevaciones a escala con los equipos y las cañerías de la maqueta, para AutoCAD (DXF) o para imprimir (PDF). Elegís qué líneas y equipos van, y las cotas tocando el plano.</div>
+        <div class="mas-l"><button type="button" id="btnPlanos" aria-controls="planosDlg">Hacer un plano</button></div>
       </div>
       <div id="mat-mq">
       <div class="sec-h">Consulta rápida de materiales</div>
@@ -230,10 +236,6 @@
         <div class="sec-h">Exportar a Plant 3D</div>
         <div class="mto-n">Elegís líneas de skid o spools de obra tocándolos en la maqueta y bajás sus archivos .pcf.</div>
         <div class="mas-l"><button type="button" id="btnPcf" aria-controls="pcfDlg">Exportar PCF</button></div>
-        <div class="sec-h">Equipos para planos 2D</div>
-        <div class="mto-n">Baja en un archivo los tanques, las bombas, la estructura y lo relevado sin PCF. En Hro-plant-3d se carga en Planos 2D y sale en el PDF y el DXF, junto con la cañería.</div>
-        <div class="mas-l"><button type="button" id="btnEquipos">Descargar equipos</button></div>
-        <div id="eqStatus" class="mto-n" aria-live="polite"></div>
     <details class="av-det" id="pcfPrevBox" open>
       <summary>Previsualizar spool .pcf en 3D</summary>
       <div id="pcfDrop" style="border:1.5px dashed var(--line);border-radius:6px;padding:8px;text-align:center;font-size:13px;color:var(--mute);cursor:pointer;margin:6px 0">
@@ -353,6 +355,56 @@
 
 <div id="info"></div>
 
+<section id="planosDlg" class="pla" role="dialog" aria-modal="true" aria-labelledby="plaTit" data-v="opc" hidden>
+  <div class="pla-h">
+    <b id="plaTit">Planos</b>
+    <div class="pla-ver" id="plaVer"><button type="button" data-v="opc" class="on">Elegir</button><button type="button" data-v="pla">Ver plano</button></div>
+    <button type="button" id="plaDxf" class="pla-ok" disabled>DXF</button>
+    <button type="button" id="plaPdf" class="pla-ok" disabled>PDF</button>
+    <button type="button" id="plaX" aria-label="Cerrar planos">✕</button>
+  </div>
+  <div class="pla-opc" id="plaOpc">
+    <div class="sec-h">Qué va en el plano</div>
+    <div class="chips" id="plaZonas"></div>
+    <div id="plaLista"></div>
+    <div class="mto-n" id="plaNoVan"></div>
+    <div class="sec-h">Hoja</div>
+    <div class="pla-c">
+      <label>Vistas<select id="plaTipo"></select></label>
+      <label>Papel<select id="plaPapel"></select></label>
+      <label>Escala<select id="plaEscala"></select></label>
+    </div>
+    <label class="chk"><input type="checkbox" id="plaRot"> Nombre de cada línea</label>
+    <label class="chk"><input type="checkbox" id="plaMat"> Lista de materiales</label>
+    <label class="chk"><input type="checkbox" id="plaUnif"> Cañería en una sola línea</label>
+    <div class="sec-h">Rótulo</div>
+    <div class="pla-c">
+      <label class="an">Proyecto<input type="text" id="plaProy" autocomplete="off"></label>
+      <label class="an">Nombre del plano<input type="text" id="plaNombre" autocomplete="off" placeholder="Lo elegido arriba"></label>
+      <label>N° de plano<input type="text" id="plaNum" autocomplete="off"></label>
+      <label>Revisión<input type="text" id="plaRev" autocomplete="off"></label>
+      <label class="an">Dibujó<input type="text" id="plaDib" autocomplete="off"></label>
+    </div>
+  </div>
+  <div class="pla-v">
+    <div class="pla-b">
+      <div class="chips" id="plaHojas"></div>
+      <div class="pla-z"><button type="button" id="plaMenos" aria-label="Alejar">−</button><button type="button" id="plaZoom" aria-label="Ver la hoja entera">100%</button><button type="button" id="plaMas" aria-label="Acercar">+</button></div>
+    </div>
+    <div class="pla-b" id="plaCotas">
+      <button type="button" data-c="dim">Cota</button><button type="button" data-c="level">Nivel</button><button type="button" data-c="tot">Totales</button>
+      <select id="plaCotaLin" aria-label="Acotar una línea"></select>
+      <button type="button" data-c="all">Todas</button><button type="button" data-c="none">Ninguna</button><button type="button" data-c="undo">Deshacer</button>
+      <button type="button" data-c="flip" hidden></button>
+    </div>
+    <div class="pla-e" id="plaEstado" role="status"></div>
+    <div class="pla-e pla-mal" id="plaAviso" hidden></div>
+    <div class="pla-m" id="plaMesa">
+      <div class="pla-p" id="plaPapelV" hidden><div id="plaSvg"></div><div id="plaCapa"></div></div>
+      <div class="mto-n" id="plaVacio" hidden></div>
+    </div>
+  </div>
+</section>
 
 <script>
 /*__THREE_BUNDLE__*/
@@ -364,7 +416,10 @@
 /*__PCF_EXPORT_JS__*/
 </script>
 <script>
-/*__EQUIPOS_EXPORT_JS__*/
+/*__PLANOS_ESCENA_JS__*/
+</script>
+<script>
+/*__PLANOS_MOTOR_JS__*/
 </script>
 <script>
 /*__SCENE_JS__*/

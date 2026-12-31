@@ -14,12 +14,13 @@ Maqueta 3D CAD interactiva **100% offline** para seguimiento de montaje, control
 - `src/js/scene/` — Escena 3D Three.js, en partes que `build.py` junta en orden en un solo `scene.js`:
   `00-base` (renderer, cámara, luces, materiales y `PIPE_SPEC_TABLE`, la tabla única de diámetros, bridas, largos de válvula y codos SW por DN), `10-biblioteca-valvulas-accesorios` (también los modelos de válvula de los spools y el manifold con manómetro), `20-equipos-civil-tanques`,
   `30-skids`, `40-motor-spools` (motor que dibuja los spools PCF de obra), `45-interconexiones-obra` (interconexiones, aire, Agua Demi e instrumentos de obra), `50-cotas-ergonomia`, `60-flujos-simulador` y
-  `70-detalle-render-registro` (bulonería, Rayos X, despiece, datos para el panel).
+  `65-planos-obra` (qué lleva cada plano de esta obra), `70-detalle-render-registro` (bulonería, Rayos X, despiece, datos para el panel).
 - `src/js/pcf-export.js` — Exportador PCF (funciones puras, sin DOM): arma el archivo, completa SKEY, verifica la línea y cuenta bocas abiertas y juntas.
-- `src/js/equipos-export.js` — Exportador de equipos para planos 2D (funciones puras, sin DOM): ver punto 5 bis.
+- `src/js/planos-escena.js` — De la escena a los planos ortogonales (funciones puras, sin DOM): ver punto 5 bis.
+- `vendor/planos-motor.js` — Motor que dibuja los planos y escribe el DXF y el PDF. Sale de Hro-plant-3d con `npm run motor-planos <carpeta de la maqueta>`: no se edita acá.
 - `src/js/ui/` — Interacción y panel de obra, en partes que `build.py` junta en orden en un solo `ui.js`:
   `00-visor`, `05-buscador-medicion-render`, `10-panel-obra`, `20-capas-avance`, `30-mto`, `40-pendientes`,
-  `50-pruebas`, `55-informe-obra`, `57-bocas-abiertas`, `60-asbuilt-pcf`, `70-exportar-pcf`, `75-exportar-equipos`, `80-simulador-valvulas`, `85-preparacion-pruebas` y `90-api-url`.
+  `50-pruebas`, `55-informe-obra`, `57-bocas-abiertas`, `60-asbuilt-pcf`, `70-exportar-pcf`, `75-planos`, `80-simulador-valvulas`, `85-preparacion-pruebas` y `90-api-url`.
   Las partes no corren sueltas: comparten las variables del archivo completo. La primera línea de cada una
   (`// @parte …`) se saca al juntar. Para agregar una parte, usá un número intermedio (por ejemplo `35-…`).
 - `src/styles.css` y `src/template.html` — Estilos y plantilla HTML.
@@ -152,16 +153,20 @@ Prueba automática en GitHub (CI): en cada PR y en cada cambio de `main`, GitHub
 del encabezado). Si falla, el PR lo muestra en rojo con el detalle en la pestaña **Checks**. El archivo es
 `.github/workflows/prueba.yml`.
 
-### 5 bis. Equipos para los planos 2D de Hro-plant-3d
-**Material → PCF → Descargar equipos** baja `equipos-maqueta-AAAA-MM-DD.json` con lo que no sale en ningún PCF: tanques con sus
-bases, bombas, estructura de los skids y lo relevado sin PCF (succión, visores, instrumentos) y las bateas (tapial, piso con su pendiente, canaleta y resumidero). En Hro-plant-3d se carga en
-Planos 2D y aparece en el PDF y el DXF junto con la cañería, siempre que las líneas se hayan exportado con coordenadas **De planta**.
+### 5 bis. Planos ortogonales en DXF y PDF
+**Material → Planos → Hacer un plano** arma planta y elevaciones a escala con lo que está en la maqueta: cañerías, equipos,
+estructura, piezas relevadas sin PCF y bateas. Se elige la zona, y de ahí qué líneas y equipos van; las vistas, el papel, la escala
+y el rótulo. Sale sin cotas: se eligen tocando el plano (dos puntos, un nivel, los totales o una línea entera). Todo funciona sin
+conexión y queda guardado en ese navegador.
 
-- Son las mismas coordenadas de los PCF de planta (mm, Z arriba). Sale con la maqueta armada aunque la vista esté en despiece.
-- No van muros, pasillo, el hormigón de abajo de las bateas, internos de los tanques, bandejas ni espárragos.
-- Las bateas van en `bateas`, aparte de `piezas`, con los puntos que se pueden acotar. El tapial sale desde el fondo de la batea.
-- Una pieza nueva entra sola si está en las capas tanques, bases, estructura u obra, o si es una bomba (`Bomba…` en su nombre).
-- Pruebas: `scripts/test_equipos_export.js` (sin navegador) y las medidas de tanques, larguero y bateas en `scripts/test_escena.js`.
+- La cañería sale de los mismos PCF que baja «Exportar PCF», con coordenadas de planta. Una línea con errores en su PCF no se dibuja, y se avisa cuál.
+- El resto sale de las piezas de la escena (`planos-escena.js`), con la maqueta armada aunque la vista esté en despiece.
+- **Lo propio de cada obra** (zonas, qué capas van, cómo se reconoce cada equipo, partes de las bateas) está solo en
+  `src/js/scene/65-planos-obra.js`. Una pieza nueva entra sola si está en una de esas capas.
+- No van muros, pasillo, el hormigón de abajo de las bateas, internos de los tanques, bandejas ni aislación. Los trazados de prueba del simulador tampoco.
+- Una cota guardada se ata a la pieza (línea, tipo y lugar): si la pieza se movió, avisa que no sale en vez de medir otra.
+- El dibujo es el de Hro-plant-3d, empaquetado en `vendor/planos-motor.js`: un cambio en el dibujo se hace allá y se vuelve a empaquetar.
+- Pruebas: `scripts/test_planos_escena.js` (sin navegador) y las medidas reales más una cota tocada en `scripts/test_escena.js`.
 
 ### 6. Informe de obra y resumen para WhatsApp
 En **Avance** hay dos botones:
