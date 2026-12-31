@@ -214,8 +214,8 @@ async function sacarFoto() {
       const es = t => d.piezas.filter(p => p.nombre.startsWith(t));
       pide('cuerpo TK-02 en X', es('TK-02 ·'), 0, 4750, 6050);
       pide('cuerpo TK-02 en Y', es('TK-02 ·'), 1, -1500, -200);
-      pide('cuerpo TK-02 en Z', es('TK-02 ·'), 2, 744, 2444);
-      pide('cuerpo TK-01 en Z', es('TK-01 ·'), 2, 464, 2164);
+      pide('cuerpo TK-02 en Z', es('TK-02 ·'), 2, 743.8, 2443.8);
+      pide('cuerpo TK-01 en Z', es('TK-01 ·'), 2, 463.8, 2163.8);
       pide('larguero soda en Y', es('Larguero base UPN 100 L=5135'), 1, -7529, -2394);
       if (d.equipos.map(e => e.tag).sort().join() !== 'P-1007A,P-1007B,P-1057A,P-1057B,TK-01,TK-02') mal.push('equipos: ' + d.equipos.map(e => e.tag));
       if (d.piezas.some(p => /^(Cañería|Brida|Codo|Te) .*SK[AS]-L/.test(p.nombre))) mal.push('hay cañería PCF entre los equipos');
