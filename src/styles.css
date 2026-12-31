@@ -740,3 +740,15 @@ body.side-open #leyenda{left:438px;max-width:calc(100vw - 850px)}
   .pla[data-v="opc"] .pla-v,.pla[data-v="pla"] .pla-opc{display:none}
   .pla-m{padding:6px}
 }
+
+/* ---------- Cargar cañerías desde PCF ---------- */
+.cg-r{border:1px solid var(--line);border-left:4px solid var(--line);border-radius:6px;padding:8px 10px;margin:8px 0;font-size:14px}
+.cg-r.ok{border-left-color:#1f9d55}.cg-r.ojo{border-left-color:#d98a00}.cg-r.mal{border-left-color:#d13438}
+.cg-r p{margin:5px 0;overflow-wrap:anywhere}.cg-r small,.cg-g small{display:block;color:var(--mute);font-size:12.5px;overflow-wrap:anywhere}
+.cg-r .cg-av{font-size:13px;padding-left:8px;border-left:2px solid currentColor;opacity:.9}
+.cg-r .chk{display:flex;align-items:center;gap:8px;min-height:36px;margin:0}.cg-r .chk input{width:20px;height:20px;flex:none}
+.cg-c{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px}.cg-c .an{grid-column:1/-1}
+.cg-c label{display:flex;flex-direction:column;gap:2px;font-size:12.5px;color:var(--mute);min-width:0}.cg-c select,.cg-c input{width:100%;min-width:0;min-height:38px;font-size:16px}
+.cg-g{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)}.cg-g>span{flex:1;min-width:0}
+.cg-ay{font-size:13px;margin:6px 0}.cg-ay summary{cursor:pointer;min-height:32px;display:flex;align-items:center}.cg-ay ol{margin:4px 0;padding-left:20px}.cg-ay li{margin:3px 0}
+@media (max-width:760px){#cgAbrir,#cgPie button,.cg-r .row-btn button,.cg-g button,#cgLista .row-btn button{min-height:42px}}

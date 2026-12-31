@@ -137,6 +137,10 @@ def run_pcf_test() -> None:
     if r.returncode != 0:
         sys.stderr.write(r.stdout + r.stderr)
         raise SystemExit("ERROR · falló la prueba de ida y vuelta de PCF: no se generó la página.")
+    c = subprocess.run(["node", str(ROOT / "scripts" / "test_pcf_carga.js")], capture_output=True, text=True)
+    if c.returncode != 0:
+        raise SystemExit("ERROR · la prueba de cargar PCF no pasa:\n" + c.stderr.strip())
+    print(c.stdout.strip())
     last = [l for l in r.stdout.splitlines() if l.strip()]
     print("OK · Prueba PCF: " + (last[-1] if last else "sin salida"))
 
@@ -162,6 +166,10 @@ def run_scene_test(estricto: bool = False) -> None:
                          "Si el cambio es a propósito: node scripts/test_escena.js --actualizar")
     last = [l for l in r.stdout.splitlines() if l.strip()]
     print("OK · Prueba de la escena: " + (last[-1].removeprefix("OK · ") if last else "sin salida"))
+    c = subprocess.run(["node", str(ROOT / "scripts" / "test_carga_escena.js")], capture_output=True, text=True)
+    if c.returncode != 0:
+        raise SystemExit("ERROR · cargar cañerías en la página no pasa (la página ya se escribió):\n" + (c.stdout + c.stderr).strip())
+    print(c.stdout.strip())
 
 
 def build(con_prueba: bool = True, estricto: bool = False) -> None:
@@ -171,6 +179,7 @@ def build(con_prueba: bool = True, estricto: bool = False) -> None:
     scene_js, scene_spans = join_parts("scene")
     ui_js, ui_spans = join_parts("ui")
     pcf_js = read_text(SRC / "js" / "pcf-export.js")
+    carga_js = read_text(SRC / "js" / "pcf-carga.js")
     planos_js = read_text(SRC / "js" / "planos-escena.js")
     motor_js = read_text(VENDOR / "planos-motor.js")
 
@@ -193,6 +202,7 @@ def build(con_prueba: bool = True, estricto: bool = False) -> None:
         "OBRA_SPOOLS": read_json(DATA / "obra-spools.json"),
         "AV_DEFAULT": read_json(DATA / "avance-default.json"),
         "PCF_SKEY": read_json(DATA / "pcf-skey.json"),
+        "PCF_CARGADOS": read_json(DATA / "pcf-cargados.json"),
     }
     data_js = (
         "window.__MAQUETA_DATA__ = "
@@ -209,6 +219,7 @@ def build(con_prueba: bool = True, estricto: bool = False) -> None:
         "/*__THREE_BUNDLE__*/": three_bundle,
         "/*__MAQUETA_DATA__*/": data_js,
         "/*__PCF_EXPORT_JS__*/": pcf_js,
+        "/*__PCF_CARGA_JS__*/": carga_js,
         "/*__PLANOS_ESCENA_JS__*/": planos_js,
         "/*__PLANOS_MOTOR_JS__*/": motor_js,
         "/*__SCENE_JS__*/": scene_js,

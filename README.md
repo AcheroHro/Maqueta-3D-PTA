@@ -88,6 +88,26 @@ También podés arrastrar cualquier `.pcf` directamente dentro del panel **Mater
 
 El importador y el previsualizador leen lo mismo: caños, codos, tes, bridas, válvulas, reducciones, cuplas, casquetes, OLET (que no tienen extremos, solo centro y derivación), uniones dobles (`UNION`), tapones (`PLUG`) e instrumentos. Si el archivo trae una pieza de otro tipo (por ejemplo `FLANGE-BLIND`), no se pierde en silencio: el importador lo avisa y el previsualizador lo muestra al cargar.
 
+### 3 bis. Cargar una cañería desde la maqueta
+**Material → PCF → Abrir PCF o ZIP**, sin pasar por la computadora. Sirve para dibujar en Hro-plant-3d y ver la cañería en su lugar.
+- **Coordenadas:** la línea tiene que estar en coordenadas de planta (mm, X este, Y norte, Z arriba, origen de la maqueta). Se logra
+  bajando la línea vecina con **Exportar PCF → De planta** y dibujando desde una de sus bocas. Un PCF en las coordenadas originales de una línea
+  que ya está se lleva solo a su lugar. Si no toca nada, avisa y se puede ubicar a mano con «Anclar en 3D».
+- **Línea existente:** muestra cuántas piezas quedan igual, cambian o se van, y no la reemplaza si no se marca. El avance queda; si hay
+  soldaduras o torqueos marcados en piezas que cambian, lo dice. Lo que no cambió conserva las notas de obra.
+- **Línea entera más piezas nuevas** (Hro-plant-3d deja la continuación con el mismo número): se cargan solo las nuevas, como línea aparte.
+- **No se carga** un PCF sin unidades o con unidades desconocidas. Las piezas que no se leen (por ejemplo `CROSS`) se avisan.
+- **Dónde queda:** en ese navegador. Pasa a otro equipo con «Bajar para otro equipo», con el JSON de estado de obra o con el HTML bajado.
+  Para que lo vean todos en la página publicada:
+```bash
+python3 scripts/publicar_canerias.py canerias-maqueta-2026-12-31.json   # sync_estado.py también las suma
+python3 scripts/build.py
+```
+  Quedan en `src/data/pcf-cargados.json`. Como cambia la escena, hay que guardar la foto nueva (`test_escena.js --actualizar`).
+- **Lo dibujado a mano** en `45-interconexiones-obra.js` alrededor de una línea reemplazada (soportes, instrumentos sin PCF) no se mueve.
+- Código: `src/js/pcf-carga.js` (lectura y control), `scene/25-pcf-cargados`, `scene/47-pcf-cargados-nuevas` y `ui/58-cargar-pcf`.
+  Pruebas: `scripts/test_pcf_carga.js` y `scripts/test_carga_escena.js`.
+
 ### 4. Grabar recorridos en video a 60 fps reales (`frame-capture`)
 ```bash
 # Vista previa rápida (8 fps)

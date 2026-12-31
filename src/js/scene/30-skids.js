@@ -766,7 +766,7 @@
     // lugar se colocó la válvula esférica manual que estaba en el extremo del skid (conexión). El extremo queda en la brida.
     let l01 = -1;
     const OBRA_CV = ` · OBRA 11/12: válvula esférica manual movida desde el extremo del skid al lugar de la ${v.cvAd}, que se eliminó (dato del usuario).`;
-    const list = [];
+    let list = [];
     // Obra (dato del usuario 14/12/2026): lo que el PCF dibuja como celda de concentración sobre el 4" es en obra la vaina
     // de dilución bridada con su brida ciega 3" con orificio central. La vaina que el PCF pone en la rama de la te de
     // dilución (L11) no está: la L11 se alarga lo que medía la vaina y queda brida con brida contra la rama de la te.
@@ -828,6 +828,7 @@
       }
       list.push(c);
     });
+    list = skidConCargadas(list, pre, sg, PCF_OFF);   // líneas reemplazadas por un PCF cargado
     PCF_USED[key] = { list, area: S.area, pre };
     pcfRegSkid(S, key, pre, list);
     // Toda pieza sin datos propios (ramal de te, casquillos, cuerpo de válvula) queda anotada con su línea: sin eso el avance
@@ -988,7 +989,10 @@
           ? M(0x50565e, { metalness: 0.12, roughness: 0.50 })
           : (S.isSoda && /\(entrada bomba\)/i.test(c.d) ? BODY : STEEL);
         const m = new THREE.Mesh(new THREE.CylinderGeometry(FL[dn] / 2, FL[dn] / 2, L, 24), flMat);
-        m.position.copy(E[0]).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(UP, d.normalize());
+        m.position.copy(E[0]).addScaledVector(d, 0.5);
+        // PCF cargado con el largo de Plant 3D (4 mm): la cara queda en su lugar y el espesor va hacia el caño
+        if (c.cara != null && d.length() < L) m.position.copy(E[c.cara]).addScaledVector(d.clone().normalize(), (c.cara ? -1 : 1) * L / 2);
+        m.quaternion.setFromUnitVectors(UP, d.normalize());
         put(sg, m, info(`${t === 'FLANGE' ? 'Brida' : 'Brida ciega'} ${PCF_IN[dn]} ${pre}-${c.l}`), 'pip');
       } else if (t === 'CAP' || t === 'PLUG') {
         const d = new V().subVectors(E[1], E[0]); const L = Math.max(d.length(), 0.012);

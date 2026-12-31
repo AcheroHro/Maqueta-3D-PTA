@@ -307,7 +307,10 @@
   if (btnHtml) {
     btnHtml.addEventListener('click', async () => {
       const fname = `maqueta-skids-dilucion-offline-${new Date().toISOString().slice(0, 10)}.html`;
-      const saveText = txt => {
+      const saveText = txt0 => {
+        // las cañerías cargadas en este equipo viajan adentro del archivo
+        const cg = window.__ctl && window.__ctl.CARGA, L = cg ? window.MaquetaCarga.juntar(cg.locales, window.__PCF_EN_HTML__ || []) : [];
+        const txt = L.length ? txt0.replace('window.__MAQUETA_DATA__ = ', m => `window.__PCF_EN_HTML__ = ${JSON.stringify(L).replace(/</g, '\\u003c')};\n${m}`) : txt0;
         const blob = new Blob([txt], { type: 'text/html;charset=utf-8' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
@@ -323,7 +326,7 @@
         }
       } catch (e) { /* fallback offline */ }
       const clone = document.documentElement.cloneNode(true);
-      ['view', 'layers', 'legend', 'searchResults', 'flowSimBar', 'avBar', 'avLeg', 'avList', 'mtoTable', 'pnList', 'tpList', 'tqList', 'lzList', 'pcfList', 'pcfRep', 'pcfStatus', 'pcfCount', 'valProd', 'valRep', 'valList', 'valStatus', 'valCount', 'prepSel', 'prepRep', 'prepStatus']
+      ['view', 'layers', 'legend', 'searchResults', 'flowSimBar', 'avBar', 'avLeg', 'avList', 'mtoTable', 'pnList', 'tpList', 'tqList', 'lzList', 'pcfList', 'pcfRep', 'pcfStatus', 'pcfCount', 'valProd', 'valRep', 'valList', 'valStatus', 'valCount', 'prepSel', 'prepRep', 'prepStatus', 'cgFilas', 'cgLista', 'cgEstado']
         .forEach(id => { const el = clone.querySelector('#' + id); if (el) el.innerHTML = ''; });
       const pcfC = clone.querySelector('#pcfDlg'); if (pcfC) pcfC.setAttribute('hidden', '');
       const valC = clone.querySelector('#valDlg'); if (valC) valC.setAttribute('hidden', '');

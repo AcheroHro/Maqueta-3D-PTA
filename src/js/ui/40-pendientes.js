@@ -175,6 +175,7 @@
       itemList.forEach(it => { out.avance.estados[it.id] = { elemento: it.name, estado: ST[stateOf(it.id)].n }; });
       out.comisionado = comisExport();
       out.bocas_aceptadas = bocasExport();
+      const cg = cgLocales(); if (cg.length) out.canerias_cargadas = cg;
       download(`estado-obra-skids-${isoHoy()}.json`, JSON.stringify(out, null, 1), 'application/json');
       STORE.lastExport = Date.now(); STORE.dirty = false;
       try { localStorage.setItem(EXP_KEY, String(STORE.lastExport)); } catch (e) { /* sin guardado */ }
@@ -185,10 +186,11 @@
       const est = j.tipo === 'estado-obra-skids-AES' ? (j.avance && j.avance.estados) : (j.tipo === 'avance-skids-AES' || j.estados ? (j.estados || null) : null);
       const pend = j.tipo === 'estado-obra-skids-AES' ? j.pendientes : (j.tipo === 'pendientes-skids-AES' || Array.isArray(j.items) ? j.items : null);
       let nA = 0, nP = 0, nN = 0, nD = 0;
+      const nCg = cgImportar(j), idsCg = new Set(cgLocales().map(x => x.id));   // cañerías cargadas en el otro equipo
       const mismaPos = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === 3 && a.every((v, i) => Math.abs(v - b[i]) < 0.002);
       if (est) {
         Object.keys(est).forEach(id => {
-          if (!items.has(id)) return;
+          if (!items.has(id) && !idsCg.has(id)) return;
           const v = est[id], name = typeof v === 'string' ? v : v && v.estado;
           const k = ST_KEYS.find(x => x === name || ST[x].n.toLowerCase() === String(name || '').toLowerCase());
           if (k) { if (k === (AV_DEFAULT[id] || 'sr')) delete avUser[id]; else avUser[id] = k; nA++; }
@@ -233,6 +235,7 @@
       if (nP) parts.push(`${nP} pendientes${nN ? ` (${nN} nuevos)` : ''}${nD ? ` y ${nD} eliminados` : ''}`);
       if (nC) parts.push(`${nC} datos de pruebas, soldaduras, torqueo y lazos`);
       if (nB) parts.push(`${nB} bocas aceptadas`);
+      if (nCg) { parts.unshift(cgN(nCg, 'cañería', 'cañerías')); cgVolver(`Se cargaron ${parts.join(' y ')}.`, []); return; }
       alertBox(parts.length ? `Se cargaron ${parts.join(' y ')}.` : 'El archivo no tiene datos de esta maqueta.');
     }
 

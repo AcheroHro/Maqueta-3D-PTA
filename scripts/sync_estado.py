@@ -10,6 +10,8 @@ import argparse
 import json
 from pathlib import Path
 
+import publicar_canerias
+
 ROOT = Path(__file__).resolve().parent.parent
 AV_PATH = ROOT / "src" / "data" / "avance-default.json"
 META_PATH = ROOT / "src" / "data" / "model-meta.json"
@@ -77,6 +79,9 @@ def main() -> None:
         muestra = ", ".join(ignored[:5]) + ("…" if len(ignored) > 5 else "")
         print(f"Aviso · {len(ignored)} estados vacíos o desconocidos quedaron sin cambiar: {muestra}")
     print(f"OK · Metadatos actualizados ({meta.get('estadoObra', 'sin fecha nueva')})")
+    ids = publicar_canerias.sumar(src)
+    if ids:
+        print(f"OK · Cañerías cargadas en obra que pasan a la página: {', '.join(ids)}")
     print("Ahora corré: python3 scripts/build.py")
 
 
