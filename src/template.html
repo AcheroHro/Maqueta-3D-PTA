@@ -230,6 +230,10 @@
         <div class="sec-h">Exportar a Plant 3D</div>
         <div class="mto-n">Elegís líneas de skid o spools de obra tocándolos en la maqueta y bajás sus archivos .pcf.</div>
         <div class="mas-l"><button type="button" id="btnPcf" aria-controls="pcfDlg">Exportar PCF</button></div>
+        <div class="sec-h">Equipos para planos 2D</div>
+        <div class="mto-n">Baja en un archivo los tanques, las bombas, la estructura y lo relevado sin PCF. En Hro-plant-3d se carga en Planos 2D y sale en el PDF y el DXF, junto con la cañería.</div>
+        <div class="mas-l"><button type="button" id="btnEquipos">Descargar equipos</button></div>
+        <div id="eqStatus" class="mto-n" aria-live="polite"></div>
     <details class="av-det" id="pcfPrevBox" open>
       <summary>Previsualizar spool .pcf en 3D</summary>
       <div id="pcfDrop" style="border:1.5px dashed var(--line);border-radius:6px;padding:8px;text-align:center;font-size:13px;color:var(--mute);cursor:pointer;margin:6px 0">
@@ -358,6 +362,9 @@
 </script>
 <script>
 /*__PCF_EXPORT_JS__*/
+</script>
+<script>
+/*__EQUIPOS_EXPORT_JS__*/
 </script>
 <script>
 /*__SCENE_JS__*/

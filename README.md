@@ -16,9 +16,10 @@ Maqueta 3D CAD interactiva **100% offline** para seguimiento de montaje, control
   `30-skids`, `40-motor-spools` (motor que dibuja los spools PCF de obra), `45-interconexiones-obra` (interconexiones, aire, Agua Demi e instrumentos de obra), `50-cotas-ergonomia`, `60-flujos-simulador` y
   `70-detalle-render-registro` (bulonería, Rayos X, despiece, datos para el panel).
 - `src/js/pcf-export.js` — Exportador PCF (funciones puras, sin DOM): arma el archivo, completa SKEY, verifica la línea y cuenta bocas abiertas y juntas.
+- `src/js/equipos-export.js` — Exportador de equipos para planos 2D (funciones puras, sin DOM): ver punto 5 bis.
 - `src/js/ui/` — Interacción y panel de obra, en partes que `build.py` junta en orden en un solo `ui.js`:
   `00-visor`, `05-buscador-medicion-render`, `10-panel-obra`, `20-capas-avance`, `30-mto`, `40-pendientes`,
-  `50-pruebas`, `55-informe-obra`, `57-bocas-abiertas`, `60-asbuilt-pcf`, `70-exportar-pcf`, `80-simulador-valvulas`, `85-preparacion-pruebas` y `90-api-url`.
+  `50-pruebas`, `55-informe-obra`, `57-bocas-abiertas`, `60-asbuilt-pcf`, `70-exportar-pcf`, `75-exportar-equipos`, `80-simulador-valvulas`, `85-preparacion-pruebas` y `90-api-url`.
   Las partes no corren sueltas: comparten las variables del archivo completo. La primera línea de cada una
   (`// @parte …`) se saca al juntar. Para agregar una parte, usá un número intermedio (por ejemplo `35-…`).
 - `src/styles.css` y `src/template.html` — Estilos y plantilla HTML.
@@ -150,6 +151,16 @@ Prueba automática en GitHub (CI): en cada PR y en cada cambio de `main`, GitHub
 `scripts/check_pagina.py`, que controla que `dist/` y `docs/` sean la página que sale de `src/` (sin contar versión y fecha
 del encabezado). Si falla, el PR lo muestra en rojo con el detalle en la pestaña **Checks**. El archivo es
 `.github/workflows/prueba.yml`.
+
+### 5 bis. Equipos para los planos 2D de Hro-plant-3d
+**Material → PCF → Descargar equipos** baja `equipos-maqueta-AAAA-MM-DD.json` con lo que no sale en ningún PCF: tanques con sus
+bases, bombas, estructura de los skids y lo relevado sin PCF (succión, visores, instrumentos). En Hro-plant-3d se carga en
+Planos 2D y aparece en el PDF y el DXF junto con la cañería, siempre que las líneas se hayan exportado con coordenadas **De planta**.
+
+- Son las mismas coordenadas de los PCF de planta (mm, Z arriba). Sale con la maqueta armada aunque la vista esté en despiece.
+- No van bateas, muros, piso, internos de los tanques, bandejas ni espárragos.
+- Una pieza nueva entra sola si está en las capas tanques, bases, estructura u obra, o si es una bomba (`Bomba…` en su nombre).
+- Pruebas: `scripts/test_equipos_export.js` (sin navegador) y las medidas de tanques y larguero en `scripts/test_escena.js`.
 
 ### 6. Informe de obra y resumen para WhatsApp
 En **Avance** hay dos botones:
