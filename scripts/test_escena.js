@@ -257,6 +257,19 @@ async function sacarFoto() {
       if ($('plaDxf').disabled || $('plaPdf').disabled) mal.push('no deja bajar el plano');
       $('plaX').click();
       if (!$('planosDlg').hidden) mal.push('no cierra');
+      // Trazado simulado: el spool en previsualización sale de trazos, donde está, y se va con él
+      const P = window.__ctlUI.pcfPrev, pcf = a => a.map(([t, ...ps]) => `${t}\r\n${ps.map(p => `    END-POINT ${p.join(' ')} 2\r\n`).join('')}    ITEM-DESCRIPTION ${t} 2\r\n`).join('');
+      P.load('Retorno nuevo.pcf', 'UNITS-BORE INCH\r\nUNITS-CO-ORDS MM\r\nPIPELINE-REFERENCE X\r\n' + pcf([['PIPE', [0, 0, 0], [0, 0, 900]]]));
+      [['pcfOx', 7000], ['pcfOy', -3500], ['pcfOz', 1000]].forEach(([k, v]) => { $(k).value = v; $(k).dispatchEvent(new Event('input')); });
+      const sims = () => [...U.estado().M0.graph.components.values()].filter(c => c.parameters.lineNumber === 'Retorno-nuevo');
+      const trazos = () => U.estado().hojas.some(h => h.prims.some(p => p.layer === 'SIMULADO'));
+      $('btnPlanos').click(); await listo();
+      const z = sims().flatMap(c => c.ports.map(p => p.position.toArray().map(Math.round).join())).sort().join(' ');
+      if (z !== '7000,-3500,1000 7000,-3500,1900' || !trazos()) mal.push('trazado simulado: ' + z + ' ' + trazos());
+      if (!U.estado().hojas.some(h => h.prims.some(p => p.k === 'text' && p.s === 'Retorno-nuevo · 2" (simulado)'))) mal.push('el trazado simulado no lleva nombre');
+      $('plaX').click(); $('pcfClear').click(); $('btnPlanos').click(); await listo();
+      if (sims().length || trazos()) mal.push('el trazado simulado quedó en el plano después de quitarlo');
+      $('plaX').click();
       localStorage.removeItem('maqueta-planos-v1');
       return mal;
     });

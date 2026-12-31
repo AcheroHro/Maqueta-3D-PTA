@@ -37,7 +37,7 @@
     const pcfDrop = $('pcfDrop'), pcfPrevStatus = $('pcfPrevStatus'), pcfPrevCtrls = $('pcfPrevCtrls');
     // pcfPrevGroup (en el mundo: posición = punto de anclaje, giro) → pcfInner (corrido -puerto): así el spool gira
     // alrededor del extremo elegido y ese extremo queda clavado en las coordenadas X/Y/Z.
-    let pcfPrevGroup = null, pcfInner = null, pcfPorts = [], pcfPort = 0, pcfPicking = false, pcfFile = null;
+    let pcfPrevGroup = null, pcfInner = null, pcfPorts = [], pcfPort = 0, pcfPicking = false, pcfFile = null, pcfComps = [];
     const pcfQ = new THREE.Quaternion();
     const PCF_MAT = new THREE.MeshStandardMaterial({ color: 0xd946ef, metalness: 0.2, roughness: 0.4, emissive: 0x581c87, emissiveIntensity: 0.25 });
     const PORT_MAT = new THREE.MeshBasicMaterial({ color: 0x22d3ee, depthTest: false, transparent: true, opacity: 0.9 });
@@ -69,7 +69,7 @@
         scene.remove(pcfPrevGroup);
         pcfPrevGroup = pcfInner = null;
       }
-      pcfPorts = []; pcfFile = null;
+      pcfPorts = []; pcfFile = null; pcfComps = [];
       if ($('pcfUsar')) $('pcfUsar').hidden = true;
       if (pcfPrevCtrls) pcfPrevCtrls.hidden = true;
       if (pcfPrevStatus) pcfPrevStatus.textContent = '';
@@ -86,6 +86,13 @@
       pcfPrevGroup.updateMatrixWorld(true);
       if (window.__requestRender) window.__requestRender(2);
     }
+    // Las piezas del spool en previsualización donde está ahora (planta, mm). Lo usan «Usar esta ubicación» y los planos
+    function pcfPuntoEnPlanta(comps) {
+      const p0 = comps[0].e[0] || comps[0].c;
+      pcfPrevGroup.updateMatrixWorld(true);
+      return p => { const w = pcfInner.localToWorld(new V((p[0] - p0[0]) / 1000, (p[2] - p0[2]) / 1000, -(p[1] - p0[1]) / 1000)); return [w.x * 1000, -w.z * 1000, w.y * 1000]; };
+    }
+    app.pcfPrevia = () => pcfPrevGroup && pcfComps.length ? { nombre: String(pcfFile || 'Trazado').replace(/\.(pcf|txt)$/i, ''), comps: window.MaquetaCarga.mover(pcfComps, pcfPuntoEnPlanta(pcfComps)) } : null;
     const setXYZ = P => { $('pcfOx').value = P[0]; $('pcfOy').value = P[1]; $('pcfOz').value = P[2]; };
     // Pone el extremo elegido en sus coordenadas del archivo y sin giro: si el PCF está en coordenadas de planta
     // (los que exporta la maqueta o Plant 3D con el mismo origen), el spool cae justo donde fue diseñado.
@@ -174,7 +181,7 @@
       const sel = $('pcfPortSel');
       if (sel) sel.innerHTML = pcfPorts.map((pt, k) => `<option value="${k}">P${pt.n} · ${esc(String(pt.d).slice(0, 42))}${pt.bore ? ' · ' + inchTxt(pt.bore) : ''}</option>`).join('');
       pcfPort = 0;
-      pcfPrevGroup = grp; pcfInner = inner; pcfFile = name;
+      pcfPrevGroup = grp; pcfInner = inner; pcfFile = name; pcfComps = comps;
       scene.add(pcfPrevGroup);
       // Si el archivo trae coordenadas de planta que caen dentro de la maqueta, se muestra en su lugar
       const box = new THREE.Box3();

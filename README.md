@@ -183,7 +183,12 @@ conexión y queda guardado en ese navegador.
 - El resto sale de las piezas de la escena (`planos-escena.js`), con la maqueta armada aunque la vista esté en despiece.
 - **Lo propio de cada obra** (zonas, qué capas van, cómo se reconoce cada equipo, partes de las bateas) está solo en
   `src/js/scene/65-planos-obra.js`. Una pieza nueva entra sola si está en una de esas capas.
-- No van muros, pasillo, el hormigón de abajo de las bateas, internos de los tanques, bandejas ni aislación. Los trazados de prueba del simulador tampoco.
+- No van muros, pasillo, el hormigón de abajo de las bateas, internos de los tanques, bandejas ni aislación.
+- **Cada línea se nombra una sola vez por vista**, con sus diámetros, donde se la ve. La que queda entera detrás de otras piezas no lleva
+  nombre: las notas de la hoja dicen cuáles son y en qué vista están.
+- **Trazado simulado:** el spool de «Previsualizar spool .pcf en 3D» (punto 9) se suma a la lista, donde está y girado como está. Sale de
+  trazos, en violeta, en la capa `SIMULADO` del DXF, con su nota y sus materiales aparte. Se puede sacar destildándolo.
+- Las cañerías cargadas con «Abrir PCF o ZIP» (punto 3 bis) son líneas de la obra: salen como las demás.
 - Una cota guardada se ata a la pieza (línea, tipo y lugar): si la pieza se movió, avisa que no sale en vez de medir otra.
 - El dibujo es el de Hro-plant-3d, empaquetado en `vendor/planos-motor.js`: un cambio en el dibujo se hace allá y se vuelve a empaquetar.
 - Pruebas: `scripts/test_planos_escena.js` (sin navegador) y las medidas reales más una cota tocada en `scripts/test_escena.js`.

@@ -68,10 +68,10 @@ const mal = [], pide = (ok, t) => { if (!ok) mal.push(t); };
     pide(c1.av === 'mon,pen', `avance: ${c1.av}`); pide(c1.item && c1.une && c1.pcf, `avance, unión o PCF: ${JSON.stringify(c1)}`);
     const pla = await p.evaluate(async () => {
       document.querySelector('#matSub [data-s="pla"]').click(); document.getElementById('btnPlanos').click();
-      for (let i = 0; i < 400; i++) { await new Promise(r => setTimeout(r, 50)); const e = window.__planosUI.estado(); if (e.M0 && !e.ocupado && e.sel) return [e.lineas, window.__ctlUI.bocas.reg().size, document.getElementById('plaLista').textContent.includes('PRUEBA-01')]; }
+      for (let i = 0; i < 400; i++) { await new Promise(r => setTimeout(r, 50)); const e = window.__planosUI.estado(); if (e.M0 && !e.ocupado && e.sel) { const reg = window.__ctlUI.bocas.reg(), g = [...e.M0.graph.components.values()].filter(c => c.parameters.lineNumber === 'PRUEBA-01'), c = reg.get('PRUEBA-01').comps[0]; return [e.lineas, reg.size, g.length === 1 && c.ew.every(p => g[0].ports.some(q => Math.hypot(q.position.x - p[0], q.position.y - p[1], q.position.z - p[2]) < 0.1)), document.getElementById('plaLista').textContent.includes('PRUEBA-01')]; } }
       return null;
     });
-    pide(pla && pla[0] === pla[1] && pla[2], `planos: ${pla}`);
+    pide(pla && pla[0] === pla[1] && pla[2] && pla[3], `planos: ${pla}`);
     // 3) otro equipo, quitar, deshacer y resguardo
     const js = await p.evaluate(() => ({ tipo: 'canerias-maqueta', lineas: window.__ctlUI.carga.locales() }));
     const q = await nueva(); await y(q, j => window.__ctlUI.importEstado(j), js);
