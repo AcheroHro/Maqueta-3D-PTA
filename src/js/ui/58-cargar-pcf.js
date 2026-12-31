@@ -106,9 +106,7 @@
     }
     function cgUsar() {
       const f = cgMano; if (!f || !pcfPrevGroup) return;
-      const c0 = f.sec.comps[0], p0 = c0.e[0] || c0.c;
-      pcfPrevGroup.updateMatrixWorld(true);
-      const a = p => cgMm(pcfInner.localToWorld(new V((p[0] - p0[0]) / 1000, (p[2] - p0[2]) / 1000, -(p[1] - p0[1]) / 1000)));
+      const a = pcfPuntoEnPlanta(f.sec.comps);
       const otras = cgContexto().recs.filter(r => r.id !== f.destino);
       f.sec = Object.assign({}, f.sec, { comps: MC.arrimar(MC.mover(f.sec.comps, a), otras, cgContexto().snaps) });
       f.mano = true; if (f.destino === undefined && f.r.modo === 'reemplaza') f.destino = f.r.destino;

@@ -24,11 +24,31 @@
     /* ----- Lo que se puede elegir ----- */
     const lineas = [...REG.values()].map(r => ({ id: r.id, grupo: r.group, nombre: r.id, det: r.title || '', zona: P.zonaDe(cfg, r.area) }));
     let M0 = null;   // { graph, unidades, malas, avisos }: se arma al abrir por primera vez
+    /* Trazado en prueba: el spool de «Previsualizar spool .pcf», donde está ahora. No es de la obra: sale de trazos y aparte */
+    const SIM = 'Trazado simulado (no está en la obra)';
+    let sim = null, archivos = [];   // sim: { id, texto }
+    function leerSim() {
+      const p = app.pcfPrevia && app.pcfPrevia(), antes = sim;
+      if (!p) sim = null;
+      else {
+        const usados = new Set(REG.keys()); let id = PCF.toAscii(p.nombre).replace(/["\s]+/g, '-').slice(0, 36) || 'TRAZADO', n = 2;
+        const base = id; while (usados.has(id)) id = `${base}-${n++}`;
+        sim = { id, texto: PCF.writePcf(id, '', p.comps.map(c => ({ t: c.t, d: PCF.toAscii(c.desc), e: c.e, c: c.c, br: c.b, skey: c.skey, spec: c.spec }))) };
+      }
+      return { cambio: (sim && sim.texto) !== (antes && antes.texto), nuevo: !!sim && (!antes || antes.id !== sim.id) };
+    }
+    const leer = () => M.leerCaneria([...archivos, ...(sim ? [{ name: sim.id + '.pcf', content: sim.texto }] : [])]);
     function cargar() {
-      if (M0) return;
+      const { cambio, nuevo } = leerSim();
+      if (M0) {
+        if (cambio) { const c = leer(); M0.graph = c.graph; M0.avisos = c.avisos; }
+        return nuevo;
+      }
       const rs = [...REG.values()], s = PCF.exportSet(rs, { mode: 'planta', skeyCfg: DATA.PCF_SKEY || {}, joints: PCF.connections(rs, 'planta').joints });
-      const c = M.leerCaneria(s.files.filter(f => /\.pcf$/i.test(f.name)).map(f => ({ name: f.name, content: f.text })));
+      archivos = s.files.filter(f => /\.pcf$/i.test(f.name)).map(f => ({ name: f.name, content: f.text }));
+      const c = leer();
       M0 = { graph: c.graph, avisos: c.avisos, malas: s.bad.map(b => b.id), unidades: P.armar(app.THREE, app.planos.piezas, cfg) };
+      return nuevo;
     }
 
     /* ----- Estado, guardado en este navegador ----- */
@@ -38,9 +58,11 @@
     if (!M.PAPER[E.papel]) E.papel = 'A3';
     let sel = E.sel ? new Set(E.sel) : null;
     const guardar = () => { E.sel = [...sel]; try { localStorage.setItem(KEY, JSON.stringify(E)); } catch (e) { /* sin lugar o bloqueado: sigue sin guardar */ } };
-    const todo = () => [...lineas.map(l => ({ ...l, k: 'l:' + l.id })), ...M0.unidades.map(u => ({ ...u, det: '', k: 'u:' + u.id }))];
-    const deZona = z => new Set(todo().filter(x => !z || x.zona === z).map(x => x.k));
-    const igual = (a, b) => a.size === b.size && [...a].every(x => b.has(x));
+    const todo = () => [...(sim ? [{ id: sim.id, grupo: SIM, nombre: sim.id, det: 'Lo que estás probando en Material → PCF', zona: '', k: 's:' + sim.id }] : []), ...lineas.map(l => ({ ...l, k: 'l:' + l.id })), ...M0.unidades.map(u => ({ ...u, det: '', k: 'u:' + u.id }))];
+    // Las zonas son de la obra: el trazado simulado se marca aparte y no las cambia
+    const esSim = k => k.startsWith('s:'), obra = s => [...s].filter(k => !esSim(k));
+    const deZona = z => new Set(todo().filter(x => !esSim(x.k) && (!z || x.zona === z)).map(x => x.k));
+    const igual = (a, b) => { const x = obra(a); return x.length === b.size && x.every(k => b.has(k)); };
 
     /* ----- Panel de opciones ----- */
     const opc = $('plaOpc');
@@ -61,7 +83,7 @@
       });
     }
     function elegir(cambio) { cambio(); guardar(); pintarSel(); armar(); }
-    $('plaZonas').addEventListener('click', e => { const b = e.target.closest('[data-z]'); if (b) elegir(() => { sel = deZona(b.dataset.z); }); });
+    $('plaZonas').addEventListener('click', e => { const b = e.target.closest('[data-z]'); if (b) elegir(() => { sel = new Set([...sel].filter(esSim).concat([...deZona(b.dataset.z)])); }); });
     $('plaLista').addEventListener('click', e => { if (e.target.matches('[data-gr]')) e.stopPropagation(); });
     $('plaLista').addEventListener('change', e => {
       const t = e.target;
@@ -83,10 +105,10 @@
     /** Nombre del plano: el que escribió o, si no, la zona elegida */
     const nombre = () => E.nombre.trim() || (cfg.zonas.find(z => igual(sel, deZona(z.nombre))) || {}).nombre || '';
     function opciones() {
-      const t = TIPOS[E.tipo], ids = new Set();
-      M0.graph.components.forEach((c, id) => { if (sel.has('l:' + c.parameters.lineNumber)) ids.add(id); });
+      const t = TIPOS[E.tipo], ids = new Set(), trial = new Set(), conSim = !!sim && sel.has('s:' + sim.id);
+      M0.graph.components.forEach((c, id) => { const l = c.parameters.lineNumber; if (sel.has('l:' + l)) ids.add(id); else if (conSim && l === sim.id) { ids.add(id); trial.add(id); } });
       return {
-        ids, reference: M0.unidades.filter(u => sel.has('u:' + u.id)).flatMap(u => u.items),
+        ids, trial, reference: M0.unidades.filter(u => sel.has('u:' + u.id)).flatMap(u => u.items),
         project: E.proy.trim() || meta.proyecto || '', drawnBy: E.dib.trim() || meta.responsable || '', revision: E.rev.trim() || '0',
         date: new Date().toLocaleDateString('es-AR'), viewName: nombre() || undefined, drawingNumber: E.num.trim() || undefined,
         paper: E.papel, docKind: t.kind, views: t.views, separate: !!t.separate, fixedScale: +E.escala || null,
@@ -263,9 +285,12 @@
       lado('opc'); $('plaEstado').textContent = 'Armando el plano…'; $('plaX').focus();
       // Primero se pinta la pantalla: con la obra entera la primera vez tarda
       setTimeout(() => {
-        try { cargar(); } catch (e) { $('plaEstado').textContent = `No se pudieron leer las piezas: ${e.message}`; console.error('Planos:', e); return; }
+        let nuevo = false;
+        try { nuevo = cargar(); } catch (e) { $('plaEstado').textContent = `No se pudieron leer las piezas: ${e.message}`; console.error('Planos:', e); return; }
         const hay = new Set(todo().map(x => x.k));
         sel = sel ? new Set([...sel].filter(k => hay.has(k))) : deZona((cfg.zonas[0] || {}).nombre || '');
+        if (nuevo) sel.add('s:' + sim.id);   // recién puesto en la maqueta: se abre a la vista
+        $('plaSim').hidden = !!sim;
         pintarSel(); ponerZoom(1); armar();
       }, 50);
     }
