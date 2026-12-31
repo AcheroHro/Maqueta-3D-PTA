@@ -70,6 +70,7 @@
         pcfPrevGroup = pcfInner = null;
       }
       pcfPorts = []; pcfFile = null;
+      if ($('pcfUsar')) $('pcfUsar').hidden = true;
       if (pcfPrevCtrls) pcfPrevCtrls.hidden = true;
       if (pcfPrevStatus) pcfPrevStatus.textContent = '';
       if (window.__requestRender) window.__requestRender(2);
@@ -231,6 +232,10 @@
       const msg = `P${pt ? pt.n : 1} apoyado en ${t.lbl}: X ${P[0]} · Y ${P[1]} · Z ${P[2]} mm. Girá con los botones: el extremo no se mueve.`;
       pcfPickEnd(msg);
       if (typeof infoBox !== 'undefined' && infoBox) infoBox.innerHTML = `<b>Spool PCF anclado</b><p>${esc(msg)}</p>`;
+      if (cgMano && typeof infoBox !== 'undefined' && infoBox) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'sm'; b.textContent = 'Usar esta ubicación';
+        b.addEventListener('click', cgUsar); infoBox.appendChild(b);
+      }
       return true;
     }
     function pcfPickStart() {
@@ -292,7 +297,8 @@
 
     renderPunch();
     setTab('capas');
+    cgAlAbrir();
     const avStates = ST_KEYS.map(k => ({ k, n: ST[k].n, c: '#' + ST[k].c.toString(16).padStart(6, '0') }));
-    window.__ctlUI = { items: itemList, PUNCH, pins, buildMTO, setColMode, colMode: () => colMode, setTab, stateOf, setState, avStates, exportEstado, importEstado, mtoRows, mtoCSV, itemOfObj, TP: () => TP, JNT, soldaduras: { list: sdList, set: sdSet, estado: sdOf, dato: sdDato, resumen: () => sdResumen(sdList()), csv: sdCSV }, LZ, comisExport, comisImport, setPrbSub, STORE, tqSet, lzSet, tpMatOf, abStateOf, pcfPrev: { load: loadPcfPreview, ports: () => pcfPorts, group: () => pcfPrevGroup, pick: pcfPickStart, rotate: pcfRotate, toFile: pcfToFile }, uniones: { list: () => weldList(), csv: () => weldCSV() }, informe: { html: informeHtml, whatsapp: whatsappText, print: printObraReport }, bocas: { calc: bocCalc, revisar: bocRevisar, render: renderBocas, reg: () => app.pcfReg } };
+    window.__ctlUI = { carga: { abrir: cgAbrir, filas: () => cgFilas, cargar: cgCargar, locales: cgLocales, usar: cgUsar }, items: itemList, PUNCH, pins, buildMTO, setColMode, colMode: () => colMode, setTab, stateOf, setState, avStates, exportEstado, importEstado, mtoRows, mtoCSV, itemOfObj, TP: () => TP, JNT, soldaduras: { list: sdList, set: sdSet, estado: sdOf, dato: sdDato, resumen: () => sdResumen(sdList()), csv: sdCSV }, LZ, comisExport, comisImport, setPrbSub, STORE, tqSet, lzSet, tpMatOf, abStateOf, pcfPrev: { load: loadPcfPreview, ports: () => pcfPorts, group: () => pcfPrevGroup, pick: pcfPickStart, rotate: pcfRotate, toFile: pcfToFile }, uniones: { list: () => weldList(), csv: () => weldCSV() }, informe: { html: informeHtml, whatsapp: whatsappText, print: printObraReport }, bocas: { calc: bocCalc, revisar: bocRevisar, render: renderBocas, reg: () => app.pcfReg } };
   })();
 

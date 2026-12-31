@@ -36,9 +36,10 @@
   function fromSkid(cs, spec) {
     return cs.map(c => ({
       t: String(c.t || '').toUpperCase(),
+      ty: c.ty,
       d: c.d || '',
-      skey: '',
-      spec: spec || '',
+      skey: c.skey || '',
+      spec: c.spec || spec || '',
       e: (c.e || []).map((p, i) => [p[0], p[1], p[2], i === 0 ? (c.b || 0) : (c.b2 != null ? c.b2 : (c.b || 0))]),
       c: c.c ? c.c.slice(0, 3) : null,
       br: c.p ? [c.p[0], c.p[1], c.p[2], c.pb || 0] : null
@@ -48,6 +49,7 @@
   function fromSpool(sp) {
     return ((sp && sp.comps) || []).map(c => ({
       t: String(c.t || '').toUpperCase(),
+      ty: c.ty,
       d: c.desc || '',
       skey: c.skey || '',
       spec: c.spec || (sp && sp.spec) || '',
@@ -86,7 +88,7 @@
     return line.comps.map(c => {
       const sk = skeyFor(c, rules);
       return {
-        t: c.t, d: toAscii(c.d), spec: toAscii(c.spec || line.spec || ''), skey: sk.skey, skeyFrom: sk.from,
+        t: c.t, ty: c.ty, d: toAscii(c.d), spec: toAscii(c.spec || line.spec || ''), skey: sk.skey, skeyFrom: sk.from,
         // copias: fitPlant corre extremos y no tiene que tocar los datos de la maqueta
         e: ((useW ? c.ew : c.e) || []).map(p => p.slice()), c: (useW ? c.cw : c.c) || null, br: (useW ? c.brw : c.br) || null
       };
@@ -437,7 +439,7 @@
     ];
     if (spec) L.push(`    PIPING-SPEC ${spec}`);
     comps.forEach(c => {
-      L.push(c.t);
+      L.push(c.ty || c.t);   // una variante (FLANGE-BLIND, BEND…) sale con el nombre que traía
       c.e.forEach(p => L.push(`    END-POINT ${pt(p, true)}`));
       if (c.c) L.push(`    CENTRE-POINT ${pt(c.c, false)}`);
       if (c.br) L.push(`    BRANCH1-POINT ${pt(c.br, true)}`);
@@ -464,7 +466,9 @@
   const CO_UNITS = { MM: 1, INCH: 25.4, INCHES: 25.4, IN: 25.4, M: 1000, METRE: 1000, METER: 1000, METRES: 1000, METERS: 1000 };
   const DN_INCH = { 6: 0.125, 8: 0.25, 10: 0.375, 15: 0.5, 20: 0.75, 25: 1, 32: 1.25, 40: 1.5, 50: 2, 65: 2.5, 80: 3, 90: 3.5, 100: 4, 125: 5, 150: 6, 200: 8, 250: 10, 300: 12, 350: 14, 400: 16, 450: 18, 500: 20, 600: 24 };
   const boreMM = v => DN_INCH[Math.round(v)] !== undefined && Math.abs(v - Math.round(v)) < 1e-6 ? DN_INCH[Math.round(v)] : Math.round(v / 25.4 * 1e6) / 1e6;
-  function parse(text) {
+  // opt.alias: { 'FLANGE-BLIND': 'FLANGE', … } variantes que se leen como otro tipo (queda el nombre del archivo en ty)
+  function parse(text, opt) {
+    const alias = (opt && opt.alias) || {};
     let ref = '', spec = '', cur = null, unknown = null;
     const comps = [], skipped = {}, warnings = [], units = { coords: 'MM', bore: 'INCH' };
     let kc = 1, boreIn = v => v;
@@ -493,6 +497,7 @@
         else if (kw === 'PIPELINE-REFERENCE') { flush(); if (!ref) ref = rest; }
         else if (kw === 'PIPING-SPEC') { if (!spec) spec = rest; }
         else if (PARSE_TYPES.has(kw) || PARSE_SKIP.has(kw)) { flush(); cur = { t: kw, e: [], c: null, b: null, desc: '', skey: '', spec }; }
+        else if (alias[kw]) { flush(); cur = { t: alias[kw], ty: kw, e: [], c: null, b: null, desc: '', skey: '', spec }; }
         else { flush(); unknown = kw; }
         return;
       }

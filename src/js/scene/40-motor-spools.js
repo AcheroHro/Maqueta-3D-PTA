@@ -15,9 +15,25 @@
     return false;
   }
   function placeSpool(g, key, O, ux, uz, mat, info, layer) {
-    const sp = OBRA_SPOOLS[key];
+    let sp = OBRA_SPOOLS[key], keyUso = key;
     const spTag = (info && info.tag) || ('SPOOL-' + key.toUpperCase());
-    SPOOL_USE.push({ key, area: info && info.area, t: info && info.t, tag: spTag });
+    // Spool reemplazado por un PCF cargado: se dibuja en coordenadas de planta. Lo que depende de dónde terminaba el original
+    // (soportes, instrumentos dibujados aparte) queda en su lugar, por eso se devuelven los puntos del original.
+    let ptsOrig = null;
+    const cg = /^cargada:/.test(key) ? null : cargadaDe(spTag);
+    if (cg) {
+      const uy0 = new V().crossVectors(uz, ux).normalize(); g.updateWorldMatrix(true, false);
+      const L0 = a => O.clone().addScaledVector(ux, a[0] / 1000).addScaledVector(uy0, a[1] / 1000).addScaledVector(uz, a[2] / 1000);
+      const pl = a => { const w = g.localToWorld(L0(a)); return [w.x * 1000, -w.z * 1000, w.y * 1000]; };
+      ptsOrig = { lo: null, end: null };
+      sp.comps.forEach(c => { if (!c.e || !c.e.length || c.t === 'OLET') return; const P2 = c.e.slice(0, 2).map(L0); P2.forEach(p => { if (!ptsOrig.lo || p.y < ptsOrig.lo.y) ptsOrig.lo = p; }); if (c.t === 'PIPE' || /^REDUCER/.test(c.t)) ptsOrig.end = P2[1] || P2[0]; });
+      const enPlanta = sp.comps.map(c => Object.assign({}, c, { e: (c.e || []).map(p => pl(p).concat(p[3])), c: c.c ? pl(c.c) : null, b: c.b ? pl(c.b).concat(c.b[3]) : null }));
+      keyUso = 'cargada:' + spTag;
+      sp = OBRA_SPOOLS[keyUso] = Object.assign({}, sp, { comps: window.MaquetaCarga.mezclar(enPlanta, cg.comps).map(m => m.j != null ? Object.assign(enPlanta[m.j], { igual: 1 }) : m.c) });
+      info = Object.assign({}, info, { d: `${(info && info.d) || ''} · Reemplazada por el PCF ${cg.archivo || cg.ref}.` });
+      g = obraG; O = new V(); ux = new V(1, 0, 0); uz = new V(0, 1, 0);
+    }
+    SPOOL_USE.push({ key: keyUso, area: info && info.area, t: info && info.t, tag: spTag });
     const spg = new THREE.Group();
     spg.userData.layer = layer;
     spg.userData.spoolTag = spTag;
@@ -84,9 +100,10 @@
         });
       } else if (c.t === 'FLANGE') {
         // cara de la brida en el extremo que da a la boquilla (b); el cuerpo (18 mm, B16.5 SO 1½") sigue el caño
-        const d = a.clone().sub(b); const L = Math.max(d.length(), 0.018); d.normalize();
+        const alReves = /^cargada:/.test(keyUso) && !c.igual && window.MaquetaCarga.cara(c, sp.comps, 1) === 0;   // un PCF cargado puede traer primero la cara
+        const d = alReves ? b.clone().sub(a) : a.clone().sub(b); const L = Math.max(d.length(), 0.018); d.normalize();
         const f = new THREE.Mesh(new THREE.CylinderGeometry((SP_FL[dn] || od * 2.6) / 2, (SP_FL[dn] || od * 2.6) / 2, L, 24), mat);
-        f.position.copy(b).addScaledVector(d, L / 2);
+        f.position.copy(alReves ? a : b).addScaledVector(d, L / 2);
         f.quaternion.setFromUnitVectors(UP, d);
         put(g, f, inf(c), layer);
       } else if (/^REDUCER/.test(c.t) && c.e.length >= 2) {
@@ -165,6 +182,14 @@
           B.spoolBallThd(vg, L, od, false);
           vg.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.layer = layer; } });
           put(g, vg, ii, layer);
+        } else if (/^cargada:/.test(keyUso) && (/S[CW]$/.test(c.skey || '') || /^VD/.test(c.skey || '') || /DIAFRAGMA|DIAPHRAGM/i.test(c.desc || ''))) {
+          // PCF cargado: roscadas y socket sin bridas; a diafragma, con su bonete. Lo demás se dibuja como esclusa bridada.
+          const side = new V().crossVectors(d, st).normalize(), vg = new THREE.Group();
+          vg.position.copy(mid); vg.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(d, st, side));
+          if (/S[CW]$/.test(c.skey || '')) B.spoolBallThd(vg, L, od, false); else B.spoolDiaph3(vg, L, od, (SP_FL[dn] || od * 2.14) / 2, false);
+          detMerge(vg);
+          vg.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; m.userData.layer = layer; } });
+          put(g, vg, ii, layer);
         } else {
           // 14/12: válvula esclusa bridada (PCF del usuario): cuerpo, bonete y volante
           const vg = new THREE.Group();
@@ -207,7 +232,7 @@
         put(g, m, inf(c), layer);
       } else if (c.e.length >= 2) { pipe(g, a, b, od, mat, inf(c), layer); }
     });
-    return pts;
+    return ptsOrig || pts;
   }
 
   // 13/12 (pedido del usuario): recorrido con codos 90° socket weld 3000 (ASME B16.11) en cada quiebre, en lugar de

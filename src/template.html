@@ -233,6 +233,20 @@
     </details>
       </div>
       <div id="mat-pcf" hidden>
+        <div class="sec-h">Cargar una cañería</div>
+        <div class="mto-n">Abrí el PCF que dibujaste en Hro-plant-3d y cae en su lugar. Antes de cargarla ves dónde queda y qué cambia.</div>
+        <div class="mas-l"><button type="button" id="cgAbrir">Abrir PCF o ZIP</button></div>
+        <details class="cg-ay"><summary>Cómo dibujarla para que caiga en su lugar</summary>
+          <ol>
+            <li>Tocá <b>Exportar PCF</b>, elegí la línea donde va a empalmar, marcá <b>De planta</b> y bajala.</li>
+            <li>Abrila en Hro-plant-3d y dibujá desde una de sus bocas.</li>
+            <li>Exportá el PCF y abrilo acá. La maqueta separa lo nuevo de lo que ya estaba.</li>
+          </ol>
+        </details>
+        <div id="cgEstado" class="mto-n" role="status"></div>
+        <div id="cgFilas"></div>
+        <div class="row-btn" id="cgPie" hidden><button type="button" id="cgGo" class="on">Cargar</button><button type="button" id="cgNo">Cancelar</button></div>
+        <div id="cgLista"></div>
         <div class="sec-h">Exportar a Plant 3D</div>
         <div class="mto-n">Elegís líneas de skid o spools de obra tocándolos en la maqueta y bajás sus archivos .pcf.</div>
         <div class="mas-l"><button type="button" id="btnPcf" aria-controls="pcfDlg">Exportar PCF</button></div>
@@ -259,6 +273,7 @@
           <button type="button" id="pcfRotZ" class="sm" title="Gira 90° alrededor de la vertical, sobre el extremo anclado">Girar Z 90°</button>
         </div>
         <div class="row-btn">
+          <button type="button" id="pcfUsar" class="sm on" hidden>Usar esta ubicación</button>
           <button type="button" id="pcfFit" class="sm">Enfocar</button>
           <button type="button" id="pcfClear" class="sm">Quitar</button>
         </div>
@@ -414,6 +429,9 @@
 </script>
 <script>
 /*__PCF_EXPORT_JS__*/
+</script>
+<script>
+/*__PCF_CARGA_JS__*/
 </script>
 <script>
 /*__PLANOS_ESCENA_JS__*/

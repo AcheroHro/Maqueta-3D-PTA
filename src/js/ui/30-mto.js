@@ -21,7 +21,7 @@
       Object.entries(CTL.PCF_USED || {}).forEach(([key, U]) => {
         const area = areaKey(U.area);
         U.list.forEach(c => {
-          const spec = ((CTL.PCF_ATTR[key] || {})[c.l] || ['', ''])[1];
+          const spec = c.spec || ((CTL.PCF_ATTR[key] || {})[c.l] || ['', ''])[1];
           const dn = inch(c.b || c.pb);
           const it = `${key === 'S' ? 'SKS' : 'SKA'}-${c.l}`;
           if (c.t === 'PIPE') add(area, 'Skid PCF', 'PCF', 'Cañería', `Caño ${spec}`, dn, len3(c.e[0], c.e[1]) / 1000, 'm', it);

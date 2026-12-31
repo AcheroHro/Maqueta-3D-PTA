@@ -180,5 +180,6 @@
     if (camA) window.__maquetaView.setCamera(camA, tgtA || [controls.target.x, controls.target.y, controls.target.z]);
   } catch (e) { console.warn('Parámetros de la URL:', e); }
   window.__ready = true;
+  try { localStorage.removeItem('maqueta-skids-pcf-armando'); } catch (e) { /* sin guardado */ }   // la maqueta abrió bien con lo cargado
 })();
 

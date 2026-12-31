@@ -358,11 +358,13 @@
       c.cw = c.c ? toPlant(c.c) : null;
       c.brw = c.br ? toPlant(c.br).concat(c.br[3]) : null;
     });
+    // origen y ejes del PCF original en planta: sirve para reconocer un PCF que vuelve en sus coordenadas originales
+    rec.tr = [[0, 0, 0], [1000, 0, 0], [0, 1000, 0], [0, 0, 1000]].map(toPlant);
     delete rec.toLocal;
   });
 
   /* ---------- Datos para el panel de Control de Obra (semáforo, MTO y pendientes) ---------- */
-  window.__ctl = { PCF_AJUSTES_FALLIDOS, PCF_USED, PCF_ATTR, OBRA_SPOOLS, SPOOL_USE, SP_OD, SP_FL, PIPE_SPEC_TABLE, IN_BY_BORE, FL_TO_LABEL };
+  window.__ctl = { CARGA, PCF_AJUSTES_FALLIDOS, PCF_USED, PCF_ATTR, OBRA_SPOOLS, SPOOL_USE, SP_OD, SP_FL, PIPE_SPEC_TABLE, IN_BY_BORE, FL_TO_LABEL };
   return {
     THREE, renderer, labelRenderer, scene,
     perspCam,
