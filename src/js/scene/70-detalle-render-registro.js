@@ -355,6 +355,8 @@
     });
     delete rec.toLocal;
   });
+  // Equipos y estructura para los planos 2D: se anotan acá por lo mismo, antes de cualquier movimiento de la vista
+  const EQUIPOS = window.MaquetaEquipos ? window.MaquetaEquipos.juntar(scene, PCF_REG) : [];
 
   /* ---------- Datos para el panel de Control de Obra (semáforo, MTO y pendientes) ---------- */
   window.__ctl = { PCF_AJUSTES_FALLIDOS, PCF_USED, PCF_ATTR, OBRA_SPOOLS, SPOOL_USE, SP_OD, SP_FL, PIPE_SPEC_TABLE, IN_BY_BORE, FL_TO_LABEL };
@@ -366,6 +368,7 @@
     SVC, TAG_INDEX, SNAP_POINTS, ghostMats, allLabels,
     setFlowMode, updateFlows, setObraColors, simApi, explodeApi, xrayApi,
     pcfReg: PCF_REG,
+    equipos: EQUIPOS,
     dims: { W, LZ, TW, GAP, TOT, WALL_TOP, PASILLO_Y, BASE_ACID, BASE_SODA, hLocal }
   };
 };

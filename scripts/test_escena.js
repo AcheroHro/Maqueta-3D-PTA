@@ -206,6 +206,22 @@ async function sacarFoto() {
       return mal;
     });
     if (val.length) throw new Error('Simulador de válvulas (src/js/ui/80-simulador-valvulas.js):\n  ' + val.join('\n  '));
+    // Equipos para los planos 2D: medidas de tanque, bombas y perfiles, y que el despiece (acá al 100%) no los corra
+    const eq = await page.evaluate(() => {
+      const d = window.__equiposPlano(), mal = [];
+      const caja = ps => [0, 1, 2].map(i => { const x = ps.flatMap(p => p.v.filter((_, j) => j % 3 === i)); return [Math.min(...x) / 10, Math.max(...x) / 10]; });
+      const pide = (n, ps, eje, a, b) => { if (!ps.length) { mal.push('falta ' + n); return; } const c = caja(ps)[eje]; if (Math.abs(c[0] - a) > 0.15 || Math.abs(c[1] - b) > 0.15) mal.push(`${n}: ${c} en vez de ${a},${b}`); };
+      const es = t => d.piezas.filter(p => p.nombre.startsWith(t));
+      pide('cuerpo TK-02 en X', es('TK-02 ·'), 0, 4750, 6050);
+      pide('cuerpo TK-02 en Y', es('TK-02 ·'), 1, -1500, -200);
+      pide('cuerpo TK-02 en Z', es('TK-02 ·'), 2, 743.8, 2443.8);
+      pide('cuerpo TK-01 en Z', es('TK-01 ·'), 2, 463.8, 2163.8);
+      pide('larguero soda en Y', es('Larguero base UPN 100 L=5135'), 1, -7529, -2394);
+      if (d.equipos.map(e => e.tag).sort().join() !== 'P-1007A,P-1007B,P-1057A,P-1057B,TK-01,TK-02') mal.push('equipos: ' + d.equipos.map(e => e.tag));
+      if (d.piezas.some(p => /^(Cañería|Brida|Codo|Te) .*SK[AS]-L/.test(p.nombre))) mal.push('hay cañería PCF entre los equipos');
+      return mal;
+    });
+    if (eq.length) throw new Error('Equipos para planos 2D (src/js/equipos-export.js):\n  ' + eq.join('\n  '));
     // Pestañas: cada una abre solo su contenido, volver a tocarla cierra el panel y el cuadro de datos aparece solo con una pieza
     const tabs = await page.evaluate(() => {
       const mal = [], side = document.getElementById('side'), bs = [...document.querySelectorAll('#ctlTabs button')];
